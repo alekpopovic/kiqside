@@ -153,3 +153,33 @@ defmodule TemplateTest do
            end)
   end
 end
+
+defmodule CheckpointTest do
+  use ExUnit.Case
+  alias Kiqside.Checkpoint
+
+  defmodule Cursor do
+    use Kiqside.Worker
+
+    def perform([]) do
+      case Checkpoint.read() do
+        {:error, :not_found} ->
+          :ok = Checkpoint.save(42)
+          {:snooze, 0}
+
+        {:ok, n} ->
+          {:ok, n}
+      end
+    end
+  end
+
+  test "a new reservation continues from the persisted cursor" do
+    assert {:error, :outside_worker} = Checkpoint.save(0)
+    {:ok, job} = Cursor.enqueue([])
+
+    assert Enum.any?(1..150, fn _ ->
+             Process.sleep(20)
+             Kiqside.result(job.id) == {:ok, 42}
+           end)
+  end
+end

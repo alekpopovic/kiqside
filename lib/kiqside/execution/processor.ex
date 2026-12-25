@@ -100,6 +100,7 @@ defmodule Kiqside.Processor do
   end
 
   defp execute(tenant, token, job, reserved) do
+    Process.put(:kiqside_running, job)
     Kiqside.Tenant.bind(tenant)
 
     case Integer.parse(token) do
