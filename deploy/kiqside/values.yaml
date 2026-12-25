@@ -1,0 +1,8 @@
+image: ""
+replicas: 2
+redisSecret: kiqside-redis
+concurrency: 8
+graceSeconds: 90
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {cpu: "2", memory: 1Gi}
