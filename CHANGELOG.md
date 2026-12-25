@@ -1,6 +1,14 @@
 # Changelog
 
-## 3.0.0 — unreleased
+## 4.0.0 — unreleased
+
+* PostgreSQL moves from namespace snapshots to indexed tables and concurrent reservations. Follow the offline migration instructions in OPERATIONS.md before starting workers.
+* Added indexed ETS queues, portable history, metrics and audit records, Redis batching, admission limits, fair scheduling and optional wakeups.
+* Added versioned workflows, branching, pause and replay, longer dependency retention, key rotation and worker failure limits.
+* Expanded dashboard controls and permissions, outbox maintenance, Mix commands, tracing, structured logs, deployment examples and local integration checks.
+* Job envelopes retain support for legacy reads. Upgrade the core and dashboard together. Review capacity measurements in BENCHMARKS.md.
+
+## 3.0.0 — development milestone
 
 * Added the storage behaviour, ETS and PostgreSQL backends, workflow outputs, deadlines, cancellation, resume and Saga compensation.
 * Added bounded payload validation, optional compression and authenticated encryption, fencing, supervised outbox publishing and isolation of failed deliveries.
