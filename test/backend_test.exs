@@ -35,6 +35,17 @@ defmodule BackendTest do
     assert {:ok, [nil]} = Kiqside.Tenant.run("east", fn -> b.results([j.id]) end)
     assert {:ok, 0} = b.recover()
     assert {:ok, %{active: 0, dead: 0}} = b.stats()
+    a = Kiqside.Job.new(Work, [])
+    child = Kiqside.Job.new(Work, [], depends_on: [a.id])
+
+    assert {:ok, 1} =
+             b.enqueue(for job <- [a, child], do: {job, Kiqside.Codec.encode!(job), "unused", 0})
+
+    assert {:ok, parent, _} = b.reserve(["default"])
+    assert {:ok, nil} = b.reserve(["default"])
+    assert {:ok, 1} = b.finish(parent, :ok, 0)
+    assert {:ok, next, _} = b.reserve(["default"])
+    assert {:ok, 1} = b.finish(next, :ok, 0)
   end
 
   defmodule Repo do

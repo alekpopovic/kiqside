@@ -43,7 +43,8 @@ defmodule Kiqside.Storage.State do
       {{:ok, 0}, s}
     else
       unique = for {_, _, k, ttl} <- rows, ttl > 0, into: s["unique"], do: {k, now + ttl * 1000}
-      ready = Enum.map(rows, fn {job, raw, _, _} -> row(job, raw) end)
+      ids = MapSet.new(rows, &elem(&1, 0).id)
+      ready = Enum.map(rows, &group_row(&1, ids))
       {{:ok, 1}, %{s | "unique" => unique, "ready" => s["ready"] ++ ready}}
     end
   end
@@ -137,7 +138,7 @@ defmodule Kiqside.Storage.State do
           do: %{
             name: q,
             paused: q in s["paused"],
-            size: Enum.count(s["ready"], &(&1["q"] == q and &1["at"] == 0))
+            size: Enum.count(s["ready"], &ready?(&1, q))
           }
 
     {{:ok,
@@ -153,6 +154,13 @@ defmodule Kiqside.Storage.State do
     do: {{:ok, Enum.map(ids, &List.first(s["results"][&1] || []))}, s}
 
   defp step(s, {:value, id}, _), do: {{:ok, Enum.at(s["results"][id] || [], 1)}, s}
+
+  defp group_row({j, raw, _, _}, ids) do
+    waits = j.depends_on |> Enum.uniq() |> Enum.filter(&MapSet.member?(ids, &1))
+    Map.put(row(j, raw), "waiting", waits)
+  end
+
+  defp ready?(r, q), do: r["at"] == 0 and r["q"] == q and r["waiting"] in [nil, []]
 
   defp row(j, raw),
     do: %{
@@ -171,7 +179,7 @@ defmodule Kiqside.Storage.State do
 
     unless q in s["paused"] or (limit > 0 and t > now and n >= limit) or
              (max > 0 and active >= max) do
-      Enum.find(s["ready"], &(&1["at"] == 0 and &1["q"] == q))
+      Enum.find(s["ready"], &ready?(&1, q))
     end
   end
 
@@ -192,8 +200,20 @@ defmodule Kiqside.Storage.State do
     record(%{s | "dead" => dead}, r["id"], "dead", nil, now)
   end
 
-  defp record(s, id, status, value, now),
-    do: put_in(s, ["results", id], [status, value, now + Config.get(:result_ttl, 86_400) * 1000])
+  defp record(s, id, status, value, now) do
+    ready =
+      Enum.map(s["ready"], fn r ->
+        if id in (r["waiting"] || []),
+          do: Map.put(r, "waiting", List.delete(r["waiting"], id)),
+          else: r
+      end)
+
+    put_in(%{s | "ready" => ready}, ["results", id], [
+      status,
+      value,
+      now + Config.get(:result_ttl, 86_400) * 1000
+    ])
+  end
 
   defp replay(s, r) do
     case Job.decode(r["raw"]) do
