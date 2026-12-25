@@ -87,4 +87,23 @@ defmodule Kiqside.Flow do
       {:error, :conflict}
     end
   end
+
+  def pause(id), do: change(id, "paused")
+  def resume(id), do: change(id, "running")
+
+  defp change(id, state) do
+    Meta.update("flow:" <> id, nil, fn
+      nil -> {:error, :not_found}
+      flow -> {:ok, %{flow | "state" => state}}
+    end)
+  end
+
+  def gate(nil), do: :ok
+
+  def gate(id) do
+    case get(id) do
+      {:ok, %{"state" => "running"}} -> :ok
+      _ -> {:snooze, 1}
+    end
+  end
 end

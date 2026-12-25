@@ -9,9 +9,15 @@ defmodule Kiqside.Executor do
   defp expired?(job),
     do: is_integer(job.deadline) and job.deadline <= System.system_time(:millisecond)
 
-  def run(%{depends_on: []} = job), do: resolve(job, [])
-
   def run(job) do
+    if expired?(job),
+      do: {:discard, :workflow_timeout},
+      else: with(:ok <- Kiqside.Flow.gate(job.workflow_id), do: run_ready(job))
+  end
+
+  defp run_ready(%{depends_on: []} = job), do: resolve(job, [])
+
+  defp run_ready(job) do
     if expired?(job), do: {:discard, :workflow_timeout}, else: dependencies(job)
   end
 

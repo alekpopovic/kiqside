@@ -23,4 +23,15 @@ defmodule FlowTest do
     refute Map.has_key?(step, "raw")
     assert {:error, :not_found} = Kiqside.Tenant.run("west", fn -> Flow.get(id) end)
   end
+
+  test "pause defers pending work across processor restarts" do
+    Kiqside.pause(:emails)
+    on_exit(fn -> Kiqside.resume(:emails) end)
+    {:ok, %{"id" => id}} = Flow.start([{"x", Work, [1], [queue: :emails]}])
+    {:ok, _} = Flow.pause(id)
+    assert {:snooze, 1} = Flow.gate(id)
+    {:ok, _} = Flow.resume(id)
+    Kiqside.resume(:emails)
+    assert done(id)
+  end
 end
