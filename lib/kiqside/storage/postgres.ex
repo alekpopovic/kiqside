@@ -304,7 +304,18 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
               q
             ])
 
-          %{name: q, size: size, paused: paused?(q)}
+          head =
+            rows(
+              "SELECT raw FROM kiqside_jobs WHERE ns=$1 AND queue=$2 AND state='ready' ORDER BY pos LIMIT 1",
+              [q]
+            )
+
+          %{
+            name: q,
+            size: size,
+            paused: paused?(q),
+            head_age: Kiqside.Queues.age(List.first(List.flatten(head)))
+          }
         end
 
       {:ok, %{queues: queues, active: active, scheduled: scheduled, dead: dead}}

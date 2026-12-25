@@ -19,7 +19,9 @@ defmodule Kiqside.Metrics do
       gauges = for key <- [:active, :scheduled, :dead], do: "kiqside_#{key} #{stats[key]}\n"
 
       queues =
-        for q <- stats.queues, do: "kiqside_pending{queue=#{Jason.encode!(q.name)}} #{q.size}\n"
+        for q <- stats.queues,
+            do:
+              "kiqside_pending{queue=#{Jason.encode!(q.name)}} #{q.size}\nkiqside_head_age_seconds{queue=#{Jason.encode!(q.name)}} #{q.head_age}\n"
 
       counters =
         Enum.zip_with(~w(ack dead schedule), values, fn label, v ->

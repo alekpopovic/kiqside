@@ -2,6 +2,15 @@ defmodule Kiqside.Queues do
   @moduledoc false
   alias Kiqside.Config
   alias Kiqside.Storage.Adapter
+  def age(nil), do: 0
+
+  def age(raw) do
+    case Jason.decode(raw) do
+      {:ok, %{"created_at" => at}} when is_integer(at) -> max(0, System.system_time(:second) - at)
+      _ -> 0
+    end
+  end
+
   def pause(queue), do: change("SADD", to_string(queue))
   def resume(queue), do: change("SREM", to_string(queue))
 
@@ -21,8 +30,8 @@ defmodule Kiqside.Queues do
 
     with {:ok, [active, scheduled, dead | rows]} <- Adapter.eval(@stats, keys, []) do
       queues =
-        Enum.zip_with(names, rows, fn name, [count, paused] ->
-          %{name: name, size: count, paused: paused == 1}
+        Enum.zip_with(names, rows, fn name, [count, paused, age] ->
+          %{name: name, head_age: age, size: count, paused: paused == 1}
         end)
 
       {:ok, %{active: active, scheduled: scheduled, dead: dead, queues: queues}}

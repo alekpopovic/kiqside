@@ -210,6 +210,7 @@ defmodule Kiqside.Storage.State do
           do: %{
             name: q,
             paused: q in s["paused"],
+            head_age: Kiqside.Queues.age(Index.first(s["ready"], q)["raw"]),
             size: Index.size(s["ready"], q)
           }
 

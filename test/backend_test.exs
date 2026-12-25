@@ -43,6 +43,8 @@ defmodule BackendTest do
     assert {:ok, 0} = b.enqueue([row])
     assert {:ok, ^j} = b.pending(j.id)
     assert {:ok, 1} = b.pause(:default)
+    assert {:ok, %{queues: [%{head_age: age} | _]}} = b.stats()
+    assert age >= 0
     assert {:ok, nil} = b.reserve(["default"])
     assert {:ok, 1} = b.resume(:default)
     toggle(b, true)

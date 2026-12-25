@@ -42,12 +42,13 @@ defmodule Kiqside.Policy do
         })
   end
 
-  defp adapt(%{paused: false, name: name, size: n}, {low, high}) do
+  defp adapt(%{paused: false, name: name, size: n} = q, {low, high}) do
     children = Supervisor.which_children(Kiqside.Tenant.supervisor())
     current = Enum.count(children, &match?({{[^name], _}, _, _, _}, &1))
 
     next =
       cond do
+        Map.get(q, :head_age, 0) >= Config.get(:scale_wait_seconds, :infinity) -> current + 1
         n > current -> current + 1
         n == 0 -> current - 1
         true -> current

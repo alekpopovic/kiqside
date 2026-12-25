@@ -43,11 +43,11 @@ defmodule Kiqside do
   @doc "Get queue depths, pause flags and active, scheduled and dead counts."
   @spec stats() :: {:ok, map()} | {:error, term()}
   def stats, do: Kiqside.Storage.backend().stats()
-  @doc "Best-effort removal of queued or scheduled work. A count of one confirms removal."
   @doc "Reprioritize or transfer a ready job. Returns zero when no longer ready."
   @spec move(binary(), queue(), :front | :back) :: change()
   defdelegate move(id, queue, position), to: Kiqside.Move, as: :run
 
+  @doc "Best-effort removal of queued or scheduled work. A count of one confirms removal."
   @spec cancel(binary()) :: change()
   def cancel(id), do: Kiqside.Storage.backend().cancel(id)
   @doc "Move a dead job back to its queue and reset retries."
