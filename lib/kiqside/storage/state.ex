@@ -110,7 +110,7 @@ defmodule Kiqside.Storage.State do
         {Job.decode(r["raw"]), s}
 
       r when cmd == :cancel ->
-        {{:ok, 1}, record(%{s | "ready" => List.delete(rows, r)}, id, "cancelled", nil, now)}
+        {{:ok, 1}, record(%{s | "ready" => List.delete(rows, r)}, r, "cancelled", nil, now)}
 
       r ->
         replay(s, r)
@@ -189,18 +189,21 @@ defmodule Kiqside.Storage.State do
     Map.put(s["rates"], q, if(t > now, do: [n + 1, t], else: [1, now + ms]))
   end
 
-  defp finish(s, r, :ok, now), do: record(s, r["id"], "ack", nil, now)
-  defp finish(s, r, {:value, v}, now), do: record(s, r["id"], "ack", v, now)
+  defp finish(s, r, :ok, now), do: record(s, r, "ack", nil, now)
+  defp finish(s, r, {:value, v}, now), do: record(s, r, "ack", v, now)
 
   defp finish(s, _, {:schedule, j}, _),
     do: %{s | "ready" => s["ready"] ++ [row(j, Codec.encode!(j))]}
 
   defp finish(s, r, {:dead, raw}, now) do
     dead = Enum.take([%{r | "raw" => raw} | s["dead"]], Config.get(:dead_limit, 10_000))
-    record(%{s | "dead" => dead}, r["id"], "dead", nil, now)
+    record(%{s | "dead" => dead}, r, "dead", nil, now)
   end
 
-  defp record(s, id, status, value, now) do
+  defp record(s, r, status, value, now) do
+    id = r["id"]
+    retain = Jason.decode!(r["raw"])["retain_until"] || now
+
     ready =
       Enum.map(s["ready"], fn r ->
         if id in (r["waiting"] || []),
@@ -211,7 +214,7 @@ defmodule Kiqside.Storage.State do
     put_in(%{s | "ready" => ready}, ["results", id], [
       status,
       value,
-      now + Config.get(:result_ttl, 86_400) * 1000
+      max(now, retain) + Config.get(:result_ttl, 86_400) * 1000
     ])
   end
 

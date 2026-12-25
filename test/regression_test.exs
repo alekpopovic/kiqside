@@ -28,4 +28,20 @@ defmodule RegressionTest do
     assert {:ok, j} = Work.enqueue([])
     assert {:ok, %{"count" => 42}} = Kiqside.result(j.id)
   end
+
+  test "outputs remain available past a long workflow deadline" do
+    {:ok, %{a: job}} = Kiqside.Workflow.enqueue([{:a, Work, [], []}], 100_000_000)
+
+    assert Enum.any?(1..100, fn _ ->
+             Process.sleep(10)
+             Kiqside.result(job.id) == {:ok, %{"count" => 42}}
+           end)
+
+    for type <- ["result", "value"] do
+      assert {:ok, ttl} =
+               Kiqside.Storage.Adapter.command(["TTL", Kiqside.Config.key(type <> ":" <> job.id)])
+
+      assert ttl > 100_000
+    end
+  end
 end

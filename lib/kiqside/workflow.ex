@@ -72,6 +72,11 @@ defmodule Kiqside.Workflow do
          deps = Keyword.get(opts, :after, []),
          true <- is_list(deps) and Enum.all?(deps, &Map.has_key?(index, &1)),
          ids = Enum.map(deps, &Map.fetch!(index, &1).id),
+         retention =
+           opts[:deadline] ||
+             System.system_time(:millisecond) +
+               Kiqside.Config.get(:workflow_retention, 604_800) * 1000,
+         opts = Keyword.put(opts, :retain_until, retention),
          {:ok, job} <- Job.build(worker, args, Keyword.put(opts, :depends_on, ids)),
          {:ok, json} <- Kiqside.Codec.encode(job) do
       {:cont, {:ok, Map.put(index, name, job), [{job, json} | pairs]}}

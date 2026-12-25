@@ -11,6 +11,7 @@ defmodule Kiqside.Job do
     :started_at,
     :failed_at,
     :deadline,
+    :retain_until,
     :last_error,
     pass_results: false,
     condition: "success",
@@ -40,6 +41,7 @@ defmodule Kiqside.Job do
       args: args,
       created_at: System.system_time(:second),
       deadline: Keyword.get(opts, :deadline),
+      retain_until: Keyword.get(opts, :retain_until),
       pass_results: Keyword.get(opts, :pass_results, false),
       condition: Keyword.get(opts, :condition, "success"),
       depends_on: Keyword.get(opts, :depends_on, []),
@@ -111,7 +113,8 @@ defmodule Kiqside.Job do
   defp valid_ids?(ids), do: is_list(ids) and length(ids) <= 1000 and Enum.all?(ids, &is_binary/1)
 
   defp valid_limits?(j) do
-    (is_nil(j.deadline) or is_integer(j.deadline)) and j.unique_for in 0..31_536_000 and
+    (is_nil(j.retain_until) or is_integer(j.retain_until)) and
+      (is_nil(j.deadline) or is_integer(j.deadline)) and j.unique_for in 0..31_536_000 and
       j.timeout in 1..86_400_000 and
       is_integer(j.retry_count) and is_integer(j.max_retries) and j.retry_count >= 0 and
       j.max_retries >= j.retry_count
