@@ -43,4 +43,34 @@ defmodule Kiqside.Storage.Reservations do
         us,
         Config.get(:history_limit, 1000)
       ])
+
+  @many Adapter.script("""
+        local function claim(ARGV)
+        #{elem(@reserve, 1)}
+        end
+        local count=tonumber(table.remove(ARGV,1))
+        local seed=ARGV[1]
+        local rows={}
+        for i=1,count do
+          ARGV[1]=seed..':'..i
+          local row=claim(ARGV)
+          if not row then break end
+          rows[i]=row
+        end
+        return rows
+        """)
+  def reserve_many(queues, count) when count in 1..100 do
+    args =
+      Enum.flat_map(queues, fn q ->
+        {rate, ms} = Config.rate(q)
+        [rate, Config.queue_option(q, :global_limit, 0), ms]
+      end)
+
+    seed = Base.url_encode64(:crypto.strong_rand_bytes(18))
+
+    Adapter.eval(@many, @keys ++ ["paused"] ++ Enum.map(queues, &"queue:#{&1}"), [
+      count,
+      seed | args
+    ])
+  end
 end
