@@ -22,6 +22,11 @@ defmodule Kiqside.Client do
              else: ["LPUSH", Config.key("queue:#{job.queue}"), json]
            ),
          {:ok, _} <- Redis.command(cmd),
-         do: {:ok, job}
+         do: submitted(job)
+  end
+
+  defp submitted(job) do
+    Kiqside.Telemetry.emit(:enqueue, job)
+    {:ok, job}
   end
 end

@@ -40,4 +40,16 @@ defmodule KiqsideTest do
     refute_receive {:performed, "later"}, 500
     assert_receive {:performed, "later"}, 2000
   end
+
+  test "telemetry excludes arguments" do
+    id = make_ref()
+    :telemetry.attach(id, [:kiqside, :job, :stop], &__MODULE__.handle_event/4, self())
+    on_exit(fn -> :telemetry.detach(id) end)
+    Process.register(self(), __MODULE__)
+    {:ok, %{id: job_id}} = Probe.enqueue(["private"])
+    assert_receive {%{duration: _}, %{id: ^job_id} = meta}, 1000
+    refute Map.has_key?(meta, :args)
+  end
+
+  def handle_event(_, m, meta, pid), do: send(pid, {m, meta})
 end

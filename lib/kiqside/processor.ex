@@ -62,9 +62,13 @@ defmodule Kiqside.Processor do
     case Job.decode(raw) do
       {:ok, job} ->
         job = %{job | started_at: System.system_time(:second)}
+        Kiqside.Telemetry.emit(:start, job)
+        start = System.monotonic_time()
         task = Task.Supervisor.async(Kiqside.Tasks, fn -> Kiqside.Executor.run(job) end)
         timer = Process.send_after(self(), {:timeout, task.ref}, job.timeout)
-        {:noreply, %{state | active: %{task: task, job: job, token: token, timer: timer}}}
+
+        {:noreply,
+         %{state | active: %{task: task, job: job, token: token, start: start, timer: timer}}}
 
       _ ->
         Reservations.finish(token, {:dead, raw})
@@ -82,8 +86,17 @@ defmodule Kiqside.Processor do
     outcome = Kiqside.Retry.outcome(active.job, result)
 
     case Reservations.finish(active.token, outcome) do
-      {:ok, 1} -> :ok
-      _ -> Logger.warning("Job completion could not be confirmed")
+      {:ok, 1} ->
+        Kiqside.Telemetry.emit(event(outcome), active.job, %{
+          duration: System.monotonic_time() - active.start
+        })
+
+      _ ->
+        Logger.warning("Job completion could not be confirmed")
     end
   end
+
+  defp event(:ok), do: :stop
+  defp event({:schedule, _}), do: :reschedule
+  defp event({:dead, _}), do: :dead
 end

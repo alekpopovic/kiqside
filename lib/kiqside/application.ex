@@ -1,11 +1,12 @@
 defmodule Kiqside.Application do
   @moduledoc false
   use Application
+  alias Kiqside.Storage.Redis
 
   @impl true
   def start(_type, _args) do
     children =
-      Kiqside.Storage.Redis.children() ++
+      Redis.children() ++
         [
           Kiqside.Recovery,
           Kiqside.Scheduler,
