@@ -15,11 +15,16 @@ defmodule Kiqside.Processor do
 
   def init(queues) do
     Process.flag(:trap_exit, true)
+    for q <- queues, do: Registry.register(Kiqside.Wakeup, {Kiqside.Tenant.current(), q}, nil)
     send(self(), :work)
-    {:ok, %{queues: queues, active: nil, idle: 25}}
+    {:ok, %{queues: queues, active: nil, idle: 25, poll: nil}}
   end
 
   @impl true
+  def handle_info(:wake, %{active: nil, poll: ref} = state) when is_reference(ref) do
+    if Process.cancel_timer(ref), do: handle_info(:work, state), else: {:noreply, state}
+  end
+
   def handle_info(:work, %{active: nil} = state) do
     case Reservations.reserve(state.queues) do
       {:ok, token, raw} -> start_job(state, token, raw)
@@ -93,9 +98,9 @@ defmodule Kiqside.Processor do
 
   defp poll(state, delay) do
     Process.delete(:kiqside_job)
-    Process.send_after(self(), :work, delay)
+    timer = Process.send_after(self(), :work, delay)
     state = %{state | idle: if(delay == 0, do: 25, else: min(200, state.idle * 2))}
-    {:noreply, %{state | active: nil}}
+    {:noreply, %{state | active: nil, poll: timer}}
   end
 
   defp complete(active, result) do

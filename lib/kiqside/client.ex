@@ -33,6 +33,7 @@ defmodule Kiqside.Client do
                job.unique_for
              ])
            end) do
+      wake(job.queue)
       Kiqside.Telemetry.emit(:enqueue, job)
       {:ok, job}
     else
@@ -69,6 +70,7 @@ defmodule Kiqside.Client do
 
     case Kiqside.Testing.dispatch(jobs, fn -> Adapter.eval(@bulk, keys, args) end) do
       {:ok, 1} ->
+        jobs |> Enum.map(& &1.queue) |> Enum.uniq() |> Enum.each(&wake/1)
         Enum.each(jobs, &Kiqside.Telemetry.emit(:enqueue, &1))
         {:ok, jobs}
 
@@ -123,6 +125,14 @@ defmodule Kiqside.Client do
       {:ok, 1} -> Kiqside.Telemetry.emit(:enqueue, job)
       {:ok, 0} -> :ok
       error -> error
+    end
+  end
+
+  defp wake(queue) do
+    if Process.whereis(Kiqside.Wakeup) do
+      Registry.dispatch(Kiqside.Wakeup, {Kiqside.Tenant.current(), queue}, fn rows ->
+        for {pid, _} <- rows, do: send(pid, :wake)
+      end)
     end
   end
 end
