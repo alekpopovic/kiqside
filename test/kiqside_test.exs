@@ -21,4 +21,11 @@ defmodule KiqsideTest do
     assert {:ok, %{args: [%{"external" => 1}]}} = Kiqside.Job.decode(Jason.encode!(job))
     assert {:error, _} = Kiqside.Job.decode("[]")
   end
+
+  test "reject invalid work before enqueue" do
+    assert {:error, _} = Kiqside.enqueue(String, [])
+    assert {:error, _} = Probe.enqueue([], timeout: -1)
+    assert {:error, _} = Probe.enqueue([self()])
+    assert {:error, _} = Probe.enqueue_in([], -1)
+  end
 end
