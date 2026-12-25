@@ -30,3 +30,38 @@ seen =
 
 true = seen == MapSet.new(1..20)
 IO.puts("Cluster delivered all 20 jobs")
+
+if System.get_env("KIQ_SWITCH") == "1" do
+  {:ok, 1} = Kiqside.pause(:default)
+  {:ok, job} = ClusterProbe.enqueue([99])
+  key = Kiqside.Config.key("jobs")
+
+  cli = fn p, args ->
+    {output, 0} = System.cmd("redis-cli", ["-p", to_string(p), "--raw" | args])
+    String.trim(output)
+  end
+
+  owner = Enum.find(17400..17402, fn p -> cli.(p, ["HEXISTS", key, "@" <> job.id]) == "1" end)
+
+  replica =
+    Enum.find(17403..17405, fn p ->
+      cli.(p, ["INFO", "replication"]) =~ "master_port:#{owner}\r"
+    end)
+
+  "OK" = cli.(replica, ["CLUSTER", "FAILOVER"])
+
+  true =
+    Enum.any?(1..100, fn _ ->
+      Process.sleep(100)
+      String.starts_with?(cli.(owner, ["HEXISTS", key, "@" <> job.id]), "MOVED")
+    end)
+
+  {:ok, _} = Kiqside.pending(job.id)
+  {:ok, 1} = Kiqside.resume(:default)
+
+  receive do
+    99 -> IO.puts("Cluster failover delivered pending work")
+  after
+    5000 -> raise "Missing work after primary transition"
+  end
+end
