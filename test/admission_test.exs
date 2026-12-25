@@ -1,5 +1,6 @@
 defmodule AdmissionTest do
   use ExUnit.Case
+  alias Kiqside.Storage.Adapter
 
   defmodule Work do
     use Kiqside.Worker
@@ -34,7 +35,7 @@ defmodule AdmissionTest do
     Registry.register(Kiqside.Wakeup, {nil, "default"}, nil)
 
     assert Enum.any?(1..30, fn _ ->
-             Kiqside.Storage.Adapter.command(["PUBLISH", Kiqside.Config.key("ready"), "default"])
+             Adapter.command(["PUBLISH", Kiqside.Config.key("ready"), "default"])
 
              receive do
                :wake -> true

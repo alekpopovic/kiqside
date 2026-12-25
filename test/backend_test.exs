@@ -1,4 +1,5 @@
 defmodule BackendTest do
+  alias Kiqside.Storage.Schema
   use ExUnit.Case
   alias Kiqside.Storage.ETS
 
@@ -72,7 +73,7 @@ defmodule BackendTest do
       start_supervised!({Repo, url: System.fetch_env!("KIQ_TEST_PG"), pool_size: 4, log: false})
       Application.put_env(:kiqside, :repo, Repo)
       on_exit(fn -> Application.delete_env(:kiqside, :repo) end)
-      assert :ok = Kiqside.Storage.Schema.migrate(Repo)
+      assert :ok = Schema.migrate(Repo)
       Repo.query!(Postgres.ddl())
       Application.put_env(:kiqside, Repo, url: System.fetch_env!("KIQ_TEST_PG"))
       on_exit(fn -> Application.delete_env(:kiqside, Repo) end)

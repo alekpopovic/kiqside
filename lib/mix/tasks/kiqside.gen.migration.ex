@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Kiqside.Gen.Migration do
+  @moduledoc false
   use Mix.Task
   @shortdoc "Generate a non-destructive Ecto migration for the job store and outbox"
   @impl true

@@ -1,4 +1,5 @@
 defmodule ManyTest do
+  alias Kiqside.Storage.RedisBackend
   use ExUnit.Case
   alias Kiqside.Storage.{Adapter, Reservations}
 
@@ -40,7 +41,7 @@ defmodule ManyTest do
     assert Enum.any?(1..100, fn _ ->
              Process.sleep(10)
 
-             Kiqside.Storage.RedisBackend.results(Enum.map(jobs, & &1.id)) ==
+             RedisBackend.results(Enum.map(jobs, & &1.id)) ==
                {:ok, List.duplicate("ack", 20)}
            end)
   end

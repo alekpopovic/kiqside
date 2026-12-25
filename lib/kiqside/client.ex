@@ -1,4 +1,5 @@
 defmodule Kiqside.Client do
+  alias Kiqside.Storage.Signals
   @moduledoc false
   alias Kiqside.Job
 
@@ -121,7 +122,7 @@ defmodule Kiqside.Client do
 
   defp signal_queue(q) do
     wake(q)
-    unless Kiqside.Testing.local?(), do: Kiqside.Storage.Signals.publish(q)
+    unless Kiqside.Testing.local?(), do: Signals.publish(q)
   end
 
   def wake(queue) do

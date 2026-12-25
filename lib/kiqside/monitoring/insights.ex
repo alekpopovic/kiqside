@@ -1,4 +1,6 @@
 defmodule Kiqside.Insights do
+  alias Kiqside.Storage.Meta
+
   @moduledoc "Bounded, argument-free samples for dashboards. Throughput is grouped by UTC epoch second."
   alias Kiqside.Config
   alias Kiqside.Storage.Adapter
@@ -9,8 +11,8 @@ defmodule Kiqside.Insights do
         redis()
 
       b ->
-        with {:ok, jobs} <- b.active(), {:ok, audit} <- Kiqside.Storage.Meta.read("audit", []) do
-          active = for j <- jobs, do: Map.take(Jason.decode!(j), ~w(id queue worker depends_on))
+        with {:ok, jobs} <- b.active(), {:ok, audit} <- Meta.read("audit", []) do
+          active = Enum.map(jobs, &Map.take(Jason.decode!(&1), ~w(id queue worker depends_on)))
           %{active: active, redis_bytes: nil, audit: Enum.take(audit, 50)}
         else
           _ -> %{active: [], redis_bytes: nil, audit: []}
@@ -82,7 +84,7 @@ defmodule Kiqside.Insights do
     if Kiqside.Storage.backend() == Kiqside.Storage.RedisBackend do
       record(raw)
     else
-      Kiqside.Storage.Meta.update("audit", [], fn old ->
+      Meta.update("audit", [], fn old ->
         {:ok, Enum.take([Jason.decode!(raw) | old], Config.get(:audit_limit, 1000))}
       end)
     end

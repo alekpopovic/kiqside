@@ -1,6 +1,7 @@
 defmodule Kiqside.CLI do
   @moduledoc false
   alias Kiqside.Config
+  @compile {:no_warn_undefined, Kiqside.Outbox}
   alias Kiqside.Storage.Adapter
 
   def run("install", []) do
@@ -62,10 +63,10 @@ defmodule Kiqside.CLI do
   def execute("workers", []),
     do: %{registered: Config.get(:workers, []), active: Kiqside.Insights.snapshot().active}
 
-  def execute("outbox", []), do: apply(Kiqside.Outbox, :list, [outbox_repo()])
+  def execute("outbox", []), do: Kiqside.Outbox.list(outbox_repo())
 
   def execute("cleanup", []),
-    do: apply(Kiqside.Outbox, :prune, [outbox_repo(), Config.get(:outbox_retention, 604_800)])
+    do: Kiqside.Outbox.prune(outbox_repo(), Config.get(:outbox_retention, 604_800))
 
   def execute("metrics", []), do: Kiqside.Metrics.prometheus()
   def execute("health", []), do: Kiqside.stats()

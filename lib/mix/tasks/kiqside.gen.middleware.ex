@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Kiqside.Gen.Middleware do
+  @moduledoc false
   use Mix.Task
   @shortdoc "Generate a Kiqside middleware module"
   @impl true

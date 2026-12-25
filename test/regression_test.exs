@@ -1,4 +1,5 @@
 defmodule RegressionTest do
+  alias Kiqside.Storage.Adapter
   use ExUnit.Case
   alias Kiqside.{Executor, Job}
 
@@ -39,7 +40,7 @@ defmodule RegressionTest do
 
     for type <- ["result", "value"] do
       assert {:ok, ttl} =
-               Kiqside.Storage.Adapter.command(["TTL", Kiqside.Config.key(type <> ":" <> job.id)])
+               Adapter.command(["TTL", Kiqside.Config.key(type <> ":" <> job.id)])
 
       assert ttl > 100_000
     end

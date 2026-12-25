@@ -1,5 +1,6 @@
 if Code.ensure_loaded?(Postgrex.Notifications) do
   defmodule Kiqside.Storage.Listener do
+    alias Kiqside.Storage.Schema
     @moduledoc false
     use GenServer
     alias Kiqside.{Config, Tenant}
@@ -29,7 +30,7 @@ if Code.ensure_loaded?(Postgrex.Notifications) do
     end
 
     defp connect(repo) do
-      if Config.get(:auto_migrate, false), do: Kiqside.Storage.Schema.migrate(repo)
+      if Config.get(:auto_migrate, false), do: Schema.migrate(repo)
 
       options =
         repo.config()

@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Kiqside.Gen.Saga do
+  @moduledoc false
   use Mix.Task
   @shortdoc "Generate a Kiqside saga module"
   @impl true

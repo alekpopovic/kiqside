@@ -1,4 +1,5 @@
 defmodule Kiqside.Storage.Signals do
+  alias Kiqside.Storage.Adapter
   @moduledoc false
   use GenServer
   alias Kiqside.{Config, Tenant}
@@ -21,7 +22,7 @@ defmodule Kiqside.Storage.Signals do
 
   def publish(q) do
     if Config.get(:redis_notifications, false),
-      do: Kiqside.Storage.Adapter.command(["PUBLISH", Config.key("ready"), q])
+      do: Adapter.command(["PUBLISH", Config.key("ready"), q])
 
     :ok
   end

@@ -1,6 +1,7 @@
 defmodule Kiqside.Job do
   @moduledoc "Serializable work item. Argument maps are decoded with string keys."
   alias Kiqside.Config
+  @compile {:no_warn_undefined, Kiqside.Tracing}
   @derive Jason.Encoder
   defstruct [
     :id,
@@ -97,7 +98,7 @@ defmodule Kiqside.Job do
   end
 
   defp capture_trace do
-    if Kiqside.Tracing in Config.get(:middleware, []), do: apply(Kiqside.Tracing, :inject, [])
+    if Kiqside.Tracing in Config.get(:middleware, []), do: Kiqside.Tracing.inject()
   end
 
   defp queue_name(q) when is_atom(q), do: Atom.to_string(q)
@@ -127,9 +128,11 @@ defmodule Kiqside.Job do
 
   defp valid_ids?(ids), do: is_list(ids) and length(ids) <= 1000 and Enum.all?(ids, &is_binary/1)
 
+  defp timestamp?(value), do: is_nil(value) or is_integer(value)
+
   defp valid_limits?(j) do
-    (is_nil(j.retain_until) or is_integer(j.retain_until)) and
-      (is_nil(j.deadline) or is_integer(j.deadline)) and j.unique_for in 0..31_536_000 and
+    timestamp?(j.retain_until) and
+      timestamp?(j.deadline) and j.unique_for in 0..31_536_000 and
       j.timeout in 1..86_400_000 and
       is_integer(j.retry_count) and is_integer(j.max_retries) and j.retry_count >= 0 and
       j.max_retries >= j.retry_count
