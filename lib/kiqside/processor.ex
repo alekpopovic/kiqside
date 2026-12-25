@@ -78,8 +78,8 @@ defmodule Kiqside.Processor do
 
   defp poll(state, delay) do
     Process.send_after(self(), :work, delay)
-    state = %{state | idle: if(delay == 0, do: 25, else: min(400, state.idle * 2))}
-    {:noreply, %{state | active: nil, idle: 25}}
+    state = %{state | idle: if(delay == 0, do: 25, else: min(200, state.idle * 2))}
+    {:noreply, %{state | active: nil}}
   end
 
   defp complete(active, result) do

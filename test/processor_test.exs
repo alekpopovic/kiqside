@@ -67,4 +67,10 @@ defmodule ProcessorTest do
     assert_receive :started, 1000
     assert_receive :done, 1000
   end
+
+  test "idle polling backs off" do
+    pid = start_supervised!({Kiqside.Processor, ["quiet"]})
+    Process.sleep(150)
+    assert :sys.get_state(pid).idle > 25
+  end
 end
