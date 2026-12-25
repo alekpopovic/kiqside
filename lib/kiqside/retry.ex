@@ -9,7 +9,7 @@ defmodule Kiqside.Retry do
   def outcome(job, {:retry, delay}) when is_integer(delay) and delay >= 0,
     do: retry(failed(job, :retry), delay)
 
-  def outcome(job, {:error, reason}), do: retry(failed(job, reason), backoff(job.retry_count))
+  def outcome(job, {:error, reason}), do: retry(failed(job, reason), delay(job, reason))
   def outcome(job, other), do: outcome(job, {:error, {:invalid_return, other}})
 
   defp retry(%{retry_count: n, max_retries: max} = job, delay) when n < max,
@@ -27,6 +27,21 @@ defmodule Kiqside.Retry do
       | failed_at: System.system_time(:second),
         last_error: inspect(reason, limit: 20, printable_limit: 500)
     }
+
+  defp delay(job, reason) do
+    case Kiqside.Config.get(:retry_strategy, nil) do
+      nil ->
+        backoff(job.retry_count)
+
+      module ->
+        case module.delay(job, reason) do
+          n when is_integer(n) and n >= 0 -> n
+          _ -> backoff(job.retry_count)
+        end
+    end
+  rescue
+    _ -> backoff(job.retry_count)
+  end
 
   defp backoff(n) do
     base = Integer.pow(2, min(n + 1, 12))

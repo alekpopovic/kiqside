@@ -38,4 +38,13 @@ defmodule LifecycleTest do
     on_exit(fn -> Application.delete_env(:kiqside, :middleware) end)
     assert :ok = Executor.run(Job.new(Work, []))
   end
+
+  def delay(_, _), do: 77
+
+  test "custom retry strategy" do
+    Application.put_env(:kiqside, :retry_strategy, __MODULE__)
+    on_exit(fn -> Application.delete_env(:kiqside, :retry_strategy) end)
+    {:schedule, j} = Kiqside.Retry.outcome(Job.new(Work, []), {:error, :busy})
+    assert_in_delta j.scheduled_at, System.system_time(:second) + 77, 2
+  end
 end
