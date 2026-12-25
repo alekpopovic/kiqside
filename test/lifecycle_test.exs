@@ -65,4 +65,14 @@ defmodule LifecycleTest do
     assert {:ok, 1} = Kiqside.cancel(j.id)
     assert {:error, :not_found} = Kiqside.pending(j.id)
   end
+
+  test "scheduled legacy payloads survive a multi-page migration" do
+    alias Kiqside.Storage.Adapter
+    key = Kiqside.Config.key("schedule")
+    jobs = for _ <- 1..102, do: Job.new(Work, [])
+    args = Enum.flat_map(jobs, fn j -> [System.system_time(:second) + 3600, Jason.encode!(j)] end)
+    Adapter.command(["ZADD", key | args])
+    Kiqside.Migration.run()
+    for j <- jobs, do: assert({:ok, 1} == Kiqside.cancel(j.id))
+  end
 end

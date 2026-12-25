@@ -50,6 +50,7 @@ defmodule Kiqside.Config do
 
     validate_queues!()
     validate_modules!()
+    validate_extensions!()
     :ok
   end
 
@@ -108,4 +109,32 @@ defmodule Kiqside.Config do
   defp rate_value({n, :second}), do: {count!(n), 1000}
   defp rate_value({n, ms}), do: {count!(n), count!(ms)}
   defp rate_value(n), do: {count!(n), 1000}
+
+  defp validate_extensions! do
+    check(:testing, get(:testing, :live) in [:live, :inline, :manual, :disabled])
+    check(:storage_only, is_boolean(get(:storage_only, false)))
+
+    Enum.each(get(:middleware, []), fn m ->
+      check(:middleware, Code.ensure_loaded?(m) and function_exported?(m, :call, 2))
+    end)
+
+    if m = get(:retry_strategy, nil),
+      do: check(:retry_strategy, Code.ensure_loaded?(m) and function_exported?(m, :delay, 2))
+
+    case get(:adapter, nil) do
+      Kiqside.Storage.External -> check(:connection, not is_nil(get(:connection, nil)))
+      Kiqside.Storage.Cluster -> check(:cluster_urls, valid_urls?(get(:cluster_urls, [])))
+      _ -> :ok
+    end
+  end
+
+  defp valid_urls?(urls) do
+    is_list(urls) and urls != [] and
+      Enum.all?(urls, fn url ->
+        uri = URI.parse(url)
+
+        uri.scheme in ["redis", "rediss"] and is_binary(uri.host) and
+          uri.path in [nil, "", "/", "/0"]
+      end)
+  end
 end

@@ -8,16 +8,21 @@ defmodule Kiqside.Application do
     Kiqside.Config.validate!()
 
     children =
-      if Kiqside.Config.get(:testing, :live) == :live do
-        tenants = Kiqside.Config.get(:tenants, [])
+      cond do
+        Kiqside.Config.get(:testing, :live) != :live ->
+          []
 
-        Adapter.children() ++
-          [
-            {Registry, keys: :unique, name: Kiqside.Tenants},
-            {Task.Supervisor, name: Kiqside.Tasks}
-          ] ++ Enum.flat_map([nil | tenants], &Kiqside.Tenant.children/1)
-      else
-        []
+        Kiqside.Config.get(:storage_only, false) ->
+          Adapter.children()
+
+        true ->
+          tenants = Kiqside.Config.get(:tenants, [])
+
+          Adapter.children() ++
+            [
+              {Registry, keys: :unique, name: Kiqside.Tenants},
+              {Task.Supervisor, name: Kiqside.Tasks}
+            ] ++ Enum.flat_map([nil | tenants], &Kiqside.Tenant.children/1)
       end
 
     opts = [strategy: :rest_for_one, name: Kiqside.ApplicationSupervisor]
