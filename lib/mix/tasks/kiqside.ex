@@ -1,6 +1,8 @@
 defmodule Kiqside.CLI do
   @moduledoc false
   alias Kiqside.Config
+  alias Kiqside.Storage.Import
+  @compile {:no_warn_undefined, Import}
   @compile {:no_warn_undefined, Kiqside.Outbox}
   alias Kiqside.Storage.Adapter
 
@@ -36,7 +38,11 @@ defmodule Kiqside.CLI do
     Application.ensure_all_started(:kiqside) |> verify()
 
     if Kiqside.Storage.backend() == Kiqside.Storage.Postgres or cmd in ["outbox", "cleanup"] do
-      repo = outbox_repo()
+      repo =
+        if cmd in ["outbox", "cleanup"],
+          do: outbox_repo(),
+          else: Application.fetch_env!(:kiqside, :repo)
+
       Application.ensure_all_started(:ecto_sql)
       Application.ensure_all_started(:postgrex)
       unless Process.whereis(repo), do: verify(repo.start_link())
@@ -48,7 +54,11 @@ defmodule Kiqside.CLI do
         tenant -> Kiqside.Tenant.run(tenant, fn -> execute(cmd, args) end)
       end
 
-    Mix.shell().info(inspect(verify(result), pretty: true, limit: :infinity))
+    value = verify(result)
+
+    Mix.shell().info(
+      if cmd == "metrics", do: value, else: inspect(value, pretty: true, limit: :infinity)
+    )
   end
 
   defp outbox_repo,
@@ -94,8 +104,18 @@ defmodule Kiqside.CLI do
   def execute("pause", [q]), do: Kiqside.pause(q)
   def execute("resume", [q]), do: Kiqside.resume(q)
 
-  def execute("migrate", []),
-    do: Enum.map(Kiqside.Migration.run(), fn {k, v} -> {k, verify(v)} end)
+  def execute("migrate", []) do
+    case Kiqside.Storage.backend() do
+      Kiqside.Storage.Postgres ->
+        Import.run(Application.fetch_env!(:kiqside, :repo))
+
+      Kiqside.Storage.RedisBackend ->
+        Enum.map(Kiqside.Migration.run(), fn {k, v} -> {k, verify(v)} end)
+
+      _ ->
+        :no_migration
+    end
+  end
 
   def execute("doctor", []) do
     :ok = Config.validate!()
