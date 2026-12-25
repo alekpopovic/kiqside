@@ -38,7 +38,7 @@ defmodule Kiqside.MixProject do
       {:muzak, "~> 1.1", only: :test, runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
-      {:ecto_sql, "~> 3.12", optional: true},
+      {:ecto_sql, "~> 3.15", optional: true},
       {:postgrex, "~> 0.23.1", only: :test},
       {:opentelemetry_api, "~> 1.3", optional: true},
       {:crontab, "~> 1.1.14"},
