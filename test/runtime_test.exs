@@ -1,0 +1,15 @@
+defmodule RuntimeTest do
+  use ExUnit.Case
+  alias Kiqside.{Config, Runtime}
+
+  test "tenant controls isolate rates and drains" do
+    Kiqside.Tenant.bind("controls")
+    assert {:ok, 1} = Runtime.set_rate("default", 12)
+    assert {12, 1000} = Config.rate("default")
+    assert {:error, :unknown_queue} = Runtime.set_rate("missing", 1)
+    assert {:ok, 1} = Runtime.suspend(true)
+    assert Runtime.get("suspended")
+    Kiqside.Tenant.bind(nil)
+    refute Runtime.get("suspended")
+  end
+end

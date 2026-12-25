@@ -146,7 +146,8 @@ defmodule Kiqside.Config do
   def rate(q) do
     defaults = Map.new(get(:rate_limits, []), fn {name, v} -> {to_string(name), v} end)
 
-    case queue_option(q, :rate_limit, Map.get(defaults, q)) do
+    case Kiqside.Runtime.get("rate:" <> q) || queue_option(q, :rate_limit, Map.get(defaults, q)) do
+      0 -> {0, 1000}
       nil -> {0, 1000}
       value -> rate_value(value)
     end

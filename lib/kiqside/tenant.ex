@@ -44,6 +44,7 @@ defmodule Kiqside.Tenant do
     for {module, args} <-
           policies ++
             [
+              {Kiqside.Runtime, id},
               {Kiqside.Recovery, id},
               {Kiqside.Scheduler, id},
               {Kiqside.Cron, {id, Config.get(:cron, [])}},

@@ -33,7 +33,7 @@ defmodule Kiqside.Cron do
   end
 
   def tick({expression, id, worker, args, opts}, now) do
-    if DateChecker.matches_date?(expression, now) do
+    if Kiqside.Runtime.get("cron:" <> id) != false and DateChecker.matches_date?(expression, now) do
       Kiqside.Client.cron(worker, args, opts, "cron:#{id}:#{div(DateTime.to_unix(now), 60)}")
     end
   end

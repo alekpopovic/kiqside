@@ -28,11 +28,7 @@ defmodule Kiqside.Processor do
   def handle_info(:work, %{active: nil} = state) do
     reserved = System.monotonic_time(:millisecond)
 
-    case Kiqside.Batch.reserve(order(state.queues, Config.get(:fair_every, nil))) do
-      {:ok, token, raw} -> start_job(state, token, raw, reserved)
-      {:ok, nil} -> poll(state, state.idle)
-      {:error, _} -> poll(state, 1000)
-    end
+    if Kiqside.Runtime.get("suspended"), do: poll(state, 500), else: reserve(state, reserved)
   end
 
   def handle_info({ref, result}, %{active: %{task: %{ref: ref}} = active} = state) do
@@ -174,6 +170,14 @@ defmodule Kiqside.Processor do
       right ++ left
     else
       queues
+    end
+  end
+
+  defp reserve(state, reserved) do
+    case Kiqside.Batch.reserve(order(state.queues, Config.get(:fair_every, nil))) do
+      {:ok, token, raw} -> start_job(state, token, raw, reserved)
+      {:ok, nil} -> poll(state, state.idle)
+      {:error, _} -> poll(state, 1000)
     end
   end
 end
