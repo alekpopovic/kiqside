@@ -26,8 +26,10 @@ defmodule Kiqside.Processor do
   end
 
   def handle_info(:work, %{active: nil} = state) do
+    reserved = System.monotonic_time(:millisecond)
+
     case Storage.backend().reserve(state.queues) do
-      {:ok, token, raw} -> start_job(state, token, raw)
+      {:ok, token, raw} -> start_job(state, token, raw, reserved)
       {:ok, nil} -> poll(state, state.idle)
       {:error, _} -> poll(state, 1000)
     end
@@ -68,7 +70,7 @@ defmodule Kiqside.Processor do
     end
   end
 
-  defp start_job(state, token, raw) do
+  defp start_job(state, token, raw, reserved) do
     case Job.decode(raw) do
       {:ok, job} ->
         job = %{job | started_at: System.system_time(:second)}
@@ -80,7 +82,12 @@ defmodule Kiqside.Processor do
         task =
           Task.Supervisor.async(Kiqside.Tasks, fn ->
             Kiqside.Tenant.bind(tenant)
-            Process.put(:kiqside_fence, elem(Integer.parse(token), 0))
+
+            case Integer.parse(token) do
+              {fence, _} -> Process.put(:kiqside_fence, fence)
+              :error -> :ok
+            end
+
             Kiqside.Executor.run(job)
           end)
 
@@ -90,7 +97,7 @@ defmodule Kiqside.Processor do
             else: job.timeout
 
         timer = Process.send_after(self(), {:timeout, task.ref}, timeout)
-        Kiqside.Heartbeat.start(task, token, job.timeout)
+        Kiqside.Heartbeat.start(task, token, job.timeout, reserved)
 
         {:noreply,
          %{state | active: %{task: task, job: job, token: token, start: start, timer: timer}}}

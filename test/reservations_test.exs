@@ -83,4 +83,11 @@ defmodule ReservationsTest do
     Reservations.finish(t, :ok)
     assert {:ok, 0} = Kiqside.Heartbeat.renew(t)
   end
+
+  test "monotonic deadline stops a delayed heartbeat before the next renewal" do
+    task = Task.async(fn -> Process.sleep(:infinity) end)
+    Process.unlink(task.pid)
+    Kiqside.Heartbeat.start(task, "expired", 30_000, System.monotonic_time(:millisecond) - 16_000)
+    assert_receive {:DOWN, _, :process, _, :killed}, 1000
+  end
 end
