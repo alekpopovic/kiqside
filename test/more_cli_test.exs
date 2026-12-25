@@ -31,4 +31,12 @@ defmodule MoreCliTest do
       assert_raise Mix.Error, fn -> task.run(["../bad"]) end
     end)
   end
+
+  test "operational tasks only expose safe settings" do
+    for cmd <- ~w(workflows metrics health profile),
+        do: assert({:ok, _} = Kiqside.CLI.execute(cmd, []))
+
+    assert %{active: _} = Kiqside.CLI.execute("workers", [])
+    refute inspect(Kiqside.CLI.execute("config", [])) =~ "redis://"
+  end
 end

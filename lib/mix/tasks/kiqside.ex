@@ -34,6 +34,13 @@ defmodule Kiqside.CLI do
     Application.put_env(:kiqside, :storage_only, true)
     Application.ensure_all_started(:kiqside) |> verify()
 
+    if Kiqside.Storage.backend() == Kiqside.Storage.Postgres or cmd in ["outbox", "cleanup"] do
+      repo = outbox_repo()
+      Application.ensure_all_started(:ecto_sql)
+      Application.ensure_all_started(:postgrex)
+      unless Process.whereis(repo), do: verify(repo.start_link())
+    end
+
     result =
       case System.get_env("KIQSIDE_TENANT") do
         nil -> execute(cmd, args)
@@ -43,9 +50,41 @@ defmodule Kiqside.CLI do
     Mix.shell().info(inspect(verify(result), pretty: true, limit: :infinity))
   end
 
+  defp outbox_repo,
+    do: Config.get(:outbox_repo, Config.get(:repo, nil)) || Mix.raise("Set :repo or :outbox_repo")
+
   defp verify({:error, reason}), do: Mix.raise(inspect(reason))
   defp verify({:ok, result}), do: result
   defp verify(result), do: result
+  def execute("workflows", []), do: Kiqside.Flow.list()
+  def execute("workflows", [id]), do: Kiqside.Flow.status(id)
+
+  def execute("workers", []),
+    do: %{registered: Config.get(:workers, []), active: Kiqside.Insights.snapshot().active}
+
+  def execute("outbox", []), do: apply(Kiqside.Outbox, :list, [outbox_repo()])
+
+  def execute("cleanup", []),
+    do: apply(Kiqside.Outbox, :prune, [outbox_repo(), Config.get(:outbox_retention, 604_800)])
+
+  def execute("metrics", []), do: Kiqside.Metrics.prometheus()
+  def execute("health", []), do: Kiqside.stats()
+
+  def execute("config", []),
+    do: %{
+      backend: Kiqside.Storage.backend(),
+      queues: Config.groups(),
+      batch_size: Config.get(:batch_size, 1),
+      limits: Kiqside.Admission.limit()
+    }
+
+  def execute("profile", []) do
+    with {:ok, history} <- Kiqside.History.list(1000),
+         do:
+           {:ok,
+            Map.put(Kiqside.Insights.summarize(history), :beam_bytes, :erlang.memory(:total))}
+  end
+
   def execute("stats", []), do: Kiqside.stats()
   def execute("queues", []), do: with({:ok, s} <- Kiqside.stats(), do: {:ok, s.queues})
   def execute("jobs", []), do: Kiqside.History.list()
@@ -85,7 +124,7 @@ defmodule Kiqside.CLI do
 end
 
 for cmd <-
-      ~w(install gen.workflow stats queues jobs retry cancel pause resume dead migrate doctor benchmark) do
+      ~w(install gen.workflow workflows workers outbox cleanup metrics health config profile stats queues jobs retry cancel pause resume dead migrate doctor benchmark) do
   defmodule Module.concat(Mix.Tasks, "Kiqside." <> Macro.camelize(String.replace(cmd, ".", "/"))) do
     use Mix.Task
     @cmd cmd
