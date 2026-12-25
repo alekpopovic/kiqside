@@ -40,31 +40,35 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
           repo.rollback(:destination_in_use)
 
         true ->
-          SQL.query!(
-            repo,
-            "SELECT setval('kiqside_order',greatest(last_value,$1)) FROM kiqside_order",
-            [Map.fetch!(state, "fence")]
-          )
-
-          for r <- state["ready"], do: insert(repo, ns, r, kind(r))
-          for r <- Enum.reverse(state["dead"]), do: insert(repo, ns, r, "dead")
-
-          for {id, [status, value, t]} <- state["results"],
-              do:
-                SQL.query!(repo, "INSERT INTO kiqside_results VALUES ($1,$2,$3,$4,$5)", [
-                  ns,
-                  id,
-                  status,
-                  value,
-                  t
-                ])
-
-          for q <- state["paused"], do: window(repo, ns, "pause:" <> q, 0, 0)
-          for {k, t} <- state["unique"], do: window(repo, ns, "unique:" <> k, t, 0)
-          for {q, [n, t]} <- state["rates"], do: window(repo, ns, "rate:" <> q, t, n)
-          SQL.query!(repo, "INSERT INTO kiqside_meta VALUES ($1,'import:v3','true')", [ns])
-          :imported
+          write(repo, ns, state)
       end
+    end
+
+    defp write(repo, ns, state) do
+      SQL.query!(
+        repo,
+        "SELECT setval('kiqside_order',greatest(last_value,$1)) FROM kiqside_order",
+        [Map.fetch!(state, "fence")]
+      )
+
+      for r <- state["ready"], do: insert(repo, ns, r, kind(r))
+      for r <- Enum.reverse(state["dead"]), do: insert(repo, ns, r, "dead")
+
+      for {id, [status, value, t]} <- state["results"],
+          do:
+            SQL.query!(repo, "INSERT INTO kiqside_results VALUES ($1,$2,$3,$4,$5)", [
+              ns,
+              id,
+              status,
+              value,
+              t
+            ])
+
+      for q <- state["paused"], do: window(repo, ns, "pause:" <> q, 0, 0)
+      for {k, t} <- state["unique"], do: window(repo, ns, "unique:" <> k, t, 0)
+      for {q, [n, t]} <- state["rates"], do: window(repo, ns, "rate:" <> q, t, n)
+      SQL.query!(repo, "INSERT INTO kiqside_meta VALUES ($1,'import:v3','true')", [ns])
+      :imported
     end
 
     defp occupied?(repo, ns) do

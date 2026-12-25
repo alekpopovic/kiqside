@@ -6,6 +6,9 @@ defmodule Kiqside.Flow do
   alias Kiqside.{Client, Storage, Workflow}
   alias Kiqside.Storage.Meta
 
+  @type step :: {String.t(), module(), list(), keyword()}
+  @type response :: {:ok, map()} | {:error, term()}
+  @spec start([step()]) :: response()
   def start(steps) do
     id = Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
 
@@ -14,8 +17,10 @@ defmodule Kiqside.Flow do
     end
   end
 
+  @spec list() :: {:ok, [binary()]} | {:error, term()}
   def list, do: Meta.read("flows", [])
 
+  @spec get(binary()) :: response()
   def get(id) when is_binary(id) do
     case Meta.read("flow:" <> id, nil) do
       {:ok, nil} -> {:error, :not_found}
@@ -23,6 +28,7 @@ defmodule Kiqside.Flow do
     end
   end
 
+  @spec status(binary()) :: response()
   def status(id) do
     with {:ok, flow} <- get(id),
          {:ok, states} <- Storage.backend().results(Enum.map(flow["steps"], & &1["id"])) do
@@ -89,7 +95,9 @@ defmodule Kiqside.Flow do
     end
   end
 
+  @spec pause(binary()) :: response()
   def pause(id), do: change(id, "paused")
+  @spec resume(binary()) :: response()
   def resume(id), do: change(id, "running")
 
   defp change(id, state) do
@@ -103,6 +111,7 @@ defmodule Kiqside.Flow do
     end
   end
 
+  @spec history(binary()) :: {:ok, [map()]} | {:error, term()}
   def history(id), do: Meta.read("flow-events:" <> id, [])
   def event(nil, _, _), do: :ok
 
@@ -123,6 +132,7 @@ defmodule Kiqside.Flow do
     end
   end
 
+  @spec append(binary(), pos_integer(), [step()]) :: response()
   def append(id, version, steps) do
     with {:ok, f} <- get(id),
          prior = Map.new(f["steps"], fn s -> {s["name"], %{id: s["id"]}} end),
@@ -131,6 +141,7 @@ defmodule Kiqside.Flow do
     end
   end
 
+  @spec step_id(binary(), binary()) :: {:ok, binary()} | {:error, term()}
   def step_id(id, name) do
     with {:ok, f} <- get(id) do
       case Enum.find(f["steps"], &(&1["name"] == name)) do
@@ -141,6 +152,7 @@ defmodule Kiqside.Flow do
   end
 
   @doc "Fork the selected step and its descendants with fresh IDs, preserving edges to prior completed steps."
+  @spec replay(binary(), binary()) :: response()
   def replay(id, name) do
     with {:ok, f} <- get(id),
          {:ok, root} <- step_id(id, name),

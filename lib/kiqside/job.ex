@@ -40,6 +40,7 @@ defmodule Kiqside.Job do
           retry_count: non_neg_integer(),
           max_retries: non_neg_integer()
         }
+  @spec new(module(), list(), keyword()) :: t()
   def new(worker, args, opts \\ []) do
     %__MODULE__{
       id: Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false),
@@ -64,6 +65,7 @@ defmodule Kiqside.Job do
     }
   end
 
+  @spec build(module(), list(), keyword()) :: {:ok, t()} | {:error, term()}
   def build(worker, args, opts) do
     if is_atom(worker) and Keyword.keyword?(opts) and allowed?(worker) do
       defaults =
@@ -78,6 +80,7 @@ defmodule Kiqside.Job do
     end
   end
 
+  @spec decode(binary()) :: {:ok, t()} | {:error, term()}
   def decode(json) do
     with {:ok, %{"worker" => name} = data} when is_binary(name) <- Jason.decode(json),
          true <- Map.get(data, "version", 0) in [0, 1],

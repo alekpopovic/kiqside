@@ -52,11 +52,12 @@ defmodule Kiqside do
   @doc "Fetch a queued or scheduled job by ID."
   @spec pending(binary()) :: enqueue_result()
   def pending(id), do: Kiqside.Storage.backend().pending(id)
-  @doc "Check local processor readiness and Redis connectivity."
+  @doc "Check local processor readiness and storage connectivity."
   @spec health() :: {:ok, map()} | {:error, term()}
   defdelegate health(), to: Kiqside.Health, as: :check
   @doc "Resize a dedicated queue locally until the next restart."
   @spec scale(queue(), non_neg_integer()) :: {:ok, non_neg_integer()} | {:error, term()}
   defdelegate scale(queue, target), to: Kiqside.Supervisor
+  @spec result(binary()) :: {:ok, term()} | {:error, term()}
   defdelegate result(id), to: Kiqside.Result, as: :get
 end

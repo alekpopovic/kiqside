@@ -18,18 +18,21 @@ defmodule Kiqside.Runtime do
 
   def get(k), do: :persistent_term.get({__MODULE__, Config.key("")}, %{})[k]
 
+  @spec set_rate(binary(), non_neg_integer()) :: Kiqside.change()
   def set_rate(queue, n) when n in 0..1_000_000 do
     if queue in Config.queues(), do: put("rate:" <> queue, n), else: {:error, :unknown_queue}
   end
 
   def set_rate(_, _), do: {:error, :invalid_limit}
 
+  @spec set_cron(binary(), boolean()) :: Kiqside.change()
   def set_cron(id, enabled) when is_boolean(enabled) do
     if Enum.any?(entries(), fn {k, _, _, _} -> k == id end),
       do: put("cron:" <> id, enabled),
       else: {:error, :unknown_cron}
   end
 
+  @spec entries() :: [{binary(), binary(), binary(), boolean()}]
   def entries do
     for entry = {expr, w, _, _} <- Config.get(:cron, []) do
       id = elem(Kiqside.Cron.parse(entry), 1)
@@ -37,6 +40,7 @@ defmodule Kiqside.Runtime do
     end
   end
 
+  @spec suspend(boolean()) :: Kiqside.change()
   def suspend(value) when is_boolean(value), do: put("suspended", value)
 
   defp put(k, v) do

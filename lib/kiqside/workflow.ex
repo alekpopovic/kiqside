@@ -6,6 +6,10 @@ defmodule Kiqside.Workflow do
   alias Kiqside.Client
   alias Kiqside.Job
 
+  @type step :: {term(), module(), list(), keyword()}
+  @type index :: %{optional(term()) => Job.t()}
+  @type response :: {:ok, index()} | {:error, term()}
+  @spec enqueue([step()]) :: response()
   def enqueue(steps) when is_list(steps) and length(steps) in 1..1000 do
     with {:ok, index, pairs} <- Enum.reduce_while(steps, {:ok, %{}, []}, &build/2),
          {:ok, _} <- Client.submit_group(Enum.reverse(pairs)) do
@@ -16,6 +20,7 @@ defmodule Kiqside.Workflow do
   def enqueue(_), do: {:error, :invalid_workflow}
 
   @doc "Set an absolute execution deadline shared by the submitted steps."
+  @spec enqueue([step()], pos_integer()) :: response()
   def enqueue(steps, ms)
       when is_list(steps) and length(steps) in 1..1000 and is_integer(ms) and ms > 0 do
     deadline = System.system_time(:millisecond) + ms
@@ -36,6 +41,7 @@ defmodule Kiqside.Workflow do
   def enqueue(_, _), do: {:error, :invalid_workflow}
 
   @doc "Best effort cancellation of pending steps. Active jobs retain ownership."
+  @spec cancel(index()) :: map()
   def cancel(index), do: Map.new(index, fn {name, job} -> {name, Kiqside.cancel(job.id)} end)
 
   @doc "Replay dead steps in topological order after the workflow has settled."

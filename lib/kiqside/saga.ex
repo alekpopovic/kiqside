@@ -3,6 +3,7 @@ defmodule Kiqside.Saga do
   Sequential steps with reverse compensations. Pass a list of {worker,args,undo_worker,undo_args}.
   Each compensation is a normal retryable job. Both directions should be idempotent.
   """
+  @spec enqueue([{module(), list(), module(), list()}]) :: Kiqside.Workflow.response()
   def enqueue(steps) when is_list(steps) and length(steps) in 1..500 do
     last = length(steps) - 1
     indexed = Enum.with_index(steps)
