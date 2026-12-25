@@ -1,4 +1,5 @@
 defmodule Kiqside.Processor do
+  @moduledoc false
   use GenServer
   require Logger
   alias Kiqside.Job
@@ -38,14 +39,7 @@ defmodule Kiqside.Processor do
       {:ok, [job_json]} ->
         case Redix.command(:redix, ["ZREM", "schedule", job_json]) do
           {:ok, 1} ->
-            case Job.decode(job_json) do
-              {:ok, job} ->
-                queue_key = "queue:#{job.queue}"
-                Redix.command(:redix, ["LPUSH", queue_key, job_json])
-
-              {:error, _} ->
-                Logger.error("Failed to decode scheduled job")
-            end
+            promote(job_json)
 
           _ ->
             :ok
@@ -53,6 +47,17 @@ defmodule Kiqside.Processor do
 
       _ ->
         :ok
+    end
+  end
+
+  defp promote(job_json) do
+    case Job.decode(job_json) do
+      {:ok, job} ->
+        queue_key = "queue:#{job.queue}"
+        Redix.command(:redix, ["LPUSH", queue_key, job_json])
+
+      {:error, _} ->
+        Logger.error("Failed to decode scheduled job")
     end
   end
 
@@ -83,7 +88,7 @@ defmodule Kiqside.Processor do
     try do
       worker_module = job.worker
 
-      case apply(worker_module, :perform, [job.args]) do
+      case worker_module.perform(job.args) do
         :ok ->
           Logger.info("Job #{job.id} completed successfully")
 

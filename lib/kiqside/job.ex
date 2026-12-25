@@ -77,9 +77,14 @@ defmodule Kiqside.Job do
 
   defp validate(j) do
     if is_binary(j.id) and is_list(j.args) and is_binary(j.queue) and j.queue != "" and
-         is_integer(j.created_at) and is_integer(j.timeout) and j.timeout in 1..86_400_000 and
-         is_integer(j.retry_count) and is_integer(j.max_retries) and j.retry_count >= 0 and
-         j.max_retries >= j.retry_count and
-         is_list(j.tags) and is_map(j.metadata), do: {:ok, j}, else: {:error, :invalid_job}
+         is_integer(j.created_at) and is_list(j.tags) and is_map(j.metadata) and valid_limits?(j),
+       do: {:ok, j},
+       else: {:error, :invalid_job}
+  end
+
+  defp valid_limits?(j) do
+    j.timeout in 1..86_400_000 and
+      is_integer(j.retry_count) and is_integer(j.max_retries) and j.retry_count >= 0 and
+      j.max_retries >= j.retry_count
   end
 end

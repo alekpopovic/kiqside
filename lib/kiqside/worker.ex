@@ -1,4 +1,5 @@
 defmodule Kiqside.Worker do
+  @moduledoc false
   @callback perform(args :: list()) :: :ok | {:error, any()}
 
   defmacro __using__(_opts) do

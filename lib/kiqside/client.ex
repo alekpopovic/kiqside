@@ -1,4 +1,5 @@
 defmodule Kiqside.Client do
+  @moduledoc false
   alias Kiqside.Job
 
   def enqueue(worker, args, opts \\ []), do: submit(worker, args, opts, nil)
