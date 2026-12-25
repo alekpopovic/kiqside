@@ -54,6 +54,13 @@ defmodule Kiqside.Config do
         Enum.all?(get(:tenant_limits, %{}), fn {_, n} -> is_integer(n) and n > 0 end)
     )
 
+    caps = get(:tenant_concurrency, %{})
+
+    check(
+      :tenant_concurrency,
+      is_map(caps) and Enum.all?(caps, fn {_, n} -> is_integer(n) and n > 0 end)
+    )
+
     validate_queues!()
     validate_keys!()
     check(:worker_breakers, valid_breakers?(get(:worker_breakers, %{})))

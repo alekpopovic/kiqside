@@ -26,6 +26,9 @@ defmodule BackendTest do
   end
 
   defp lifecycle(b) do
+    Application.put_env(:kiqside, :tenant_concurrency, %{Kiqside.Tenant.current() => 1})
+    on_exit(fn -> Application.delete_env(:kiqside, :tenant_concurrency) end)
+
     if b != Kiqside.Storage.RedisBackend do
       assert {:ok, 1} = b.metadata({:put, "a", nil, "1"})
       assert {:ok, 0} = b.metadata({:put, "a", nil, "2"})
@@ -47,6 +50,10 @@ defmodule BackendTest do
     toggle(b, false)
     assert {:ok, t, ^raw} = b.reserve(["default"])
     assert {:ok, 1} = b.renew(t)
+    extra = Kiqside.Job.new(Work, [], queue: :emails)
+    assert {:ok, 1} = b.enqueue([{extra, Kiqside.Codec.encode!(extra), "unused", 0}])
+    assert {:ok, nil} = b.reserve(["emails"])
+    assert {:ok, 1} = b.cancel(extra.id)
     assert {:ok, 1} = b.finish(t, {:dead, raw}, 0)
     if b != Kiqside.Storage.RedisBackend, do: assert({:ok, [^raw]} = b.dead())
     assert {:ok, 0} = b.finish(t, :ok, 0)

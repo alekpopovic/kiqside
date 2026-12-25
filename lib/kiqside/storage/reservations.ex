@@ -16,7 +16,11 @@ defmodule Kiqside.Storage.Reservations do
         end)
     ]
 
-    case Adapter.eval(@reserve, @keys ++ ["paused"] ++ Enum.map(queues, &"queue:#{&1}"), args) do
+    case Adapter.eval(
+           @reserve,
+           @keys ++ ["paused"] ++ Enum.map(queues, &"queue:#{&1}"),
+           args ++ [Kiqside.Admission.concurrency()]
+         ) do
       {:ok, [lease, raw]} when is_binary(raw) -> {:ok, lease, raw}
       other -> other
     end
@@ -73,7 +77,7 @@ defmodule Kiqside.Storage.Reservations do
 
     Adapter.eval(@many, @keys ++ ["paused"] ++ Enum.map(queues, &"queue:#{&1}"), [
       count,
-      seed | args
+      seed | args ++ [Kiqside.Admission.concurrency()]
     ])
   end
 

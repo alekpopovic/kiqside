@@ -138,7 +138,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
       query("SELECT pg_advisory_xact_lock_shared(hashtext($1),-173)")
       {:ok, value} = perform({:get, "controls"})
 
-      if Jason.decode!(value || "{}")["suspended"],
+      if Jason.decode!(value || "{}")["suspended"] || full?(Kiqside.Admission.concurrency()),
         do: {:ok, nil},
         else: Enum.find_value(queues, {:ok, nil}, &claim/1)
     end
@@ -330,6 +330,14 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
       else
         _ -> nil
       end
+    end
+
+    defp full?(0), do: false
+
+    defp full?(cap) do
+      query("SELECT pg_advisory_xact_lock(hashtext($1),-174)")
+      [[n]] = rows("SELECT count(*) FROM kiqside_jobs WHERE ns=$1 AND state='active'")
+      n >= cap
     end
 
     defp capacity?(_, 0), do: true

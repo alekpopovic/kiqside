@@ -70,7 +70,12 @@ defmodule Kiqside.Storage.State do
 
   defp step(s, {:reserve, queues}, now) do
     controls = Jason.decode!(s["meta"]["controls"] || "{}")
-    queues = if controls["suspended"], do: [], else: queues
+    limit = Kiqside.Admission.concurrency()
+
+    queues =
+      if controls["suspended"] || (limit > 0 and map_size(s["active"]) >= limit),
+        do: [],
+        else: queues
 
     case Enum.find_value(queues, &candidate(s, &1, now)) do
       nil ->

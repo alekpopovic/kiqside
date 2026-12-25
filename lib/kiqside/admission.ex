@@ -2,6 +2,8 @@ defmodule Kiqside.Admission do
   @moduledoc "Per-tenant limits on outstanding jobs, with an optional node memory watermark."
   alias Kiqside.Config
 
+  def concurrency, do: Map.get(Config.get(:tenant_concurrency, %{}), Kiqside.Tenant.current(), 0)
+
   def limit,
     do:
       Map.get(
