@@ -29,7 +29,8 @@ true = count > 0
 Process.register(self(), KiqsideBench)
 Application.put_env(:kiqside, :namespace, "kiqside-bench-#{System.system_time()}")
 Application.put_env(:kiqside, :tenants, [])
-Application.put_env(:kiqside, :queues, default: 5)
+Application.put_env(:kiqside, :queues, default: String.to_integer(System.get_env("WORKERS", "5")))
+Application.put_env(:kiqside, :batch_size, String.to_integer(System.get_env("BATCH_SIZE", "1")))
 {:ok, _} = Application.ensure_all_started(:kiqside)
 if System.get_env("PRELOAD") == "1", do: Kiqside.pause(:default)
 
@@ -105,12 +106,13 @@ Process.exit(observer, :kill)
 total = System.monotonic_time(:microsecond) - start
 
 final = info.()
+sorted = Enum.sort(latencies)
 
-IO.inspect(%{
+report = %{
   jobs: count,
   queue_latency_us:
     Map.new([50, 95, 99], fn p ->
-      {p, Enum.at(Enum.sort(latencies), ceil(count * p / 100) - 1)}
+      {p, Enum.at(sorted, ceil(count * p / 100) - 1)}
     end),
   beam_bytes: :erlang.memory(:total),
   redis_bytes: final["used_memory"],
@@ -123,4 +125,17 @@ IO.inspect(%{
   enqueue_ms: (submitted - start) / 1000,
   total_ms: total / 1000,
   jobs_per_second: round(count * 1_000_000 / total)
-})
+}
+
+IO.inspect(report)
+if output = System.get_env("REPORT"), do: File.write!(output, Jason.encode!(report))
+
+if baseline = System.get_env("BASELINE") do
+  old = Jason.decode!(File.read!(baseline))
+  true = old["jobs"] == report.jobs
+
+  if report.jobs_per_second < old["jobs_per_second"] * 0.8 or
+       report.queue_latency_us[95] > old["queue_latency_us"]["95"] * 1.25 do
+    raise "Queue performance regression"
+  end
+end
