@@ -72,7 +72,8 @@ defmodule Kiqside.Web do
         if Code.ensure_loaded?(m) and function_exported?(m, f, 3),
           do: apply(m, f, [socket, action, tenant]) == true,
           else:
-            action != "tenant" and function_exported?(m, f, 1) and apply(m, f, [socket]) == true
+            action in ~w(pause resume retry cancel scale) and function_exported?(m, f, 1) and
+              apply(m, f, [socket]) == true
 
       _ ->
         false

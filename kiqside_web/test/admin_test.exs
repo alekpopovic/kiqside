@@ -20,3 +20,22 @@ defmodule AdminTest do
     assert Kiqside.Web.Panels.export([%{"id" => "=x\""}], :csv) =~ "'=x\"\""
   end
 end
+
+defmodule LegacyAccessTest do
+  use ExUnit.Case
+  def legacy(_socket), do: true
+
+  test "existing admin callbacks do not opt in to new controls" do
+    Application.put_env(:kiqside_web, :authorize, {__MODULE__, :legacy})
+    on_exit(fn -> Application.delete_env(:kiqside_web, :authorize) end)
+
+    for action <- ~w(rate cron_on cron_off drain restart outbox_retry) do
+      assert {:noreply, s} =
+               Kiqside.Web.handle_event(action, %{"id" => "1"}, %Phoenix.LiveView.Socket{
+                 assigns: %{__changed__: nil}
+               })
+
+      assert s.assigns.notice == "Access denied"
+    end
+  end
+end
