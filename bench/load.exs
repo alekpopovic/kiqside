@@ -2,8 +2,8 @@
 defmodule KiqsideBench do
   use Kiqside.Worker
 
-  def perform([i]) do
-    send(KiqsideBench, {:processed, i})
+  def perform([i, at]) do
+    send(KiqsideBench, {:processed, i, System.monotonic_time(:microsecond) - at})
     :ok
   end
 
@@ -43,13 +43,28 @@ observer =
     end)
   end)
 
+info = fn ->
+  {:ok, raw} = Kiqside.Storage.Adapter.command(["INFO"])
+
+  Map.new(
+    Regex.scan(
+      ~r/^(used_memory|total_commands_processed|used_cpu_sys|used_cpu_user):([\d.]+)/m,
+      raw
+    ),
+    fn [_, k, v] -> {k, elem(Float.parse(v), 0)} end
+  )
+end
+
+initial = info.()
 start = System.monotonic_time(:microsecond)
 
 1..count
 |> Enum.chunk_every(250)
 |> Task.async_stream(
   fn chunk ->
-    {:ok, _} = KiqsideBench.enqueue_bulk(Enum.map(chunk, &[&1]))
+    {:ok, _} =
+      KiqsideBench.enqueue_bulk(Enum.map(chunk, &[&1, System.monotonic_time(:microsecond)]))
+
     :ok
   end,
   timeout: 30_000,
@@ -65,10 +80,10 @@ if System.get_env("PRELOAD") == "1" do
   Kiqside.resume(:default)
 end
 
-seen =
-  for _ <- 1..count, into: MapSet.new() do
+samples =
+  for _ <- 1..count do
     receive do
-      {:processed, i} -> i
+      {:processed, i, us} -> {i, us}
     after
       10_000 -> raise "processing stalled"
     end
@@ -76,10 +91,12 @@ seen =
 
 KiqsideBench.drain(400)
 
+{ids, latencies} = Enum.unzip(samples)
+seen = MapSet.new(ids)
 true = seen == MapSet.new(1..count)
 
 receive do
-  {:processed, _} -> raise "duplicate work"
+  {:processed, _, _} -> raise "duplicate work"
 after
   0 -> :ok
 end
@@ -87,8 +104,22 @@ end
 Process.exit(observer, :kill)
 total = System.monotonic_time(:microsecond) - start
 
+final = info.()
+
 IO.inspect(%{
   jobs: count,
+  queue_latency_us:
+    Map.new([50, 95, 99], fn p ->
+      {p, Enum.at(Enum.sort(latencies), ceil(count * p / 100) - 1)}
+    end),
+  beam_bytes: :erlang.memory(:total),
+  redis_bytes: final["used_memory"],
+  redis_commands_per_job:
+    (final["total_commands_processed"] - initial["total_commands_processed"]) / count,
+  redis_cpu_percent:
+    Enum.sum(
+      for k <- ~w(used_cpu_sys used_cpu_user), do: (final[k] - initial[k]) * 100_000_000 / total
+    ),
   enqueue_ms: (submitted - start) / 1000,
   total_ms: total / 1000,
   jobs_per_second: round(count * 1_000_000 / total)
