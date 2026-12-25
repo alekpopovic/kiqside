@@ -5,6 +5,8 @@ defmodule Kiqside.Application do
 
   @impl true
   def start(_type, _args) do
+    Kiqside.Config.validate!()
+
     children =
       Adapter.children() ++
         [
