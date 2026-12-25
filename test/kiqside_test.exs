@@ -1,8 +1,17 @@
 defmodule KiqsideTest do
   use ExUnit.Case
-  doctest Kiqside
 
-  test "greets the world" do
-    assert Kiqside.hello() == :world
+  defmodule Probe do
+    use Kiqside.Worker
+    def perform([name]) do
+      send(KiqsideTest, {:performed, name})
+      :ok
+    end
+  end
+
+  test "a module survives the Redis round trip" do
+    Process.register(self(), __MODULE__)
+    assert {:ok, _} = Probe.enqueue(["hello"])
+    assert_receive {:performed, "hello"}, 7000
   end
 end

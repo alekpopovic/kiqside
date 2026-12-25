@@ -74,7 +74,7 @@ defmodule Kiqside.Processor do
     Logger.info("Processing job #{job.id} for worker #{job.worker}")
 
     try do
-      worker_module = String.to_existing_atom("Elixir.#{job.worker}")
+      worker_module = String.to_existing_atom(job.worker)
 
       case apply(worker_module, :perform, [job.args]) do
         :ok ->
