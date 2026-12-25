@@ -94,7 +94,7 @@ defmodule Kiqside.Job do
     if is_binary(j.id) and is_list(j.args) and j.queue in Config.queues() and
          is_integer(j.created_at) and is_list(j.tags) and is_map(j.metadata) and valid_limits?(j) and
          valid_dependencies?(j),
-       do: {:ok, j},
+       do: with(:ok <- Kiqside.Schema.validate(j.worker, j.args), do: {:ok, j}),
        else: {:error, :invalid_job}
   end
 
