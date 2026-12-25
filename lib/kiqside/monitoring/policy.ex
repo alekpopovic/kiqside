@@ -1,0 +1,59 @@
+defmodule Kiqside.Policy do
+  @moduledoc "Optional per-tenant queue alerts and bounded local scaling. Configure :alert_depth and :adaptive as queue => {min,max}."
+  use GenServer
+  alias Kiqside.Config
+  def start_link(id), do: GenServer.start_link(__MODULE__, id)
+  @impl true
+  def init(id) do
+    Kiqside.Tenant.bind(id)
+    {:ok, MapSet.new(), 5000}
+  end
+
+  @impl true
+  def handle_info(:timeout, seen) do
+    next =
+      case Kiqside.stats() do
+        {:ok, s} -> tick(s.queues, seen)
+        _ -> seen
+      end
+
+    {:noreply, next, 5000}
+  end
+
+  def tick(queues, seen) do
+    Enum.reduce(queues, MapSet.new(), fn q, acc ->
+      adapt(q, Config.get(:adaptive, %{})[q.name])
+
+      if q.size >= Config.get(:alert_depth, :infinity) do
+        unless MapSet.member?(seen, q.name),
+          do:
+            :telemetry.execute([:kiqside, :alert], %{depth: q.size}, %{
+              queue: q.name,
+              tenant: Kiqside.Tenant.current()
+            })
+
+        MapSet.put(acc, q.name)
+      else
+        acc
+      end
+    end)
+  end
+
+  defp adapt(%{paused: false, name: name, size: n}, {low, high}) do
+    children = Supervisor.which_children(Kiqside.Tenant.supervisor())
+    current = Enum.count(children, &match?({{[^name], _}, _, _, _}, &1))
+
+    next =
+      cond do
+        n > current -> current + 1
+        n == 0 -> current - 1
+        true -> current
+      end
+      |> max(low)
+      |> min(high)
+
+    if next != current, do: Kiqside.scale(name, next)
+  end
+
+  defp adapt(_, _), do: :ok
+end

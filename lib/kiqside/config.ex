@@ -32,7 +32,7 @@ defmodule Kiqside.Config do
 
   def validate! do
     for key <-
-          ~w(pool_size compress_above max_payload_bytes command_timeout connect_timeout breaker_threshold breaker_reset backoff_initial backoff_max result_ttl history_limit audit_limit dead_limit shutdown_timeout)a do
+          ~w(pool_size alert_depth compress_above max_payload_bytes command_timeout connect_timeout breaker_threshold breaker_reset backoff_initial backoff_max result_ttl history_limit audit_limit dead_limit shutdown_timeout)a do
       check(key, is_integer(get(key, 1)) and get(key, 1) > 0)
     end
 
@@ -50,6 +50,10 @@ defmodule Kiqside.Config do
     )
 
     validate_queues!()
+
+    for {q, {lo, hi}} <- get(:adaptive, %{}),
+        do: check(:adaptive, q in queues() and lo in 1..100 and hi in lo..100)
+
     key = get(:encryption_key, nil)
     check(:encryption_key, is_nil(key) or (is_binary(key) and byte_size(key) == 32))
     check(:require_workers, not get(:require_workers, false) or get(:workers, []) != [])

@@ -31,13 +31,20 @@ defmodule Kiqside.Tenant do
   def supervisor(id), do: {:via, Registry, {Kiqside.Tenants, id}}
 
   def children(id) do
-    for {module, args} <- [
-          {Kiqside.Recovery, id},
-          {Kiqside.Scheduler, id},
-          {Kiqside.Cron, {id, Config.get(:cron, [])}},
-          {Kiqside.Supervisor, id},
-          {Kiqside.Nodes, id}
-        ] do
+    policies =
+      if Config.get(:alert_depth, nil) || Config.get(:adaptive, nil),
+        do: [{Kiqside.Policy, id}],
+        else: []
+
+    for {module, args} <-
+          policies ++
+            [
+              {Kiqside.Recovery, id},
+              {Kiqside.Scheduler, id},
+              {Kiqside.Cron, {id, Config.get(:cron, [])}},
+              {Kiqside.Supervisor, id},
+              {Kiqside.Nodes, id}
+            ] do
       Supervisor.child_spec({module, args}, id: {module, id})
     end
   end

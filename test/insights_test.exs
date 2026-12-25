@@ -10,4 +10,11 @@ defmodule InsightsTest do
     assert %{redis_bytes: n, audit: [%{"actor" => "test"} | _]} = Insights.snapshot()
     assert is_integer(n)
   end
+
+  test "alerts clear on recovery" do
+    Application.put_env(:kiqside, :alert_depth, 10)
+    on_exit(fn -> Application.delete_env(:kiqside, :alert_depth) end)
+    assert MapSet.new(["a"]) == Kiqside.Policy.tick([%{name: "a", size: 10}], MapSet.new())
+    assert MapSet.new() == Kiqside.Policy.tick([%{name: "a", size: 0}], MapSet.new(["a"]))
+  end
 end
