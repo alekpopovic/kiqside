@@ -1,12 +1,12 @@
 for i=4,#KEYS do
   local raw=redis.call('SISMEMBER',KEYS[3],KEYS[i])==0 and redis.call('LINDEX',KEYS[i],-1)
-  local offset=2+(i-4)*2
+  local offset=2+(i-4)*3
   local limit=tonumber(ARGV[offset])
   local max=tonumber(ARGV[offset+1])
   local slots=ARGV[#ARGV]..'slots:'..KEYS[i]
   local counter=KEYS[3]..':rate:'..KEYS[i]
   if raw and (max==0 or redis.call('SCARD',slots)<max) and (limit==0 or tonumber(redis.call('GET',counter) or '0')<limit) then
-    if limit>0 and redis.call('INCR',counter)==1 then redis.call('PEXPIRE',counter,1000) end
+    if limit>0 and redis.call('INCR',counter)==1 then redis.call('PEXPIRE',counter,ARGV[offset+2]) end
     local ref=raw
     if string.sub(ref,1,1)=='@' then
       raw=redis.call('HGET',ARGV[#ARGV]..'jobs',ref)

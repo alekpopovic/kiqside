@@ -37,13 +37,14 @@ defmodule Kiqside.Config do
 
   defp validate_queues! do
     names = queues()
+    Enum.each(names, &rate/1)
     for q <- names, do: count!(queue_option(q, :global_limit, 1))
     check(:queues, names != [] and names == Enum.uniq(names) and "" not in names)
     Enum.each(groups(), fn {_, n} -> count!(n) end)
 
     for {q, limit} <- get(:rate_limits, []) do
       check(:rate_limits, to_string(q) in names)
-      count!(limit)
+      rate_value(limit)
     end
   end
 
@@ -75,4 +76,18 @@ defmodule Kiqside.Config do
       if to_string(q) == queue and is_list(opts), do: Keyword.get(opts, key)
     end)
   end
+
+  def rate(q) do
+    defaults = Map.new(get(:rate_limits, []), fn {name, v} -> {to_string(name), v} end)
+
+    case queue_option(q, :rate_limit, Map.get(defaults, q)) do
+      nil -> {0, 1000}
+      value -> rate_value(value)
+    end
+  end
+
+  defp rate_value({n, :minute}), do: {count!(n), 60_000}
+  defp rate_value({n, :second}), do: {count!(n), 1000}
+  defp rate_value({n, ms}), do: {count!(n), count!(ms)}
+  defp rate_value(n), do: {count!(n), 1000}
 end

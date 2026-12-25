@@ -8,15 +8,11 @@ defmodule Kiqside.Storage.Reservations do
   def reserve(queues) do
     token = Base.url_encode64(:crypto.strong_rand_bytes(18))
 
-    limits =
-      Map.new(Config.get(:rate_limits, []), fn {queue, count} ->
-        {to_string(queue), Config.count!(count)}
-      end)
-
     args = [
       token
       | Enum.flat_map(queues, fn q ->
-          [Map.get(limits, q, 0), Config.queue_option(q, :global_limit, 0)]
+          {rate, ms} = Config.rate(q)
+          [rate, Config.queue_option(q, :global_limit, 0), ms]
         end)
     ]
 

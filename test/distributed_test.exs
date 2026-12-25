@@ -6,7 +6,12 @@ defmodule DistributedTest do
   defp configure(opts) do
     old = Config.get(:queues, [])
     Application.put_env(:kiqside, :queues, old ++ [shared: opts])
-    on_exit(fn -> Application.put_env(:kiqside, :queues, old) end)
+
+    on_exit(fn ->
+      Adapter.command(["DEL", Config.key("paused:rate:" <> Config.key("queue:shared"))])
+      Application.put_env(:kiqside, :queues, old)
+    end)
+
     Adapter.command(["LPUSH", Config.key("queue:shared"), "1", "2"])
   end
 
@@ -16,6 +21,16 @@ defmodule DistributedTest do
     {:ok, t, "1"} = Reservations.reserve(["shared"])
     assert {:ok, nil} = Reservations.reserve(["shared"])
     Reservations.finish(t, :ok)
+    {:ok, t, "2"} = Reservations.reserve(["shared"])
+    Reservations.finish(t, :ok)
+  end
+
+  test "custom rate window" do
+    configure(concurrency: 2, rate_limit: {1, 200})
+    {:ok, t, "1"} = Reservations.reserve(["shared"])
+    Reservations.finish(t, :ok)
+    assert {:ok, nil} = Reservations.reserve(["shared"])
+    Process.sleep(240)
     {:ok, t, "2"} = Reservations.reserve(["shared"])
     Reservations.finish(t, :ok)
   end
