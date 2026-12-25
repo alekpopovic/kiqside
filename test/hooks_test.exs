@@ -29,4 +29,16 @@ defmodule HooksTest do
     Process.sleep(220)
     assert :ok = Kiqside.Circuit.call(job, fn -> :ok end)
   end
+
+  test "concurrent attempt waits and receives the committed result" do
+    job = Kiqside.Job.new(Work, [])
+
+    assert {:ok, 42} =
+             Kiqside.Idempotency.call(job, fn _ ->
+               assert {:snooze, 1} = Kiqside.Idempotency.call(job, fn _ -> flunk() end)
+               {:ok, 42}
+             end)
+
+    assert {:ok, 42} = Kiqside.Idempotency.call(job, fn _ -> flunk() end)
+  end
 end
