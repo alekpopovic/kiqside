@@ -9,6 +9,7 @@ defmodule Kiqside.Application do
         [
           Kiqside.Recovery,
           Kiqside.Scheduler,
+          {Task.Supervisor, name: Kiqside.Tasks},
           {Kiqside.Supervisor, []}
         ]
 

@@ -2,55 +2,77 @@ defmodule Kiqside.Processor do
   @moduledoc false
   use GenServer
   require Logger
+  alias Kiqside.Config
   alias Kiqside.Job
-
   alias Kiqside.Storage.Reservations
+
   def start_link(queues), do: GenServer.start_link(__MODULE__, queues)
   @impl true
   def init(queues) do
+    Process.flag(:trap_exit, true)
     send(self(), :work)
-    {:ok, queues}
+    {:ok, %{queues: queues, active: nil}}
   end
 
   @impl true
-  def handle_info(:work, queues) do
-    delay =
-      case Reservations.reserve(queues) do
-        {:ok, token, raw} ->
-          result = execute(raw)
-
-          case Reservations.finish(token, result) do
-            {:ok, 1} -> :ok
-            _ -> Logger.warning("Job completion could not be confirmed")
-          end
-
-          0
-
-        {:ok, nil} ->
-          100
-
-        {:error, _} ->
-          1000
-      end
-
-    Process.send_after(self(), :work, delay)
-    {:noreply, queues}
+  def handle_info(:work, %{active: nil} = state) do
+    case Reservations.reserve(state.queues) do
+      {:ok, token, raw} -> start_job(state, token, raw)
+      {:ok, nil} -> poll(state, 100)
+      {:error, _} -> poll(state, 1000)
+    end
   end
 
-  defp execute(raw) do
+  def handle_info({ref, result}, %{active: %{task: %{ref: ref}} = active} = state) do
+    Process.demonitor(ref, [:flush])
+    complete(active, result)
+    poll(state, 0)
+  end
+
+  def handle_info(
+        {:DOWN, ref, :process, _, reason},
+        %{active: %{task: %{ref: ref}} = active} = state
+      ) do
+    complete(active, {:error, reason})
+    poll(state, 0)
+  end
+
+  def handle_info(_, state), do: {:noreply, state}
+
+  @impl true
+  def terminate(_, %{active: nil}), do: :ok
+
+  def terminate(_, %{active: active}) do
+    case Task.yield(active.task, Config.get(:shutdown_timeout, 15_000)) do
+      {:ok, result} -> complete(active, result)
+      _ -> Task.shutdown(active.task, :brutal_kill)
+    end
+  end
+
+  defp start_job(state, token, raw) do
     case Job.decode(raw) do
-      {:ok, job} -> run(job)
-      _ -> {:dead, raw}
+      {:ok, job} ->
+        task = Task.Supervisor.async(Kiqside.Tasks, fn -> Kiqside.Executor.run(job) end)
+        {:noreply, %{state | active: %{task: task, job: job, token: token}}}
+
+      _ ->
+        Reservations.finish(token, {:dead, raw})
+        poll(state, 0)
     end
   end
 
-  defp run(job) do
-    case job.worker.perform(job.args) do
-      :ok -> :ok
-      _ -> retry(job)
+  defp poll(state, delay) do
+    Process.send_after(self(), :work, delay)
+    {:noreply, %{state | active: nil}}
+  end
+
+  defp complete(active, result) do
+    outcome = if result == :ok, do: :ok, else: retry(active.job)
+
+    case Reservations.finish(active.token, outcome) do
+      {:ok, 1} -> :ok
+      _ -> Logger.warning("Job completion could not be confirmed")
     end
-  rescue
-    _ -> retry(job)
   end
 
   defp retry(%{retry_count: n, max_retries: max} = job) when n < max do
