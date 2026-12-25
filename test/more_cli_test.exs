@@ -20,4 +20,15 @@ defmodule MoreCliTest do
       assert_raise Mix.Error, fn -> task.run(["../bad"]) end
     end)
   end
+
+  @tag :tmp_dir
+  test "middleware generator", %{tmp_dir: dir} do
+    task = Module.concat([Mix.Tasks, Kiqside, Gen, Middleware])
+
+    File.cd!(dir, fn ->
+      task.run(["Demo.Middleware"])
+      Code.string_to_quoted!(File.read!("lib/demo/middleware.ex"))
+      assert_raise Mix.Error, fn -> task.run(["../bad"]) end
+    end)
+  end
 end
