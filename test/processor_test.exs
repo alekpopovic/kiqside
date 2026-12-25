@@ -41,4 +41,13 @@ defmodule ProcessorTest do
     assert {:dead, _} = Kiqside.Retry.outcome(failed, {:retry, 1})
     assert {:dead, _} = Kiqside.Retry.outcome(job, {:discard, :bad_data})
   end
+
+  test "dead work is replayed at most once per manual transition" do
+    Process.register(self(), __MODULE__)
+    job = Kiqside.Job.new(Slow, [1])
+    Redis.command(["LPUSH", Config.key("dead"), Jason.encode!(job)])
+    assert {:ok, 1} = Kiqside.retry_dead(job.id)
+    assert {:error, :not_found} = Kiqside.retry_dead(job.id)
+    assert_receive :done, 1000
+  end
 end

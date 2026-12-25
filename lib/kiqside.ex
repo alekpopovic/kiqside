@@ -11,4 +11,6 @@ defmodule Kiqside do
   defdelegate pause(queue), to: Kiqside.Queues
   defdelegate resume(queue), to: Kiqside.Queues
   defdelegate stats(), to: Kiqside.Queues
+  defdelegate cancel(id), to: Kiqside.Control
+  defdelegate retry_dead(id), to: Kiqside.Control
 end

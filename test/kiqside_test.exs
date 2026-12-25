@@ -94,4 +94,10 @@ defmodule KiqsideTest do
     assert {:ok, 1} = Kiqside.resume(:emails)
     assert_receive {:performed, "paused"}, 1000
   end
+
+  test "cancel only touches pending work" do
+    {:ok, job} = Probe.enqueue_in(["cancel"], 60)
+    assert {:ok, 1} = Kiqside.cancel(job.id)
+    assert {:error, :not_found} = Kiqside.cancel(job.id)
+  end
 end
