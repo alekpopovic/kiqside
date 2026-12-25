@@ -2,7 +2,17 @@ defmodule Kiqside.Config do
   @moduledoc false
   def get(key, default), do: Application.get_env(:kiqside, key, default)
   def url, do: get(:redis_url, System.get_env("REDIS_URL", "redis://localhost:6379"))
-  def key(name), do: get(:namespace, "kiqside") <> ":" <> Kiqside.Tenant.prefix() <> name
+
+  def key(name) do
+    prefix = get(:namespace, "kiqside") <> ":" <> Kiqside.Tenant.prefix()
+
+    base =
+      if get(:adapter, nil) == Kiqside.Storage.Cluster,
+        do: "{" <> Base.url_encode64(prefix, padding: false) <> "}:",
+        else: prefix
+
+    base <> name
+  end
 
   def groups do
     case get(:queues, nil) do
