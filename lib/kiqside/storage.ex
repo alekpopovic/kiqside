@@ -56,13 +56,14 @@ defmodule Kiqside.Storage.RedisBackend do
     Adapter.eval(@insert, ["queue:#{job.queue}", "schedule", key], [
       raw,
       job.scheduled_at || "",
-      ttl
+      ttl,
+      Kiqside.Admission.limit()
     ])
   end
 
   def enqueue(rows) do
     keys = Enum.flat_map(rows, fn {job, _, key, _} -> ["queue:#{job.queue}", key] end)
     args = Enum.flat_map(rows, fn {_, raw, _, ttl} -> [ttl, raw] end)
-    Adapter.eval(@bulk, keys, args)
+    Adapter.eval(@bulk, keys, args ++ [Kiqside.Admission.limit()])
   end
 end

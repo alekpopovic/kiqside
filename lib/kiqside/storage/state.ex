@@ -44,16 +44,12 @@ defmodule Kiqside.Storage.State do
   end
 
   defp step(s, {:enqueue, rows}, now) do
-    keys = for {_, _, k, ttl} <- rows, ttl > 0, do: k
+    limit = Kiqside.Admission.limit()
 
-    if Enum.uniq(keys) != keys or Enum.any?(keys, &Map.has_key?(s["unique"], &1)) do
-      {{:ok, 0}, s}
-    else
-      unique = for {_, _, k, ttl} <- rows, ttl > 0, into: s["unique"], do: {k, now + ttl * 1000}
-      ids = MapSet.new(rows, &elem(&1, 0).id)
-      ready = Enum.map(rows, &group_row(&1, ids))
-      {{:ok, 1}, %{s | "unique" => unique, "ready" => Index.add(s["ready"], ready)}}
-    end
+    if limit > 0 and
+         :ets.info(s["ready"].jobs, :size) + map_size(s["active"]) + length(rows) > limit,
+       do: {{:ok, -1}, s},
+       else: enqueue(s, rows, now)
   end
 
   defp step(s, {:reserve, queues}, now) do
@@ -254,6 +250,19 @@ defmodule Kiqside.Storage.State do
 
       error ->
         {error, s}
+    end
+  end
+
+  defp enqueue(s, rows, now) do
+    keys = for {_, _, k, ttl} <- rows, ttl > 0, do: k
+
+    if Enum.uniq(keys) != keys or Enum.any?(keys, &Map.has_key?(s["unique"], &1)) do
+      {{:ok, 0}, s}
+    else
+      unique = for {_, _, k, ttl} <- rows, ttl > 0, into: s["unique"], do: {k, now + ttl * 1000}
+      ids = MapSet.new(rows, &elem(&1, 0).id)
+      ready = Enum.map(rows, &group_row(&1, ids))
+      {{:ok, 1}, %{s | "unique" => unique, "ready" => Index.add(s["ready"], ready)}}
     end
   end
 end

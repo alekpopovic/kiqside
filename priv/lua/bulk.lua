@@ -1,3 +1,5 @@
+local limit=tonumber(ARGV[#KEYS+1]) or 0
+if limit>0 and redis.call('HLEN',ARGV[#ARGV]..'jobs')+redis.call('HLEN',ARGV[#ARGV]..'active')+#KEYS/2>limit then return -1 end
 -- Preflight the entire group. A Lua runtime error does not roll back previous writes.
 local jobs=ARGV[#ARGV]..'jobs'
 local kind=redis.call('TYPE',jobs).ok

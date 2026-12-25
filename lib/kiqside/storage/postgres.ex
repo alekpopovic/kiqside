@@ -55,6 +55,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
     end
 
     defp perform({:enqueue, batch}) do
+      admit(length(batch), Kiqside.Admission.limit())
       ids = MapSet.new(batch, &elem(&1, 0).id)
       time = now()
 
@@ -223,6 +224,14 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
 
       if r.num_rows > 0, do: notify()
       {:ok, r.num_rows}
+    end
+
+    defp admit(_, 0), do: :ok
+
+    defp admit(n, limit) do
+      query("SELECT pg_advisory_xact_lock(hashtext($1))")
+      [[count]] = rows("SELECT count(*) FROM kiqside_jobs WHERE ns=$1 AND state<>\x27dead\x27")
+      if count + n > limit, do: repo().rollback(:overloaded)
     end
 
     defp unique({_, _, k, ttl}, time) do

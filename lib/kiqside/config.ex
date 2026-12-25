@@ -32,7 +32,7 @@ defmodule Kiqside.Config do
 
   defp validate_limits! do
     for key <-
-          ~w(pool_size workflow_retention outbox_retention alert_depth compress_above max_payload_bytes command_timeout connect_timeout breaker_threshold breaker_reset backoff_initial backoff_max result_ttl history_limit audit_limit dead_limit shutdown_timeout)a do
+          ~w(pool_size max_pending workflow_retention outbox_retention alert_depth compress_above max_payload_bytes command_timeout connect_timeout breaker_threshold breaker_reset backoff_initial backoff_max result_ttl history_limit audit_limit dead_limit shutdown_timeout)a do
       check(key, is_integer(get(key, 1)) and get(key, 1) > 0)
     end
 
@@ -47,6 +47,13 @@ defmodule Kiqside.Config do
   def validate! do
     validate_limits!()
     validate_storage!()
+
+    check(
+      :tenant_limits,
+      is_map(get(:tenant_limits, %{})) and
+        Enum.all?(get(:tenant_limits, %{}), fn {_, n} -> is_integer(n) and n > 0 end)
+    )
+
     validate_queues!()
     validate_modules!()
     validate_extensions!()

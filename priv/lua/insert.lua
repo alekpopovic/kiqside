@@ -1,3 +1,5 @@
+local limit=tonumber(ARGV[4]) or 0
+if limit>0 and redis.call('HLEN',ARGV[#ARGV]..'jobs')+redis.call('HLEN',ARGV[#ARGV]..'active')+1>limit then return -1 end
 local kind=redis.call("TYPE",ARGV[2]=="" and KEYS[1] or KEYS[2]).ok
 if kind~="none" and kind~=(ARGV[2]=="" and "list" or "zset") then return redis.error_reply("WRONGTYPE destination") end
 if tonumber(ARGV[3])>0 and redis.call('EXISTS',KEYS[3])==1 then return 0 end

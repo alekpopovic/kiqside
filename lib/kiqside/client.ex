@@ -1,7 +1,6 @@
 defmodule Kiqside.Client do
   @moduledoc false
   alias Kiqside.Job
-  alias Kiqside.Storage
 
   def enqueue(worker, args, opts \\ []), do: submit(worker, args, opts, nil)
 
@@ -25,7 +24,7 @@ defmodule Kiqside.Client do
          {:ok, json} <- Kiqside.Codec.encode(job),
          {:ok, 1} <-
            Kiqside.Testing.dispatch([job], fn ->
-             Storage.backend().enqueue([{job, json, slot || unique(job), job.unique_for}])
+             Kiqside.Admission.submit([{job, json, slot || unique(job), job.unique_for}])
            end) do
       wake(job.queue)
       Kiqside.Telemetry.emit(:enqueue, job)
@@ -59,7 +58,7 @@ defmodule Kiqside.Client do
     rows = Enum.map(all, fn {job, json} -> {job, json, unique(job), job.unique_for} end)
     jobs = Enum.map(all, &elem(&1, 0))
 
-    case Kiqside.Testing.dispatch(jobs, fn -> Storage.backend().enqueue(rows) end) do
+    case Kiqside.Testing.dispatch(jobs, fn -> Kiqside.Admission.submit(rows) end) do
       {:ok, 1} ->
         jobs |> Enum.map(& &1.queue) |> Enum.uniq() |> Enum.each(&wake/1)
         Enum.each(jobs, &Kiqside.Telemetry.emit(:enqueue, &1))
@@ -111,7 +110,7 @@ defmodule Kiqside.Client do
   end
 
   def publish_outbox(job) do
-    case Storage.backend().enqueue([
+    case Kiqside.Admission.submit([
            {job, Kiqside.Codec.encode!(job), "outbox:#{job.id}", 604_800}
          ]) do
       {:ok, 1} -> Kiqside.Telemetry.emit(:enqueue, job)
