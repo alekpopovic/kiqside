@@ -17,8 +17,11 @@ defmodule ReservationsTest do
     Redis.command(["LPUSH", Config.key("queue:lost"), raw])
     {:ok, old, _} = Reservations.reserve(["lost"])
     Redis.command(["ZADD", Config.key("expires"), 0, old])
+    assert {:ok, 0} = Kiqside.Heartbeat.renew(old)
+    assert {:ok, 0} = Reservations.finish(old, :ok)
     Kiqside.Recovery.recover()
     assert {:ok, new, ^raw} = Reservations.reserve(["lost"])
+    assert elem(Integer.parse(new), 0) > elem(Integer.parse(old), 0)
     assert {:ok, 0} = Reservations.finish(old, :ok)
     assert {:ok, 1} = Reservations.finish(new, :ok)
   end

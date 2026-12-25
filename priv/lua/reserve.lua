@@ -16,6 +16,7 @@ for i=4,#KEYS do
     local timeout=ok and type(j)=='table' and tonumber(j.timeout) or 30000
     local now=redis.call('TIME')
     local deadline=now[1]*1000+math.floor(now[2]/1000)+math.min(10000,math.max(timeout,0))+5000
+    ARGV[1]=redis.call("INCR",ARGV[#ARGV].."fence")..":"..ARGV[1]
     if max>0 then
       redis.call('SADD',slots,ARGV[1])
       redis.call('HSET',ARGV[#ARGV]..'owners',ARGV[1],slots)
@@ -24,6 +25,6 @@ for i=4,#KEYS do
     redis.call('ZADD',KEYS[2],deadline,ARGV[1])
     redis.call('RPOP',KEYS[i])
     if ref~=raw then redis.call('HDEL',ARGV[#ARGV]..'jobs',ref) end
-    return raw
+    return {ARGV[1],raw}
   end
 end

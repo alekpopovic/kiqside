@@ -1,4 +1,6 @@
 if redis.call('HEXISTS',KEYS[1],ARGV[1])==0 then return 0 end
+local now=redis.call("TIME")
+if tonumber(redis.call("ZSCORE",KEYS[2],ARGV[1]) or "0")<=now[1]*1000+math.floor(now[2]/1000) then return 0 end
 local prefix=ARGV[#ARGV]
 local ok,job=pcall(cjson.decode,redis.call("HGET",KEYS[1],ARGV[1]))
 if ok and type(job)=="table" and type(job.id)=="string" then

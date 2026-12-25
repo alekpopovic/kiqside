@@ -17,7 +17,7 @@ defmodule Kiqside.Storage.Reservations do
     ]
 
     case Adapter.eval(@reserve, @keys ++ ["paused"] ++ Enum.map(queues, &"queue:#{&1}"), args) do
-      {:ok, raw} when is_binary(raw) -> {:ok, token, raw}
+      {:ok, [lease, raw]} when is_binary(raw) -> {:ok, lease, raw}
       other -> other
     end
   end

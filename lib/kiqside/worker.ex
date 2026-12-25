@@ -1,5 +1,8 @@
 defmodule Kiqside.Worker do
   @moduledoc "Use this behaviour to define perform/1 and default job options. Arguments must round-trip through JSON."
+  @doc "Increasing reservation number within a namespace. External stores must reject older numbers."
+  def fence, do: Process.get(:kiqside_fence)
+
   @callback perform(args :: list()) ::
               :ok
               | {:error, term()}

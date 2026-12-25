@@ -11,22 +11,37 @@ defmodule Kiqside.Heartbeat do
       Kiqside.Tenant.bind(tenant)
       Process.monitor(owner)
       Process.monitor(task.pid)
-      loop(task.pid, token)
+      loop(task.pid, token, 5000, 0)
     end)
   end
 
   def start(_, _, _), do: :ok
   def renew(token), do: Adapter.eval(@renew, ["expires"], [token])
 
-  defp loop(pid, token) do
+  defp loop(pid, token, interval, failures) do
     receive do
       {:DOWN, _, _, _, _} -> :ok
     after
-      5000 ->
-        case renew(token) do
-          {:ok, 0} -> Process.exit(pid, :kill)
-          _ -> loop(pid, token)
+      interval ->
+        tenant = Kiqside.Tenant.current()
+
+        request =
+          Task.Supervisor.async_nolink(Kiqside.Tasks, fn ->
+            Kiqside.Tenant.bind(tenant)
+            renew(token)
+          end)
+
+        case Task.yield(request, 2000) || Task.shutdown(request, :brutal_kill) do
+          {:ok, {:ok, 1}} -> loop(pid, token, 5000, 0)
+          {:ok, {:ok, 0}} -> lost(pid, :expired)
+          _ when failures < 2 -> loop(pid, token, 500, failures + 1)
+          _ -> lost(pid, :unreachable)
         end
     end
+  end
+
+  defp lost(pid, reason) do
+    Process.exit(pid, :kill)
+    :telemetry.execute([:kiqside, :lease, :lost], %{count: 1}, %{reason: reason})
   end
 end

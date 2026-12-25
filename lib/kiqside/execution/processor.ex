@@ -75,6 +75,7 @@ defmodule Kiqside.Processor do
         task =
           Task.Supervisor.async(Kiqside.Tasks, fn ->
             Kiqside.Tenant.bind(tenant)
+            Process.put(:kiqside_fence, elem(Integer.parse(token), 0))
             Kiqside.Executor.run(job)
           end)
 
