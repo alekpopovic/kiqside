@@ -32,6 +32,8 @@ defmodule Kiqside.MixProject do
       {:stream_data, "~> 1.2", only: :test},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
+      {:ecto_sql, "~> 3.12", optional: true},
+      {:postgrex, "~> 0.20", only: :test},
       {:opentelemetry_api, "~> 1.3", optional: true},
       {:crontab, "~> 1.1.14"},
       {:telemetry, "~> 1.3"},

@@ -92,4 +92,14 @@ defmodule Kiqside.Client do
       end
     end)
   end
+
+  def publish_outbox(job) do
+    keys = ["queue:#{job.queue}", "schedule", "outbox:#{job.id}"]
+
+    case Adapter.eval(@insert, keys, [Jason.encode!(job), "", 604_800]) do
+      {:ok, 1} -> Kiqside.Telemetry.emit(:enqueue, job)
+      {:ok, 0} -> :ok
+      error -> error
+    end
+  end
 end
