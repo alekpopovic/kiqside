@@ -15,4 +15,10 @@ defmodule MonitoringTest do
     assert Enum.any?(rows, fn row -> row["id"] == "entry" and row["duration_us"] == 300 end)
     refute inspect(rows) =~ "secret"
   end
+
+  test "prometheus exposition" do
+    assert {:ok, body} = Kiqside.Metrics.prometheus()
+    assert body =~ "kiqside_jobs_total"
+    assert body =~ "kiqside_pending"
+  end
 end
