@@ -47,4 +47,19 @@ defmodule ReservationsTest do
 
     assert {:ok, ["last"]} = Redis.command(["LRANGE", Config.key("dead"), 0, -1])
   end
+
+  test "only one of 100 consumers can reserve a given payload" do
+    Redis.command(["LPUSH", Config.key("queue:race"), "single"])
+
+    claimed =
+      1..100
+      |> Task.async_stream(fn _ -> Reservations.reserve(["race"]) end, max_concurrency: 100)
+      |> Enum.flat_map(fn
+        {:ok, {:ok, nil}} -> []
+        {:ok, {:ok, token, "single"}} -> [token]
+      end)
+
+    assert [token] = claimed
+    Reservations.finish(token, :ok)
+  end
 end
