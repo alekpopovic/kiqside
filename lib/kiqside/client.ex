@@ -87,6 +87,21 @@ defmodule Kiqside.Client do
          do: {:ok, Enum.reverse(pairs, callback)}
   end
 
+  defp append_callback(pairs, callbacks) when is_list(callbacks) do
+    ids = Enum.map(pairs, fn {j, _} -> j.id end)
+
+    Enum.reduce_while(callbacks, {:ok, Enum.reverse(pairs)}, fn
+      {mode, {worker, args}}, {:ok, acc} when mode in [:success, :failure, :complete] ->
+        case prepare(worker, [args], depends_on: ids, condition: Atom.to_string(mode)) do
+          {:ok, callback} -> {:cont, {:ok, acc ++ callback}}
+          error -> {:halt, error}
+        end
+
+      _, _ ->
+        {:halt, {:error, :invalid_callback}}
+    end)
+  end
+
   defp append_callback(_, _), do: {:error, :invalid_callback}
 
   defp prepare(worker, rows, opts) do

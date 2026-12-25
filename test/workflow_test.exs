@@ -30,4 +30,18 @@ defmodule WorkflowTest do
     assert_received 2
     refute_received 0
   end
+
+  test "failure and completion callbacks run after all members finish" do
+    Process.register(self(), __MODULE__)
+
+    assert {:ok, _} =
+             Kiqside.enqueue_batch(Step, [["fail"], ["good"]],
+               failure: {Step, ["failed"]},
+               complete: {Step, ["done"]}
+             )
+
+    assert_receive "done", 3000
+    assert_received "good"
+    assert_receive "failed", 3000
+  end
 end

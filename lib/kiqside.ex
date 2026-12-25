@@ -29,8 +29,9 @@ defmodule Kiqside do
   defdelegate enqueue_bulk(worker, rows, opts \\ []), to: Kiqside.Client
 
   @doc "Submit a group and a {worker, args} success callback. The callback job is last."
-  @spec enqueue_batch(module(), [list()], {module(), list()}) :: bulk_result()
-  @spec enqueue_batch(module(), [list()], {module(), list()}, keyword()) :: bulk_result()
+  @spec enqueue_batch(module(), [list()], {module(), list()} | keyword()) :: bulk_result()
+  @spec enqueue_batch(module(), [list()], {module(), list()} | keyword(), keyword()) ::
+          bulk_result()
   defdelegate enqueue_batch(worker, rows, callback, opts \\ []), to: Kiqside.Client
 
   @doc "Stop new reservations across nodes. Running work continues."

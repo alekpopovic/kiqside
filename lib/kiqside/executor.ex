@@ -14,6 +14,14 @@ defmodule Kiqside.Executor do
     end
   end
 
+  defp check(%{condition: mode} = job, results) when mode in ["failure", "complete"] do
+    cond do
+      nil in results -> wait_for_results(job)
+      mode == "complete" or Enum.any?(results, &(&1 in ["dead", "cancelled"])) -> perform(job)
+      true -> :ok
+    end
+  end
+
   defp check(job, results) do
     cond do
       "cancelled" in results ->
@@ -39,5 +47,11 @@ defmodule Kiqside.Executor do
     error -> {:error, Exception.message(error)}
   catch
     kind, reason -> {:error, {kind, reason}}
+  end
+
+  defp wait_for_results(job) do
+    if System.system_time(:second) - job.created_at >= Config.get(:result_ttl, 86_400),
+      do: {:discard, :dependency_expired},
+      else: {:snooze, 1}
   end
 end
