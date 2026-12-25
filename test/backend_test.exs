@@ -13,8 +13,7 @@ defmodule BackendTest do
   end
 
   test "Redis shares the storage contract" do
-    {:ok, 0} = Kiqside.scale(:default, 0)
-    on_exit(fn -> Kiqside.scale(:default, 2) end)
+    Kiqside.Tenant.bind("contract-#{System.unique_integer()}")
     lifecycle(Kiqside.Storage.RedisBackend)
   end
 
