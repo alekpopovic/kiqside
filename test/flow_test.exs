@@ -36,6 +36,16 @@ defmodule FlowTest do
     assert {:ok, []} = Flow.list()
   end
 
+  test "concurrent writers do not lose recent workflows" do
+    ids =
+      1..10
+      |> Task.async_stream(fn n -> Flow.start([{"x", Work, [n], []}]) end, max_concurrency: 5)
+      |> Enum.map(fn {:ok, {:ok, %{"id" => id}}} -> id end)
+
+    {:ok, all} = Flow.list()
+    assert ids -- all == []
+  end
+
   test "pause defers pending work across processor restarts" do
     Kiqside.pause(:emails)
     on_exit(fn -> Kiqside.resume(:emails) end)

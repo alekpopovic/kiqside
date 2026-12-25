@@ -61,7 +61,37 @@ defmodule Kiqside.Flow do
 
   defp build(_, _, _), do: {:halt, {:error, :invalid_step}}
 
-  defp submit(id, rows, version) do
+  defp submit(id, rows, version), do: attempt(id, rows, version, 10)
+
+  defp attempt(id, rows, version, n) do
+    case commit(id, rows, version) do
+      {:error, :stale_version} ->
+        {:error, :conflict}
+
+      {:error, :conflict} when n > 0 ->
+        Process.sleep(:rand.uniform(10))
+        attempt(id, rows, version, n - 1)
+
+      {:error, {:submission, _, _}} = error ->
+        recover_commit(id, rows, version, error)
+
+      result ->
+        result
+    end
+  end
+
+  defp recover_commit(id, rows, version, error) do
+    with {:ok, flow} <- get(id),
+         true <- flow["version"] >= version + 1,
+         ids = MapSet.new(flow["steps"], & &1["id"]),
+         true <- Enum.all?(rows, fn {j, _} -> MapSet.member?(ids, j.id) end) do
+      {:ok, %{"id" => id, "version" => version + 1}}
+    else
+      _ -> error
+    end
+  end
+
+  defp commit(id, rows, version) do
     entries =
       for {j, raw} <- rows,
           do: %{
@@ -76,7 +106,9 @@ defmodule Kiqside.Flow do
     key = "flow:" <> id
 
     with {:ok, old} <- Meta.fetch(key),
-         {:ok, flow} <- extend(if(old, do: Jason.decode!(old), else: default), entries, version),
+         previous = if(old, do: Jason.decode!(old), else: default),
+         true <- previous["version"] == version,
+         {:ok, flow} <- extend(previous, entries, version),
          {:ok, index} <- Meta.fetch("flows"),
          ids = if(index, do: Jason.decode!(index), else: []),
          recent = Enum.take([id | List.delete(ids, id)], 1000),
@@ -85,6 +117,7 @@ defmodule Kiqside.Flow do
       event(id, "submitted", %{"version" => flow["version"]})
       {:ok, Map.take(flow, ~w(id version))}
     else
+      false -> {:error, :stale_version}
       {:error, :conflict} = error -> error
       {:error, reason} -> {:error, {:submission, id, reason}}
     end
