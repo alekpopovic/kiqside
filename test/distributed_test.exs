@@ -43,4 +43,41 @@ defmodule DistributedTest do
     assert {:ok, %{processors: 2}} = Kiqside.health()
     assert {:error, _} = Kiqside.scale(:missing, 2)
   end
+
+  @tag timeout: 30_000
+  test "two BEAM VMs share one reservation limit and promote scheduled jobs once" do
+    {:ok, peer, _} =
+      :peer.start_link(%{
+        connection: :standard_io,
+        args: [~c"+S", ~c"2", ~c"-pa" | :code.get_path()]
+      })
+
+    try do
+      :peer.call(peer, Application, :ensure_all_started, [:elixir])
+
+      for {key, value} <- [
+            namespace: Config.get(:namespace, "kiqside"),
+            redis_url: Config.url(),
+            queues: [other: 1]
+          ] do
+        :peer.call(peer, Application, :put_env, [:kiqside, key, value])
+      end
+
+      {:ok, _} = :peer.call(peer, Application, :ensure_all_started, [:kiqside])
+      configure(concurrency: 1, global_limit: 1)
+      :peer.call(peer, Application, :put_env, [:kiqside, :queues, Config.get(:queues, [])])
+      {:ok, t, "1"} = Reservations.reserve(["shared"])
+      assert {:ok, nil} = :peer.call(peer, Reservations, :reserve, [["shared"]])
+      Reservations.finish(t, :ok)
+      {:ok, t, "2"} = :peer.call(peer, Reservations, :reserve, [["shared"]])
+      Reservations.finish(t, :ok)
+      raw = Jason.encode!(%{queue: "once"})
+      Adapter.command(["ZADD", Config.key("schedule"), 0, raw])
+      :peer.call(peer, Kiqside.Scheduler, :promote, [])
+      Kiqside.Scheduler.promote()
+      assert {:ok, [^raw]} = Adapter.command(["LRANGE", Config.key("queue:once"), 0, -1])
+    after
+      :peer.stop(peer)
+    end
+  end
 end
