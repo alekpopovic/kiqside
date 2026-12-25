@@ -42,6 +42,16 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
 
     def metadata(op), do: transaction(op)
     def active, do: transaction({:active})
+    def dead, do: transaction({:dead})
+
+    defp perform({:dead}),
+      do:
+        {:ok,
+         List.flatten(
+           rows(
+             "SELECT raw FROM kiqside_jobs WHERE ns=$1 AND state='dead' ORDER BY pos DESC LIMIT 100"
+           )
+         )}
 
     defp perform({:active}),
       do:
@@ -255,7 +265,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
 
     defp admit(n, limit) do
       query("SELECT pg_advisory_xact_lock(hashtext($1))")
-      [[count]] = rows("SELECT count(*) FROM kiqside_jobs WHERE ns=$1 AND state<>\x27dead\x27")
+      [[count]] = rows("SELECT count(*) FROM kiqside_jobs WHERE ns=$1 AND state<>'dead'")
       if count + n > limit, do: repo().rollback(:overloaded)
     end
 

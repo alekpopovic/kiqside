@@ -119,7 +119,11 @@ defmodule Kiqside.CLI do
 
   def execute("doctor", []) do
     :ok = Config.validate!()
-    Adapter.command(["PING"])
+
+    case Kiqside.Storage.backend() do
+      Kiqside.Storage.RedisBackend -> Adapter.command(["PING"])
+      backend -> with {:ok, _} <- backend.stats(), do: {:ok, "PONG"}
+    end
   end
 
   def execute("benchmark", []) do
@@ -134,7 +138,13 @@ defmodule Kiqside.CLI do
   end
 
   def execute("dead", []) do
-    with {:ok, rows} <- Adapter.command(["LRANGE", Config.key("dead"), 0, 99]) do
+    result =
+      case Kiqside.Storage.backend() do
+        Kiqside.Storage.RedisBackend -> Adapter.command(["LRANGE", Config.key("dead"), 0, 99])
+        backend -> backend.dead()
+      end
+
+    with {:ok, rows} <- result do
       for row <- rows,
           {:ok, %{} = job} <- [Jason.decode(row)],
           do: Map.take(job, ~w(id worker queue failed_at retry_count))

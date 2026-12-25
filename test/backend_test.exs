@@ -38,6 +38,7 @@ defmodule BackendTest do
     assert {:ok, t, ^raw} = b.reserve(["default"])
     assert {:ok, 1} = b.renew(t)
     assert {:ok, 1} = b.finish(t, {:dead, raw}, 0)
+    if b != Kiqside.Storage.RedisBackend, do: assert({:ok, [^raw]} = b.dead())
     assert {:ok, 0} = b.finish(t, :ok, 0)
     assert {:ok, 1} = b.retry_dead(j.id)
     assert {:ok, t, _} = b.reserve(["default"])

@@ -9,6 +9,7 @@ defmodule Kiqside.Storage.ETS do
 
   def metadata(op), do: transaction(op)
   def active, do: transaction({:active})
+  def dead, do: transaction({:dead})
   def history(n), do: transaction({:history, n})
   def counts, do: transaction({:counts})
 

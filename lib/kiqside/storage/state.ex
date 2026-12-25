@@ -81,6 +81,8 @@ defmodule Kiqside.Storage.State do
     if s["meta"][k] == old, do: {{:ok, 1}, put_in(s, ["meta", k], v)}, else: {{:ok, 0}, s}
   end
 
+  defp step(s, {:dead}, _), do: {{:ok, Enum.map(Enum.take(s["dead"], 100), & &1["raw"])}, s}
+
   defp step(s, {:active}, _),
     do: {{:ok, Enum.map(Enum.take(s["active"], 100), fn {_, [r, _]} -> r["raw"] end)}, s}
 
