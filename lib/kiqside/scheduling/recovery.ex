@@ -5,12 +5,10 @@ defmodule Kiqside.Recovery do
   alias Kiqside.Storage.Adapter
   def start_link(id), do: GenServer.start_link(__MODULE__, id)
   @impl true
-  def init(id),
-    do:
-      (
-        Kiqside.Tenant.bind(id)
-        {:ok, nil, 0}
-      )
+  def init(id) do
+    Kiqside.Tenant.bind(id)
+    {:ok, nil, 0}
+  end
 
   @impl true
   def handle_info(:timeout, nil) do
@@ -18,7 +16,7 @@ defmodule Kiqside.Recovery do
     {:noreply, nil, 1000}
   end
 
-  @external_resource Path.expand("../../priv/lua/recover.lua", __DIR__)
+  @external_resource Path.expand("../../../priv/lua/recover.lua", __DIR__)
   @recover File.read!(hd(@external_resource))
   def recover,
     do:

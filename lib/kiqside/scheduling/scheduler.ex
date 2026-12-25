@@ -5,12 +5,10 @@ defmodule Kiqside.Scheduler do
   alias Kiqside.Storage.Adapter
   def start_link(id), do: GenServer.start_link(__MODULE__, id)
   @impl true
-  def init(id),
-    do:
-      (
-        Kiqside.Tenant.bind(id)
-        {:ok, nil, 0}
-      )
+  def init(id) do
+    Kiqside.Tenant.bind(id)
+    {:ok, nil, 0}
+  end
 
   @impl true
   def handle_info(:timeout, nil) do
@@ -18,7 +16,7 @@ defmodule Kiqside.Scheduler do
     {:noreply, nil, delay}
   end
 
-  @external_resource Path.expand("../../priv/lua/promote.lua", __DIR__)
+  @external_resource Path.expand("../../../priv/lua/promote.lua", __DIR__)
   @promote File.read!(hd(@external_resource))
   def promote,
     do:

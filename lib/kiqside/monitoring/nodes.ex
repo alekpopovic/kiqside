@@ -6,12 +6,10 @@ defmodule Kiqside.Nodes do
   @script File.read!(hd(@external_resource))
   def start_link(id), do: GenServer.start_link(__MODULE__, id)
   @impl true
-  def init(id),
-    do:
-      (
-        Kiqside.Tenant.bind(id)
-        {:ok, Base.url_encode64(:crypto.strong_rand_bytes(12)), 0}
-      )
+  def init(id) do
+    Kiqside.Tenant.bind(id)
+    {:ok, Base.url_encode64(:crypto.strong_rand_bytes(12)), 0}
+  end
 
   @impl true
   def handle_info(:timeout, id) do

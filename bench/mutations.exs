@@ -1,7 +1,7 @@
 # Use Muzak's AST mutator directly to avoid its legacy ExUnit runner.
 # MIX_ENV=test mix run --no-start bench/mutations.exs
 alias Muzak.Mutators.Constants.Numbers
-path = "lib/kiqside/retry.ex"
+path = "lib/kiqside/execution/retry.ex"
 
 ast =
   Code.string_to_quoted!(File.read!(path),
@@ -70,4 +70,4 @@ IO.inspect(%{
   surviving_lines: survivors
 })
 
-true = length(cases) > length(survivors)
+true = length(cases) > 0 and survivors == []
