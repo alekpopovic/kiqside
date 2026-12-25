@@ -23,6 +23,7 @@ for _ in {1..60}; do
 done
 export KIQ_CLUSTER_URLS
 KIQ_CLUSTER_URLS=$(IFS=,; echo "${hosts[*]/#/redis://}")
+mix run --no-start examples/cluster.exs
 KIQ_SWITCH=1 mix run --no-start bench/cluster.exs
 # Stop an isolated primary after its replica has copied a probe value.
 master=$(redis-cli -p 17405 info replication | tr -d '\r' | sed -n 's/^master_port://p')
