@@ -12,4 +12,10 @@ defmodule HooksTest do
     assert {:discard, :blocked} = Kiqside.Executor.run(Kiqside.Job.new(Work, []))
     assert_received {:discard, :blocked}
   end
+
+  test "duplicate successful deliveries skip repeated effects" do
+    job = Kiqside.Job.new(Work, [])
+    assert :ok = Kiqside.Idempotency.call(job, fn _ -> :ok end)
+    assert :ok = Kiqside.Idempotency.call(job, fn _ -> flunk() end)
+  end
 end
