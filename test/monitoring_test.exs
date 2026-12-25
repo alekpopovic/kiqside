@@ -42,4 +42,12 @@ defmodule MonitoringTest do
     job = Kiqside.Job.new(__MODULE__, ["secret"], metadata: %{token: "secret"})
     refute Jason.encode!(Kiqside.Logs.data(:start, job, %{})) =~ "secret"
   end
+
+  test "W3C propagation restores the caller context" do
+    trace = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+    job = %{Kiqside.Job.new(__MODULE__, []) | trace_context: %{"traceparent" => trace}}
+    before = Kiqside.Tracing.inject()
+    assert :ok = Kiqside.Tracing.call(job, fn _ -> :ok end)
+    assert before == Kiqside.Tracing.inject()
+  end
 end

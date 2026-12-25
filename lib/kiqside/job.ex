@@ -13,6 +13,7 @@ defmodule Kiqside.Job do
     :deadline,
     :workflow_id,
     :workflow_step,
+    :trace_context,
     :match_result,
     :retain_until,
     :last_error,
@@ -47,6 +48,7 @@ defmodule Kiqside.Job do
       deadline: Keyword.get(opts, :deadline),
       workflow_id: opts[:workflow_id],
       workflow_step: opts[:workflow_step],
+      trace_context: capture_trace(),
       match_result: opts[:match_result],
       retain_until: Keyword.get(opts, :retain_until),
       pass_results: Keyword.get(opts, :pass_results, false),
@@ -92,6 +94,10 @@ defmodule Kiqside.Job do
     end
   rescue
     _ -> {:error, :invalid_job}
+  end
+
+  defp capture_trace do
+    if Kiqside.Tracing in Config.get(:middleware, []), do: apply(Kiqside.Tracing, :inject, [])
   end
 
   defp queue_name(q) when is_atom(q), do: Atom.to_string(q)
