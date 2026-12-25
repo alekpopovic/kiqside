@@ -64,6 +64,7 @@ defmodule Kiqside.Config do
     validate_queues!()
     validate_keys!()
     check(:worker_breakers, valid_breakers?(get(:worker_breakers, %{})))
+    check(:worker_rates, valid_breakers?(get(:worker_rates, %{})))
     validate_modules!()
     validate_extensions!()
     :ok

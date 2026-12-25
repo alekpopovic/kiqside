@@ -86,6 +86,10 @@ defmodule Kiqside.Executor do
   end
 
   defp invoke(job) do
+    if Kiqside.WorkerRate.allow?(job.worker), do: invoke_allowed(job), else: {:snooze, 1}
+  end
+
+  defp invoke_allowed(job) do
     result = Kiqside.Circuit.call(job, fn -> execute(job) end)
     Kiqside.Worker.notify(job, :after_perform, result)
     result

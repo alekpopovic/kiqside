@@ -45,3 +45,16 @@ defmodule AdmissionTest do
            end)
   end
 end
+
+defmodule WorkerRateTest do
+  use ExUnit.Case
+  alias Kiqside.WorkerRate
+
+  test "one shared worker window across processes, isolated per tenant" do
+    Application.put_env(:kiqside, :worker_rates, %{__MODULE__ => {3, 60_000}})
+    on_exit(fn -> Application.delete_env(:kiqside, :worker_rates) end)
+    calls = Task.async_stream(1..12, fn _ -> WorkerRate.allow?(__MODULE__) end)
+    assert Enum.count(calls, &(&1 == {:ok, true})) == 3
+    assert Kiqside.Tenant.run("east", fn -> WorkerRate.allow?(__MODULE__) end)
+  end
+end
