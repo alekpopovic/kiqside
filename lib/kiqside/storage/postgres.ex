@@ -23,7 +23,9 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
         error -> error
       end
     rescue
-      _ -> {:error, :postgres_unavailable}
+      error in Postgrex.Error -> {:error, {:postgres, error.postgres[:code]}}
+      DBConnection.ConnectionError -> {:error, :postgres_unavailable}
+      RuntimeError -> {:error, :repo_unavailable}
     catch
       :exit, _ -> {:error, :postgres_unavailable}
     end
