@@ -134,7 +134,7 @@ defmodule Kiqside.Processor do
 
     outcome = Kiqside.Retry.outcome(active.job, result)
 
-    case Storage.backend().finish(
+    case Kiqside.Batch.finish(
            active.token,
            outcome,
            System.convert_time_unit(System.monotonic_time() - active.start, :native, :microsecond)

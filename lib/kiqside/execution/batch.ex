@@ -11,6 +11,11 @@ defmodule Kiqside.Batch do
     if enabled?(), do: request({:reserve, queues}, nil), else: Storage.backend().reserve(queues)
   end
 
+  def finish(token, :ok, us) do
+    if enabled?(), do: request(:ack, {token, us}), else: Storage.backend().finish(token, :ok, us)
+  end
+
+  def finish(token, outcome, us), do: Storage.backend().finish(token, outcome, us)
   defp enabled?, do: Config.get(:batch_size, 1) > 1 and Storage.backend() == Storage.RedisBackend
 
   defp request(op, data),
@@ -43,6 +48,11 @@ defmodule Kiqside.Batch do
       end
 
     Enum.zip_with(rows, replies, fn {from, _}, reply -> GenServer.reply(from, reply) end)
+  end
+
+  defp run(:ack, rows) do
+    with {:ok, counts} <- Reservations.ack_many(Enum.map(rows, &elem(&1, 1))),
+         do: {:ok, Enum.map(counts, &{:ok, &1})}
   end
 
   defp run({:reserve, queues}, rows) do

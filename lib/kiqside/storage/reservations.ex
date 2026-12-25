@@ -82,12 +82,18 @@ defmodule Kiqside.Storage.Reservations do
         #{elem(@finish, 1)}
         end
         local rows={}
-        for i=4,#ARGV-1 do
-          rows[#rows+1]=ack({ARGV[i],'ack','',0,ARGV[1],ARGV[2],0,ARGV[3],ARGV[#ARGV]})
+        for i=4,#ARGV-1,2 do
+          rows[#rows+1]=ack({ARGV[i],'ack','',0,ARGV[1],ARGV[2],ARGV[i+1],ARGV[3],ARGV[#ARGV]})
         end
         return rows
         """)
   def ack_many(tokens) when is_list(tokens) and length(tokens) in 1..100 do
+    tokens =
+      Enum.flat_map(tokens, fn
+        {token, us} -> [token, us]
+        token -> [token, 0]
+      end)
+
     Adapter.eval(@acks, @keys ++ ~w(dead schedule result:), [
       Config.get(:result_ttl, 86_400),
       Config.get(:dead_limit, 10_000),
