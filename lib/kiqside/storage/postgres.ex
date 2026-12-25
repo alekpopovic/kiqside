@@ -41,6 +41,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
     def counts, do: transaction({:counts})
 
     def commit(rows, changes), do: transaction({:commit, rows, changes})
+    def metadata({:put, "controls", _, _} = op), do: transaction({:control, op})
     def metadata(op), do: transaction(op)
     def active, do: transaction({:active})
     def dead, do: transaction({:dead})
@@ -67,6 +68,11 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
       end)
 
       if rows == [], do: {:ok, 1}, else: perform({:enqueue, rows})
+    end
+
+    defp perform({:control, op}) do
+      query("SELECT pg_advisory_xact_lock(hashtext($1),-173)")
+      perform(op)
     end
 
     defp perform({:get, k}),
@@ -128,7 +134,14 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
       {:ok, 1}
     end
 
-    defp perform({:reserve, queues}), do: Enum.find_value(queues, {:ok, nil}, &claim/1)
+    defp perform({:reserve, queues}) do
+      query("SELECT pg_advisory_xact_lock_shared(hashtext($1),-173)")
+      {:ok, value} = perform({:get, "controls"})
+
+      if Jason.decode!(value || "{}")["suspended"],
+        do: {:ok, nil},
+        else: Enum.find_value(queues, {:ok, nil}, &claim/1)
+    end
 
     defp perform({:renew, lease}) do
       r =

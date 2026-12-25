@@ -18,6 +18,13 @@ defmodule BackendTest do
     lifecycle(Kiqside.Storage.RedisBackend)
   end
 
+  defp toggle(Kiqside.Storage.RedisBackend, value), do: Kiqside.Runtime.suspend(value)
+
+  defp toggle(b, value) do
+    {:ok, old} = b.metadata({:get, "controls"})
+    assert {:ok, 1} = b.metadata({:put, "controls", old, Jason.encode!(%{suspended: value})})
+  end
+
   defp lifecycle(b) do
     if b != Kiqside.Storage.RedisBackend do
       assert {:ok, 1} = b.metadata({:put, "a", nil, "1"})
@@ -35,6 +42,9 @@ defmodule BackendTest do
     assert {:ok, 1} = b.pause(:default)
     assert {:ok, nil} = b.reserve(["default"])
     assert {:ok, 1} = b.resume(:default)
+    toggle(b, true)
+    assert {:ok, nil} = b.reserve(["default"])
+    toggle(b, false)
     assert {:ok, t, ^raw} = b.reserve(["default"])
     assert {:ok, 1} = b.renew(t)
     assert {:ok, 1} = b.finish(t, {:dead, raw}, 0)

@@ -69,6 +69,9 @@ defmodule Kiqside.Storage.State do
   end
 
   defp step(s, {:reserve, queues}, now) do
+    controls = Jason.decode!(s["meta"]["controls"] || "{}")
+    queues = if controls["suspended"], do: [], else: queues
+
     case Enum.find_value(queues, &candidate(s, &1, now)) do
       nil ->
         {{:ok, nil}, s}
