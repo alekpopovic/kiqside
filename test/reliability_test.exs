@@ -19,8 +19,7 @@ defmodule ReliabilityTest do
           middleware: [String],
           retry_strategy: String,
           testing: :bad,
-          storage_only: "no",
-          adapter: Cluster
+          storage_only: "no"
         ] do
       try do
         Application.put_env(:kiqside, key, value)
@@ -69,5 +68,38 @@ defmodule ReliabilityTest do
 
     assert {:schedule, %{retry_count: 1}} =
              Kiqside.Retry.outcome(Kiqside.Job.new(Paused, []), {:error, :busy})
+  end
+
+  defmodule LostAck do
+    @behaviour Kiqside.Storage.Adapter
+    def children, do: []
+
+    def command([op, _, 5, _, _, _, _, _, token, "ack" | _]) when op in ["EVAL", "EVALSHA"] do
+      send(ReliabilityTest, {:lost, token})
+      {:error, :timeout}
+    end
+
+    def command(cmd), do: Redis.command(cmd)
+  end
+
+  test "lost completion after worker side effects is safely replayed" do
+    Process.register(self(), __MODULE__)
+    on_exit(fn -> Application.delete_env(:kiqside, :adapter) end)
+    {:ok, job} = Paused.enqueue([])
+    assert_receive {:running, first}, 1500
+    Application.put_env(:kiqside, :adapter, LostAck)
+    send(first, :release)
+    assert_receive {:lost, token}, 1500
+    Application.delete_env(:kiqside, :adapter)
+    Redis.command(["ZADD", Config.key("expires"), 0, token])
+    Kiqside.Recovery.recover()
+    assert_receive {:running, second}, 1500
+    refute first == second
+    send(second, :release)
+
+    assert Enum.any?(1..80, fn _ ->
+             Process.sleep(20)
+             Redis.command(["GET", Config.key("result:#{job.id}")]) == {:ok, "ack"}
+           end)
   end
 end
