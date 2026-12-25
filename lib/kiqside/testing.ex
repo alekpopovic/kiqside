@@ -41,6 +41,9 @@ defmodule Kiqside.Testing do
 
   def dispatch(jobs, live) do
     case Process.get({__MODULE__, :mode}, Application.get_env(:kiqside, :testing, :live)) do
+      :inline ->
+        inline(jobs)
+
       :live ->
         live.()
 
@@ -51,5 +54,16 @@ defmodule Kiqside.Testing do
       :disabled ->
         {:ok, 1}
     end
+  end
+
+  defp inline(jobs) do
+    Enum.reduce_while(jobs, {:ok, 1}, fn job, _ ->
+      {:ok, decoded} = Kiqside.Job.decode(Jason.encode!(job))
+
+      case Executor.run(%{decoded | depends_on: []}) do
+        :ok -> {:cont, {:ok, 1}}
+        result -> {:halt, {:error, {:inline, result}}}
+      end
+    end)
   end
 end

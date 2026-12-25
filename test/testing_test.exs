@@ -28,4 +28,11 @@ defmodule TestingTest do
     Sample.enqueue([3])
     refute_received {:seen, 3}
   end
+
+  test "inline exercises JSON and returns immediately" do
+    mode(:inline)
+    Sample.enqueue([%{id: 3}])
+    assert_received {:seen, %{"id" => 3}}
+    assert [] == all_enqueued()
+  end
 end
