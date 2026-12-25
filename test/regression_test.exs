@@ -22,4 +22,10 @@ defmodule RegressionTest do
 
     assert {:error, :invalid_workflow} = Kiqside.Workflow.enqueue([], 0)
   end
+
+  test "local outputs use the storage codec" do
+    Kiqside.Testing.mode(:inline)
+    assert {:ok, j} = Work.enqueue([])
+    assert {:ok, %{"count" => 42}} = Kiqside.result(j.id)
+  end
 end

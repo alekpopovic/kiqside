@@ -21,9 +21,9 @@ defmodule Kiqside.Result do
 
   defp local(:error), do: {:error, :not_found}
   defp local(other), do: other
-  defp decode(nil, _), do: {:error, :not_found}
+  def decode(nil, _), do: {:error, :not_found}
 
-  defp decode(raw, id) do
+  def decode(raw, id) do
     %{"args" => [value], "worker" => "result", "id" => ^id} =
       raw |> Jason.decode!() |> Codec.unpack()
 

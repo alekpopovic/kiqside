@@ -36,7 +36,7 @@ defmodule Kiqside.Testing do
   defp execute(job) do
     {:ok, decoded} = Kiqside.Job.decode(Kiqside.Codec.encode!(job))
     statuses = Enum.map(job.depends_on, &Map.get(results(), &1))
-    result = Executor.resolve(decoded, statuses)
+    result = normalize(job, Executor.resolve(decoded, statuses))
 
     if match?({:ok, _}, result) do
       key = {Kiqside.Result, :values}
@@ -50,6 +50,15 @@ defmodule Kiqside.Testing do
 
     result
   end
+
+  defp normalize(job, {:ok, value}) do
+    case Kiqside.Result.encode(job, value) do
+      {:value, raw} -> Kiqside.Result.decode(raw, job.id)
+      _ -> {:discard, :invalid_result}
+    end
+  end
+
+  defp normalize(_, result), do: result
 
   def all_enqueued(opts), do: Enum.filter(all_enqueued(), &matches?(&1, opts))
   def drain_all, do: Enum.map(all_enqueued(), &perform_job(id: &1.id))
