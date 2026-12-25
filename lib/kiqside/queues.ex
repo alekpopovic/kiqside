@@ -13,13 +13,8 @@ defmodule Kiqside.Queues do
     end
   end
 
-  @stats """
-  local stats={redis.call('HLEN',KEYS[1]),redis.call('ZCARD',KEYS[2]),redis.call('LLEN',KEYS[3])}
-  for i=5,#KEYS do
-   table.insert(stats,{redis.call('LLEN',KEYS[i]),redis.call('SISMEMBER',KEYS[4],KEYS[i])})
-  end
-  return stats
-  """
+  @external_resource Path.expand("../../priv/lua/stats.lua", __DIR__)
+  @stats File.read!(hd(@external_resource))
   def stats do
     names = Config.queues()
     keys = ~w(active schedule dead paused) ++ Enum.map(names, &"queue:#{&1}")

@@ -19,16 +19,8 @@ defmodule Kiqside.Client do
   def cron(worker, args, opts, slot),
     do: submit(worker, args, Keyword.put(opts, :unique_for, 120), nil, slot)
 
-  @insert """
-  if tonumber(ARGV[3])>0 and redis.call('EXISTS',KEYS[3])==1 then return 0 end
-  if ARGV[2]=='' then
-    redis.call('LPUSH',KEYS[1],ARGV[1])
-  else
-    redis.call('ZADD',KEYS[2],ARGV[2],ARGV[1])
-  end
-  if tonumber(ARGV[3])>0 then redis.call('SET',KEYS[3],'1','EX',ARGV[3]) end
-  return 1
-  """
+  @external_resource Path.expand("../../priv/lua/insert.lua", __DIR__)
+  @insert File.read!(hd(@external_resource))
   defp submit(worker, args, opts, at, slot \\ nil) do
     with {:ok, job} <- Job.build(worker, args, opts),
          job = %{job | scheduled_at: at},
@@ -56,19 +48,8 @@ defmodule Kiqside.Client do
     "unique:" <> Base.encode16(:crypto.hash(:sha256, identity))
   end
 
-  @bulk """
-  local seen={}
-  for i=1,#KEYS,2 do
-    local key=KEYS[i+1]
-    if tonumber(ARGV[i])>0 and (seen[key] or redis.call('EXISTS',key)==1) then return 0 end
-    seen[key]=true
-  end
-  for i=1,#KEYS,2 do
-    redis.call('LPUSH',KEYS[i],ARGV[i+1])
-    if tonumber(ARGV[i])>0 then redis.call('SET',KEYS[i+1],'1','EX',ARGV[i]) end
-  end
-  return 1
-  """
+  @external_resource Path.expand("../../priv/lua/bulk.lua", __DIR__)
+  @bulk File.read!(hd(@external_resource))
   def enqueue_bulk(worker, rows, opts), do: enqueue_batch(worker, rows, nil, opts)
 
   def enqueue_batch(worker, rows, callback, opts)

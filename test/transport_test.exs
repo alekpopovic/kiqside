@@ -19,4 +19,9 @@ defmodule TransportTest do
     assert {:error, :circuit_open} = Kiqside.Storage.Breaker.call(key, fn -> flunk() end)
     assert {:ok, "PONG"} = Adapter.command(["PING"])
   end
+
+  test "script cache miss and subsequent cached execution" do
+    script = "return ARGV[1] -- #{System.unique_integer()}"
+    for _ <- 1..2, do: assert({:ok, "ready"} == Adapter.eval(script, [], ["ready"]))
+  end
 end

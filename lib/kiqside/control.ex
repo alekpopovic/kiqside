@@ -16,13 +16,8 @@ defmodule Kiqside.Control do
     end)
   end
 
-  @cancel """
-  local removed
-  if KEYS[1]==KEYS[3] then removed=redis.call('ZREM',KEYS[1],ARGV[1])
-  else removed=redis.call('LREM',KEYS[1],1,ARGV[1]) end
-  if removed==1 then redis.call('SET',KEYS[2],'cancelled','EX',ARGV[2]) end
-  return removed
-  """
+  @external_resource Path.expand("../../priv/lua/cancel.lua", __DIR__)
+  @cancel File.read!(hd(@external_resource))
   defp remove(key, raw, id),
     do:
       Adapter.eval(@cancel, [key, "result:#{id}", "schedule"], [
@@ -30,12 +25,8 @@ defmodule Kiqside.Control do
         Config.get(:result_ttl, 86_400)
       ])
 
-  @replay """
-  if not redis.call('LPOS',KEYS[1],ARGV[1]) then return 0 end
-  redis.call('DEL',KEYS[3])
-  redis.call('LPUSH',KEYS[2],ARGV[2])
-  return redis.call('LREM',KEYS[1],1,ARGV[1])
-  """
+  @external_resource Path.expand("../../priv/lua/replay.lua", __DIR__)
+  @replay File.read!(hd(@external_resource))
   def retry_dead(id) when is_binary(id) do
     with {:ok, raw} <- find("dead", id, 0),
          {:ok, job} <- Job.decode(raw) do
