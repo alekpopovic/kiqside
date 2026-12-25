@@ -21,4 +21,9 @@ defmodule MonitoringTest do
     assert body =~ "kiqside_jobs_total"
     assert body =~ "kiqside_pending"
   end
+
+  test "trace middleware preserves worker return values" do
+    job = Kiqside.Job.new(__MODULE__, [])
+    assert {:error, :busy} = Kiqside.Tracing.call(job, fn _ -> {:error, :busy} end)
+  end
 end
