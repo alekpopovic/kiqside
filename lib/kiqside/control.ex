@@ -27,7 +27,7 @@ defmodule Kiqside.Control do
   @external_resource Path.expand("../../priv/lua/replay.lua", __DIR__)
   @replay Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def retry_dead(id) when is_binary(id) do
-    with {:ok, raw} <- find("dead", id, 0),
+    with {:ok, raw} <- indexed(id),
          {:ok, job} <- Job.decode(raw) do
       updated = %{
         job
@@ -42,6 +42,13 @@ defmodule Kiqside.Control do
         raw,
         Jason.encode!(updated)
       ])
+    end
+  end
+
+  defp indexed(id) do
+    case Adapter.command(["HGET", Config.key("dead-index"), id]) do
+      {:ok, nil} -> find("dead", id, 0)
+      other -> other
     end
   end
 

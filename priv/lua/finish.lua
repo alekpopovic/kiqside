@@ -15,7 +15,16 @@ if ARGV[2]~="schedule" then
     redis.call("SET",KEYS[5]..j.id,ARGV[2],"EX",ARGV[5])
   end
 end
-if ARGV[2]=='dead' then redis.call('LPUSH',KEYS[3],ARGV[3]) redis.call('LTRIM',KEYS[3],0,ARGV[6]-1) end
+if ARGV[2]=='dead' then
+  redis.call('LPUSH',KEYS[3],ARGV[3])
+  local index=prefix..'dead-index'
+  for _,raw in ipairs(redis.call('LRANGE',KEYS[3],ARGV[6],-1)) do
+    local valid,j=pcall(cjson.decode,raw)
+    if valid and type(j)=='table' and type(j.id)=='string' then redis.call('HDEL',index,j.id) end
+  end
+  redis.call('LTRIM',KEYS[3],0,ARGV[6]-1)
+  if ok and type(job)=='table' and type(job.id)=='string' then redis.call('HSET',index,job.id,ARGV[3]) end
+end
 if ARGV[2]=='schedule' then
   local ref='@'..cjson.decode(ARGV[3]).id
   redis.call('HSET',ARGV[#ARGV]..'jobs',ref,ARGV[3])
