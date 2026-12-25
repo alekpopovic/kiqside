@@ -7,13 +7,22 @@ defmodule Kiqside.Web do
   @impl true
   def mount(_, _, socket) do
     if connected?(socket), do: :timer.send_interval(2000, :refresh)
-    {:ok, refresh(assign(socket, q: "", page: 0, detail: nil, notice: nil))}
+    {:ok, refresh(assign(socket, tenant: nil, q: "", page: 0, detail: nil, notice: nil))}
   end
 
   @impl true
   def handle_info(:refresh, socket), do: {:noreply, refresh(socket)}
 
-  defp refresh(socket) do
+  defp refresh(socket), do: scoped(socket, fn -> load(socket) end)
+
+  defp scoped(socket, fun) do
+    case socket.assigns[:tenant] do
+      nil -> fun.()
+      id -> Kiqside.Tenant.run(id, fun)
+    end
+  end
+
+  defp load(socket) do
     cron = Enum.map(Kiqside.Config.get(:cron, []), fn {expr, w, _, _} -> {expr, inspect(w)} end)
 
     assign(socket,
@@ -22,21 +31,42 @@ defmodule Kiqside.Web do
       history: value(Kiqside.History.list(1000), []),
       nodes: value(Kiqside.Nodes.list(), []),
       cron: cron,
-      admin: allowed?(socket)
+      tenants: Enum.filter(Kiqside.Config.get(:tenants, []), &allowed?(socket, "tenant", &1)),
+      admin:
+        Enum.any?(
+          ~w(pause resume retry cancel scale),
+          &allowed?(socket, &1, socket.assigns.tenant)
+        )
     )
   end
 
   defp value({:ok, v}, _), do: v
   defp value(_, fallback), do: fallback
 
-  defp allowed?(socket) do
+  defp allowed?(socket, action, tenant) do
     case Application.get_env(:kiqside_web, :authorize) do
-      {m, f} -> apply(m, f, [socket]) == true
-      _ -> false
+      {m, f} ->
+        if function_exported?(m, f, 3),
+          do: apply(m, f, [socket, action, tenant]) == true,
+          else: action != "tenant" and apply(m, f, [socket]) == true
+
+      _ ->
+        false
     end
   end
 
   @impl true
+  def handle_event("tenant", %{"tenant" => id}, socket) do
+    if id == "" or (id in Kiqside.Config.get(:tenants, []) and allowed?(socket, "tenant", id)) do
+      {:noreply,
+       refresh(
+         assign(socket, tenant: if(id != "", do: id), page: 0, detail: nil, notice: nil, q: "")
+       )}
+    else
+      {:noreply, assign(socket, notice: "Access denied")}
+    end
+  end
+
   def handle_event("filter", %{"q" => q}, socket),
     do: {:noreply, assign(socket, page: 0, q: String.trim(q), detail: nil, notice: nil)}
 
@@ -47,7 +77,7 @@ defmodule Kiqside.Web do
     id = String.trim(query)
 
     detail =
-      case Kiqside.pending(id) do
+      case scoped(socket, fn -> Kiqside.pending(id) end) do
         {:ok, j} ->
           %{
             id: j.id,
@@ -66,20 +96,46 @@ defmodule Kiqside.Web do
      assign(socket, detail: detail, notice: if(detail, do: nil, else: "No matching job"))}
   end
 
-  def handle_event(action, %{"id" => id}, socket) when action in ~w(pause resume retry cancel) do
-    if allowed?(socket) do
-      result =
-        case action do
-          "pause" -> Kiqside.pause(id)
-          "resume" -> Kiqside.resume(id)
-          "retry" -> Kiqside.retry_dead(id)
-          "cancel" -> Kiqside.cancel(id)
-        end
+  def handle_event("bulk", %{"op" => action, "ids" => ids}, socket)
+      when action in ~w(retry cancel) and is_binary(ids) do
+    mutate(socket, action, ids |> String.split() |> Enum.uniq() |> Enum.take(100), nil)
+  end
 
-      msg = if result == {:ok, 1}, do: "Change applied", else: "No change confirmed"
-      {:noreply, refresh(assign(socket, notice: msg, detail: nil))}
+  def handle_event(action, %{"id" => id} = params, socket)
+      when action in ~w(pause resume retry cancel scale) and is_binary(id) do
+    mutate(socket, action, [id], params["target"])
+  end
+
+  def handle_event(_, _, socket), do: {:noreply, assign(socket, notice: "Invalid request")}
+
+  defp mutate(socket, action, ids, target) do
+    if allowed?(socket, action, socket.assigns[:tenant]) do
+      actor = to_string(socket.assigns[:audit_actor] || "operator")
+
+      count =
+        scoped(socket, fn ->
+          Enum.count(ids, fn id ->
+            result = operation(action, id, target)
+            Kiqside.Insights.audit(action, id, elem(result, 0), actor)
+            match?({:ok, _}, result)
+          end)
+        end)
+
+      {:noreply, refresh(assign(socket, notice: "#{count} operations confirmed", detail: nil))}
     else
       {:noreply, assign(socket, notice: "Access denied")}
+    end
+  end
+
+  defp operation("pause", id, _), do: Kiqside.pause(id)
+  defp operation("resume", id, _), do: Kiqside.resume(id)
+  defp operation("cancel", id, _), do: Kiqside.cancel(id)
+  defp operation("retry", id, _), do: Kiqside.retry_dead(id)
+
+  defp operation("scale", id, target) do
+    case Integer.parse(if(is_binary(target), do: target, else: "")) do
+      {n, ""} when n in 0..100 -> Kiqside.scale(id, n)
+      _ -> {:error, :invalid_target}
     end
   end
 
@@ -95,6 +151,8 @@ defmodule Kiqside.Web do
       Map.merge(
         %{
           css: @styles,
+          tenant: nil,
+          tenants: [],
           snapshot: %{active: [], redis_bytes: nil, audit: []},
           page: 0,
           history: [],
@@ -115,6 +173,38 @@ defmodule Kiqside.Web do
       </style>
 
       <h1>Kiqside</h1>
+      <form :if={@tenants != []} phx-change="tenant">
+        <label>
+          Tenant
+          <select name="tenant">
+            <option value="">Default</option>
+            <option :for={t <- @tenants} selected={t == @tenant}>{t}</option>
+          </select>
+        </label>
+      </form>
+      <section :if={@admin}>
+        <form phx-submit="bulk" data-confirm="Apply to up to 100 jobs?">
+          <input name="ids" placeholder="Space-separated job IDs" required /><select name="op">
+            <option>retry</option>
+            <option>cancel</option>
+          </select><button>Apply</button>
+        </form>
+        <form phx-submit="scale">
+          <input name="id" placeholder="Dedicated queue" required /><input
+            name="target"
+            type="number"
+            min="0"
+            max="100"
+            required
+          /><button>Scale locally</button>
+        </form>
+        <details>
+          <summary>Audit log</summary>
+          <p :for={row <- @snapshot.audit}>
+            {row["at"]} · {row["actor"]} · {row["action"]} · {row["target"]} · {row["status"]}
+          </p>
+        </details>
+      </section>
       <Panels.overview rows={@history} snapshot={@snapshot} />
       <p :if={!@stats} role="alert">Statistics unavailable. Retrying…</p>
       <div :if={@stats}>
