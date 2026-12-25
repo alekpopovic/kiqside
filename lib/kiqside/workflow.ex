@@ -66,7 +66,8 @@ defmodule Kiqside.Workflow do
          do: replay(List.delete(jobs, job), [job.id | done])
   end
 
-  defp build({name, worker, args, opts}, {:ok, index, pairs}) when is_list(opts) do
+  @doc false
+  def build({name, worker, args, opts}, {:ok, index, pairs}) when is_list(opts) do
     with true <- Keyword.keyword?(opts),
          false <- Map.has_key?(index, name),
          deps = Keyword.get(opts, :after, []),
@@ -85,5 +86,5 @@ defmodule Kiqside.Workflow do
     end
   end
 
-  defp build(_, _), do: {:halt, {:error, :invalid_step}}
+  def build(_, _), do: {:halt, {:error, :invalid_step}}
 end

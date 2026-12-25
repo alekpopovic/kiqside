@@ -1,0 +1,90 @@
+defmodule Kiqside.Flow do
+  @moduledoc """
+  Managed workflows use string step names and retain their encoded definitions per tenant.
+  A failed submission can have an uncertain outcome. Inspect the recorded IDs before resubmitting.
+  """
+  alias Kiqside.{Client, Storage, Workflow}
+  alias Kiqside.Storage.Meta
+
+  def start(steps) do
+    id = Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
+
+    with {:ok, rows} <- prepare(id, steps, %{}) do
+      submit(id, rows, 0)
+    end
+  end
+
+  def list, do: Meta.read("flows", [])
+
+  def get(id) when is_binary(id) do
+    case Meta.read("flow:" <> id, nil) do
+      {:ok, nil} -> {:error, :not_found}
+      other -> other
+    end
+  end
+
+  def status(id) do
+    with {:ok, flow} <- get(id),
+         {:ok, states} <- Storage.backend().results(Enum.map(flow["steps"], & &1["id"])) do
+      steps =
+        Enum.zip_with(flow["steps"], states, fn step, state ->
+          step |> Map.delete("raw") |> Map.put("status", state)
+        end)
+
+      {:ok, %{flow | "steps" => steps}}
+    end
+  end
+
+  defp prepare(id, steps, prior) when is_list(steps) and length(steps) in 1..1000 do
+    with {:ok, _, pairs} <- Enum.reduce_while(steps, {:ok, prior, []}, &build(id, &1, &2)),
+         do: {:ok, Enum.reverse(pairs)}
+  end
+
+  defp prepare(_, _, _), do: {:error, :invalid_workflow}
+
+  defp build(id, {name, w, args, opts}, acc) when is_binary(name) and byte_size(name) in 1..128 do
+    if Keyword.keyword?(opts) do
+      Workflow.build(
+        {name, w, args, Keyword.merge(opts, workflow_id: id, workflow_step: name)},
+        acc
+      )
+    else
+      {:halt, {:error, :invalid_step}}
+    end
+  end
+
+  defp build(_, _, _), do: {:halt, {:error, :invalid_step}}
+
+  defp submit(id, rows, version) do
+    entries =
+      for {j, raw} <- rows,
+          do: %{
+            "name" => j.workflow_step,
+            "id" => j.id,
+            "raw" => raw,
+            "depends_on" => j.depends_on
+          }
+
+    default = %{"id" => id, "version" => 0, "steps" => [], "state" => "running"}
+
+    with {:ok, flow} <- Meta.update("flow:" <> id, default, &extend(&1, entries, version)),
+         {:ok, _} <-
+           Meta.update("flows", [], fn ids ->
+             {:ok, Enum.take([id | List.delete(ids, id)], 1000)}
+           end),
+         {:ok, _} <- Client.submit_group(rows) do
+      {:ok, Map.take(flow, ~w(id version))}
+    else
+      {:error, :conflict} = error -> error
+      {:error, reason} -> {:error, {:submission, id, reason}}
+    end
+  end
+
+  defp extend(flow, entries, version) do
+    if flow["version"] == version and length(flow["steps"]) + length(entries) <= 1000 do
+      {:ok, %{flow | "version" => version + 1, "steps" => flow["steps"] ++ entries}}
+    else
+      {:error, :conflict}
+    end
+  end
+end

@@ -5,6 +5,7 @@ local prefix=ARGV[#ARGV]
 local ok,job=pcall(cjson.decode,redis.call("HGET",KEYS[1],ARGV[1]))
 if ok and type(job)=="table" and type(job.id)=="string" then
   local entry={id=job.id,queue=job.queue,worker=job.worker,status=ARGV[2],attempt=job.retry_count,at=redis.call("TIME")[1],duration_us=tonumber(ARGV[7])}
+  if type(job.workflow_id)=="string" then entry.workflow_id=job.workflow_id entry.workflow_step=job.workflow_step end
   if ARGV[2]=="dead" then entry.error="Worker failed (details redacted)" end
   if type(job.depends_on)=="table" and #job.depends_on>0 then entry.depends_on=job.depends_on end
   redis.call("LPUSH",prefix.."history",cjson.encode(entry))

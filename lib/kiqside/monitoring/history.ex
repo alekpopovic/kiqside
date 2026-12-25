@@ -21,7 +21,7 @@ defmodule Kiqside.History do
       end
 
     data
-    |> Map.take(~w(id worker queue depends_on))
+    |> Map.take(~w(id worker queue depends_on workflow_id workflow_step))
     |> Map.merge(%{
       "status" => status,
       "attempt" => data["retry_count"],
