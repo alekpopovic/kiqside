@@ -1,0 +1,25 @@
+FROM elixir:1.19-alpine AS builder
+ENV MIX_ENV=prod MIX_REBAR3=/usr/local/bin/rebar3 ERL_FLAGS="+S 4:4"
+WORKDIR /src/deploy/host
+RUN mix local.hex --force
+COPY mix.exs /src/
+COPY kiqside_web/mix.exs /src/kiqside_web/
+COPY deploy/host/mix.exs deploy/host/mix.lock ./
+COPY deploy/host/config ./config
+RUN mix deps.get --only prod --check-locked
+COPY lib /src/lib
+COPY priv /src/priv
+COPY kiqside_web/lib /src/kiqside_web/lib
+COPY kiqside_web/priv /src/kiqside_web/priv
+RUN mix deps.compile
+COPY deploy/host/lib ./lib
+COPY deploy/host/priv ./priv
+RUN mix compile --warnings-as-errors && mix release
+
+FROM elixir:1.19-alpine
+WORKDIR /app
+COPY --from=builder /src/deploy/host/_build/prod/rel/kiqside_host ./
+USER nobody
+ENV HOME=/tmp RELEASE_TMP=/tmp RELEASE_DISTRIBUTION=none ERL_FLAGS="+S 4:4"
+EXPOSE 4000
+CMD ["bin/kiqside_host", "start"]
