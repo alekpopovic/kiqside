@@ -11,14 +11,14 @@ defmodule Kiqside.Processor do
   def init(queues) do
     Process.flag(:trap_exit, true)
     send(self(), :work)
-    {:ok, %{queues: queues, active: nil}}
+    {:ok, %{queues: queues, active: nil, idle: 25}}
   end
 
   @impl true
   def handle_info(:work, %{active: nil} = state) do
     case Reservations.reserve(state.queues) do
       {:ok, token, raw} -> start_job(state, token, raw)
-      {:ok, nil} -> poll(state, 100)
+      {:ok, nil} -> poll(state, state.idle)
       {:error, _} -> poll(state, 1000)
     end
   end
@@ -78,7 +78,8 @@ defmodule Kiqside.Processor do
 
   defp poll(state, delay) do
     Process.send_after(self(), :work, delay)
-    {:noreply, %{state | active: nil}}
+    state = %{state | idle: if(delay == 0, do: 25, else: min(400, state.idle * 2))}
+    {:noreply, %{state | active: nil, idle: 25}}
   end
 
   defp complete(active, result) do
