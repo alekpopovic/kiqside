@@ -34,12 +34,14 @@ defmodule Kiqside.Policy do
   end
 
   defp alert(seen, q) do
-    unless MapSet.member?(seen, q.name),
-      do:
-        :telemetry.execute([:kiqside, :alert], %{depth: q.size}, %{
-          queue: q.name,
-          tenant: Kiqside.Tenant.current()
-        })
+    unless MapSet.member?(seen, q.name) do
+      Kiqside.Alerts.publish(q.name, q.size)
+
+      :telemetry.execute([:kiqside, :alert], %{depth: q.size}, %{
+        queue: q.name,
+        tenant: Kiqside.Tenant.current()
+      })
+    end
   end
 
   defp adapt(%{paused: false, name: name, size: n} = q, {low, high}) do

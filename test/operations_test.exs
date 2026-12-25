@@ -97,3 +97,16 @@ defmodule DistributionTest do
     assert [] = Distributions.render()
   end
 end
+
+defmodule AlertsTest do
+  use ExUnit.Case
+  alias Kiqside.Alerts
+
+  test "send only queue information and suppress mentions" do
+    assert %{queue: "q", depth: 5, tenant: nil} = Alerts.payload(:webhook, "q", 5, nil)
+    assert %{text: text, mrkdwn: false} = Alerts.payload(:slack, "q", 5, nil)
+    assert text =~ "5 pending"
+    assert %{allowed_mentions: %{parse: []}} = Alerts.payload(:discord, "q", 5, nil)
+    assert is_list(:httpc.ssl_verify_host_options(true))
+  end
+end

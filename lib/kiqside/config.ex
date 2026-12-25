@@ -67,7 +67,19 @@ defmodule Kiqside.Config do
     check(:worker_rates, valid_breakers?(get(:worker_rates, %{})))
     validate_modules!()
     validate_extensions!()
+    check(:alert_endpoints, valid_alerts?(get(:alert_endpoints, [])))
     :ok
+  end
+
+  defp valid_alerts?(entries) do
+    is_list(entries) and
+      Enum.all?(entries, fn
+        {k, url} when k in [:slack, :discord, :webhook] and is_binary(url) ->
+          match?(%URI{scheme: "https", host: h} when is_binary(h), URI.parse(url))
+
+        _ ->
+          false
+      end)
   end
 
   defp valid_breakers?(rules) do
