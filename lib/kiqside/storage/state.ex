@@ -98,6 +98,26 @@ defmodule Kiqside.Storage.State do
     end
   end
 
+  defp step(s, {:move, id, q, pos}, _) do
+    idx = s["ready"]
+
+    case Index.get(idx, id) do
+      %{"at" => 0, "raw" => raw} = r ->
+        with true <- r["waiting"] in [nil, []],
+             {:ok, new} <- Kiqside.Move.encode(raw, q) do
+          Index.remove(idx, r)
+          Index.insert(idx, %{r | "q" => q, "raw" => new}, pos)
+          {{:ok, 1}, s}
+        else
+          false -> {{:ok, 0}, s}
+          error -> {error, s}
+        end
+
+      _ ->
+        {{:ok, 0}, s}
+    end
+  end
+
   defp step(s, {:get, k}, _), do: {{:ok, s["meta"][k]}, s}
 
   defp step(s, {:put, k, old, v}, _) do

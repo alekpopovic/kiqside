@@ -43,6 +43,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
     def history(n), do: transaction({:history, n})
     def counts, do: transaction({:counts})
 
+    def move(id, q, pos), do: transaction({:move, id, q, pos})
     def commit(rows, changes), do: transaction({:commit, rows, changes})
     def metadata({:put, "controls", _, _} = op), do: transaction({:control, op})
     def metadata(op), do: transaction(op)
@@ -184,6 +185,27 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
            ]) do
         [[id, raw, t]] -> if t > now(), do: complete(id, raw, outcome, us), else: {:ok, 0}
         [] -> {:ok, 0}
+      end
+    end
+
+    defp perform({:move, id, q, pos}) do
+      case rows(
+             "SELECT raw FROM kiqside_jobs WHERE ns=$1 AND id=$2 AND state='ready' FOR UPDATE",
+             [id]
+           ) do
+        [] ->
+          {:ok, 0}
+
+        [[raw]] ->
+          with {:ok, new} <- Kiqside.Move.encode(raw, q) do
+            query(
+              "UPDATE kiqside_jobs SET queue=$3,raw=$4,pos=nextval('kiqside_order')*$5::bigint WHERE ns=$1 AND id=$2",
+              [id, q, new, if(pos == :front, do: -1, else: 1)]
+            )
+
+            notify()
+            {:ok, 1}
+          end
       end
     end
 

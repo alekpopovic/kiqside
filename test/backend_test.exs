@@ -79,6 +79,26 @@ defmodule BackendTest do
     assert {:ok, 1} = b.finish(next, :ok, 0)
     assert {:ok, [%{"status" => "ack"}]} = b.history(1)
     assert {:ok, [2, 1, 1]} = b.counts()
+    reorder(b)
+  end
+
+  defp reorder(b) do
+    [a, c] =
+      for i <- 1..2 do
+        j = Kiqside.Job.new(Work, [i])
+        assert {:ok, 1} = b.enqueue([{j, Kiqside.Codec.encode!(j), "unused", 0}])
+        j
+      end
+
+    move = if b == Kiqside.Storage.RedisBackend, do: Kiqside, else: b
+    assert {:ok, 1} = move.move(c.id, "default", :front)
+    assert {:ok, t, raw} = b.reserve(["default"])
+    assert {:ok, ^c} = Kiqside.Job.decode(raw)
+    assert {:ok, 0} = move.move(c.id, "emails", :back)
+    assert {:ok, 1} = b.finish(t, :ok, 0)
+    assert {:ok, 1} = move.move(a.id, "emails", :back)
+    assert {:ok, %{queue: "emails"}} = b.pending(a.id)
+    assert {:ok, 1} = b.cancel(a.id)
   end
 
   defmodule Repo do

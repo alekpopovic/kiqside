@@ -14,15 +14,22 @@ defmodule Kiqside.Storage.Index do
     idx
   end
 
-  defp insert(idx, r) do
+  defp insert(idx, r), do: insert(idx, r, :back)
+
+  def insert(idx, r, pos) do
     seq = System.unique_integer([:positive, :monotonic])
     id = r["id"]
 
     slot =
       cond do
-        r["at"] > 0 -> {idx.timers, {r["at"], seq}}
-        r["waiting"] in [nil, []] -> {idx.fifo, {r["q"], seq}}
-        true -> nil
+        r["at"] > 0 ->
+          {idx.timers, {r["at"], seq}}
+
+        r["waiting"] in [nil, []] ->
+          {idx.fifo, {r["q"], {if(pos == :front, do: -seq, else: seq)}}}
+
+        true ->
+          nil
       end
 
     if slot, do: :ets.insert(elem(slot, 0), {elem(slot, 1), id})

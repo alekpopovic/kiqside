@@ -15,6 +15,7 @@ defmodule Kiqside.Storage.ETS do
     )
   end
 
+  def move(id, q, pos), do: transaction({:move, id, q, pos})
   def commit(rows, changes), do: transaction({:commit, rows, changes})
   def metadata(op), do: transaction(op)
   def active, do: transaction({:active})
