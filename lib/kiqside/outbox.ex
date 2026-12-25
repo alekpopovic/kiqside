@@ -40,7 +40,7 @@ if Code.ensure_loaded?(Ecto.Multi) do
     def add(multi, name, worker, args, opts \\ []) do
       Multi.run(multi, name, fn repo, _ ->
         with {:ok, job} <- Job.build(worker, args, opts),
-             {:ok, raw} <- Jason.encode(job),
+             {:ok, raw} <- Kiqside.Codec.encode(job),
              {:ok, _} <-
                SQL.query(repo, "INSERT INTO kiqside_outbox(namespace,payload) VALUES ($1,$2)", [
                  Kiqside.Config.key(""),

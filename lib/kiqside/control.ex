@@ -40,7 +40,7 @@ defmodule Kiqside.Control do
 
       Adapter.eval(@replay, ["dead", "queue:#{job.queue}", "result:#{id}"], [
         raw,
-        Jason.encode!(updated)
+        Kiqside.Codec.encode!(updated)
       ])
     end
   end

@@ -29,7 +29,7 @@ defmodule Kiqside.Storage.Reservations do
   def finish(token, {:dead, raw}, us), do: finish(token, "dead", raw, 0, us)
 
   def finish(token, {:schedule, job}, us),
-    do: finish(token, "schedule", Jason.encode!(job), job.scheduled_at, us)
+    do: finish(token, "schedule", Kiqside.Codec.encode!(job), job.scheduled_at, us)
 
   defp finish(token, action, raw, at, us),
     do:

@@ -16,7 +16,7 @@ defmodule Kiqside.Retry do
     do: schedule(%{job | retry_count: n + 1}, delay)
 
   defp retry(job, _), do: dead(job)
-  defp dead(job), do: {:dead, Jason.encode!(job)}
+  defp dead(job), do: {:dead, Kiqside.Codec.encode!(job)}
 
   defp schedule(job, delay),
     do: {:schedule, %{job | scheduled_at: System.system_time(:millisecond) / 1000 + delay}}

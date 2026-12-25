@@ -22,7 +22,7 @@ defmodule Kiqside.Workflow do
          true <- is_list(deps) and Enum.all?(deps, &Map.has_key?(index, &1)),
          ids = Enum.map(deps, &Map.fetch!(index, &1).id),
          {:ok, job} <- Job.build(worker, args, Keyword.put(opts, :depends_on, ids)),
-         {:ok, json} <- Jason.encode(job) do
+         {:ok, json} <- Kiqside.Codec.encode(job) do
       {:cont, {:ok, Map.put(index, name, job), [{job, json} | pairs]}}
     else
       _ -> {:halt, {:error, {:invalid_step, name}}}

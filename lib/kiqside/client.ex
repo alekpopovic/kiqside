@@ -24,7 +24,7 @@ defmodule Kiqside.Client do
   defp submit(worker, args, opts, at, slot \\ nil) do
     with {:ok, job} <- Job.build(worker, args, opts),
          job = %{job | scheduled_at: at},
-         {:ok, json} <- Jason.encode(job),
+         {:ok, json} <- Kiqside.Codec.encode(job),
          {:ok, 1} <-
            Kiqside.Testing.dispatch([job], fn ->
              Adapter.eval(@insert, ["queue:#{job.queue}", "schedule", slot || unique(job)], [
@@ -110,7 +110,8 @@ defmodule Kiqside.Client do
 
   defp prepare(worker, rows, opts) do
     Enum.reduce_while(rows, {:ok, []}, fn args, {:ok, acc} ->
-      with {:ok, job} <- Job.build(worker, args, opts), {:ok, json} <- Jason.encode(job) do
+      with {:ok, job} <- Job.build(worker, args, opts),
+           {:ok, json} <- Kiqside.Codec.encode(job) do
         {:cont, {:ok, [{job, json} | acc]}}
       else
         error -> {:halt, error}
@@ -121,7 +122,7 @@ defmodule Kiqside.Client do
   def publish_outbox(job) do
     keys = ["queue:#{job.queue}", "schedule", "outbox:#{job.id}"]
 
-    case Adapter.eval(@insert, keys, [Jason.encode!(job), "", 604_800]) do
+    case Adapter.eval(@insert, keys, [Kiqside.Codec.encode!(job), "", 604_800]) do
       {:ok, 1} -> Kiqside.Telemetry.emit(:enqueue, job)
       {:ok, 0} -> :ok
       error -> error

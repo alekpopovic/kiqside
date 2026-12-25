@@ -64,6 +64,7 @@ defmodule Kiqside.Job do
 
   def decode(json) do
     with {:ok, %{"worker" => name} = data} when is_binary(name) <- Jason.decode(json),
+         data = Kiqside.Codec.unpack(data),
          worker = String.to_existing_atom(name),
          true <- allowed?(worker) do
       fields =
@@ -76,7 +77,7 @@ defmodule Kiqside.Job do
       _ -> {:error, :invalid_job}
     end
   rescue
-    ArgumentError -> {:error, :invalid_job}
+    _ -> {:error, :invalid_job}
   end
 
   defp queue_name(q) when is_atom(q), do: Atom.to_string(q)
