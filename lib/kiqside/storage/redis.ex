@@ -10,19 +10,27 @@ defmodule Kiqside.Storage.Redis do
     [Breaker, {Registry, keys: :unique, name: Kiqside.Connections} | pool]
   end
 
-  def connection(id),
-    do:
-      Supervisor.child_spec(
-        {Redix,
-         {Config.url(),
-          [
-            name: via(id),
-            timeout: Config.get(:connect_timeout, 5000),
-            backoff_initial: Config.get(:backoff_initial, 250),
-            backoff_max: Config.get(:backoff_max, 10_000)
-          ]}},
-        id: {Redix, id}
-      )
+  def connection(id), do: Supervisor.child_spec({Redix, options(id)}, id: {Redix, id})
+
+  def options(id) do
+    opts = [
+      name: via(id),
+      timeout: Config.get(:connect_timeout, 5000),
+      backoff_initial: Config.get(:backoff_initial, 250),
+      backoff_max: Config.get(:backoff_max, 10000),
+      socket_opts: Config.get(:socket_opts, [])
+    ]
+
+    case Config.get(:sentinel, nil) do
+      nil ->
+        {Config.url(), opts}
+
+      sentinel ->
+        [sentinel: sentinel] ++
+          Keyword.take(Config.get(:primary_options, []), [:password, :username, :database, :ssl]) ++
+          opts
+    end
+  end
 
   defp size, do: Config.count!(Config.get(:pool_size, 4))
   defp via(id), do: {:via, Registry, {Kiqside.Connections, id}}

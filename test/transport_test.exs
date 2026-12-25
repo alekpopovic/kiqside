@@ -32,4 +32,27 @@ defmodule TransportTest do
     assert [] = External.children()
     assert {:ok, "PONG"} = External.command(["PING"])
   end
+
+  test "TLS options are forwarded and Sentinel omits fixed host and port" do
+    old = Application.fetch_env(:kiqside, :redis_url)
+
+    on_exit(fn ->
+      for k <- [:redis_url, :sentinel, :socket_opts], do: Application.delete_env(:kiqside, k)
+      if match?({:ok, _}, old), do: Application.put_env(:kiqside, :redis_url, elem(old, 1))
+    end)
+
+    Application.put_env(:kiqside, :redis_url, "rediss://localhost")
+    Application.put_env(:kiqside, :socket_opts, verify: :verify_peer)
+    assert {"rediss://localhost", opts} = Redis.options(1)
+    assert opts[:socket_opts][:verify] == :verify_peer
+
+    Application.put_env(:kiqside, :sentinel,
+      group: "jobs",
+      sentinels: ["redis://localhost:26379"]
+    )
+
+    assert :ok = Kiqside.Config.validate!()
+    assert Redis.options(1)[:sentinel][:group] == "jobs"
+    refute Redis.options(1)[:host]
+  end
 end

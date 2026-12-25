@@ -86,6 +86,15 @@ defmodule Kiqside.Config do
     end)
 
     Enum.each(get(:cron, []), &Kiqside.Cron.parse/1)
+
+    if sentinel = get(:sentinel, nil) do
+      check(
+        :sentinel,
+        Keyword.keyword?(sentinel) and is_binary(sentinel[:group]) and
+          valid_urls?(sentinel[:sentinels]) and Keyword.get(sentinel, :role, :primary) == :primary
+      )
+    end
+
     adapter = get(:adapter, Kiqside.Storage.Redis)
 
     check(
