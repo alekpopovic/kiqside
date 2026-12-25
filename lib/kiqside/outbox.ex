@@ -64,6 +64,22 @@ if Code.ensure_loaded?(Ecto.Multi) do
       end)
     end
 
+    @doc "Delete at most 1000 confirmed deliveries older than the configured retention."
+    def prune(repo, seconds) when is_integer(seconds) and seconds > 0 do
+      with {:ok, r} <-
+             SQL.query(
+               repo,
+               """
+               DELETE FROM kiqside_outbox WHERE seq IN (
+                 SELECT seq FROM kiqside_outbox WHERE namespace=$1
+                 AND published_at < now()-interval '1 second' * $2::bigint
+                 ORDER BY published_at LIMIT 1000 FOR UPDATE SKIP LOCKED)
+               """,
+               [Kiqside.Config.key(""), seconds]
+             ),
+           do: {:ok, r.num_rows}
+    end
+
     defp deliver(repo, [seq, payload]) do
       with {:ok, job} <- Job.decode(payload), :ok <- Kiqside.Client.publish_outbox(job) do
         SQL.query!(
@@ -108,6 +124,13 @@ if Code.ensure_loaded?(Ecto.Multi) do
 
     @impl true
     def handle_info(:timeout, {repo, interval} = state) do
+      now = System.monotonic_time(:second)
+
+      if now >= Process.get(:next_cleanup, now) do
+        Kiqside.Outbox.prune(repo, Kiqside.Config.get(:outbox_retention, 604_800))
+        Process.put(:next_cleanup, now + 3600)
+      end
+
       count = publish(repo)
       {:noreply, state, if(count == 100, do: 0, else: interval)}
     end
