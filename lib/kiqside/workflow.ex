@@ -16,15 +16,24 @@ defmodule Kiqside.Workflow do
   def enqueue(_), do: {:error, :invalid_workflow}
 
   @doc "Set an absolute execution deadline shared by the submitted steps."
-  def enqueue(steps, timeout_ms) when is_integer(timeout_ms) and timeout_ms > 0 do
-    deadline = System.system_time(:millisecond) + timeout_ms
+  def enqueue(steps, ms)
+      when is_list(steps) and length(steps) in 1..1000 and is_integer(ms) and ms > 0 do
+    deadline = System.system_time(:millisecond) + ms
 
     enqueue(
-      Enum.map(steps, fn {name, w, args, opts} ->
-        {name, w, args, Keyword.put(opts, :deadline, deadline)}
+      Enum.map(steps, fn
+        {name, w, args, opts} = step when is_list(opts) ->
+          if Keyword.keyword?(opts),
+            do: {name, w, args, Keyword.put(opts, :deadline, deadline)},
+            else: step
+
+        step ->
+          step
       end)
     )
   end
+
+  def enqueue(_, _), do: {:error, :invalid_workflow}
 
   @doc "Best effort cancellation of pending steps. Active jobs retain ownership."
   def cancel(index), do: Map.new(index, fn {name, job} -> {name, Kiqside.cancel(job.id)} end)

@@ -14,4 +14,12 @@ defmodule RegressionTest do
       assert {:discard, :workflow_timeout} = Executor.resolve(j, [nil])
     end
   end
+
+  test "invalid timed submissions have the same error contract" do
+    for steps <- [[:bad], [{:a, Work, [], [:bad]}], nil, []] do
+      assert Kiqside.Workflow.enqueue(steps, 500) == Kiqside.Workflow.enqueue(steps)
+    end
+
+    assert {:error, :invalid_workflow} = Kiqside.Workflow.enqueue([], 0)
+  end
 end
