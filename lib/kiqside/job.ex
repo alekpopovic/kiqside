@@ -18,6 +18,15 @@ defmodule Kiqside.Job do
     metadata: %{}
   ]
 
+  @type t :: %__MODULE__{
+          id: binary(),
+          worker: module(),
+          queue: binary(),
+          args: list(),
+          timeout: pos_integer(),
+          retry_count: non_neg_integer(),
+          max_retries: non_neg_integer()
+        }
   def new(worker, args, opts \\ []) do
     %__MODULE__{
       id: Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false),

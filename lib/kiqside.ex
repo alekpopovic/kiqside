@@ -1,47 +1,10 @@
 defmodule Kiqside do
-  @moduledoc """
-  A simple background job processing library for Elixir using Redis.
-  """
-
-  @spec enqueue(any(), any()) ::
-          {:error,
-           atom()
-           | %{
-               :__exception__ => true,
-               :__struct__ => Redix.ConnectionError | Redix.Error,
-               optional(:message) => binary(),
-               optional(:reason) => atom()
-             }}
-          | {:ok,
-             %Kiqside.Job{
-               args: any(),
-               created_at: integer(),
-               id: binary(),
-               max_retries: any(),
-               queue: any(),
-               retry_count: 0,
-               worker: any()
-             }}
+  @moduledoc "Redis-backed background jobs."
+  @type enqueue_result :: {:ok, Kiqside.Job.t()} | {:error, term()}
+  @spec enqueue(module(), list()) :: enqueue_result()
+  @spec enqueue(module(), list(), keyword()) :: enqueue_result()
   defdelegate enqueue(worker, args, opts \\ []), to: Kiqside.Client
-
-  @spec enqueue_in(any(), any(), integer()) ::
-          {:error,
-           atom()
-           | %{
-               :__exception__ => true,
-               :__struct__ => Redix.ConnectionError | Redix.Error,
-               optional(:message) => binary(),
-               optional(:reason) => atom()
-             }}
-          | {:ok,
-             %Kiqside.Job{
-               args: any(),
-               created_at: integer(),
-               id: binary(),
-               max_retries: any(),
-               queue: any(),
-               retry_count: 0,
-               worker: any()
-             }}
+  @spec enqueue_in(module(), list(), non_neg_integer()) :: enqueue_result()
+  @spec enqueue_in(module(), list(), non_neg_integer(), keyword()) :: enqueue_result()
   defdelegate enqueue_in(worker, args, delay_seconds, opts \\ []), to: Kiqside.Client
 end
