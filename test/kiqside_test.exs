@@ -65,4 +65,13 @@ defmodule KiqsideTest do
     assert Enum.count(results, &(&1 == {:error, :duplicate})) == 9
     assert_receive {:performed, "unique"}, 1000
   end
+
+  test "cron runs once per matching UTC minute across schedulers" do
+    Process.register(self(), __MODULE__)
+    entry = Kiqside.Cron.parse({"0 12 * * *", Probe, ["cron"], []})
+    assert {:ok, _} = Kiqside.Cron.tick(entry, ~U[2026-01-01 12:00:03Z])
+    assert {:error, :duplicate} = Kiqside.Cron.tick(entry, ~U[2026-01-01 12:00:59Z])
+    assert nil == Kiqside.Cron.tick(entry, ~U[2026-01-01 12:01:00Z])
+    assert_receive {:performed, "cron"}, 1000
+  end
 end

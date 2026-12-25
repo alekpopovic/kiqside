@@ -25,6 +25,7 @@ defmodule Kiqside.MixProject do
     [
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
+      {:crontab, "~> 1.1.14"},
       {:telemetry, "~> 1.3"},
       {:redix, "~> 1.2"},
       {:jason, "~> 1.4"}

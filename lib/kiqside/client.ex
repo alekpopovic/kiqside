@@ -11,6 +11,9 @@ defmodule Kiqside.Client do
 
   def enqueue_in(_, _, _, _), do: {:error, :invalid_delay}
 
+  def cron(worker, args, opts, slot),
+    do: submit(worker, args, Keyword.put(opts, :unique_for, 120), nil, slot)
+
   @insert """
   if tonumber(ARGV[3])>0 and redis.call('EXISTS',KEYS[3])==1 then return 0 end
   if ARGV[2]=='' then
@@ -21,12 +24,12 @@ defmodule Kiqside.Client do
   if tonumber(ARGV[3])>0 then redis.call('SET',KEYS[3],'1','EX',ARGV[3]) end
   return 1
   """
-  defp submit(worker, args, opts, at) do
+  defp submit(worker, args, opts, at, slot \\ nil) do
     with {:ok, job} <- Job.build(worker, args, opts),
          job = %{job | scheduled_at: at},
          {:ok, json} <- Jason.encode(job),
          {:ok, 1} <-
-           Redis.eval(@insert, ["queue:#{job.queue}", "schedule", unique(job)], [
+           Redis.eval(@insert, ["queue:#{job.queue}", "schedule", slot || unique(job)], [
              json,
              at || "",
              job.unique_for

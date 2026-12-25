@@ -10,6 +10,7 @@ defmodule Kiqside.Application do
         [
           Kiqside.Recovery,
           Kiqside.Scheduler,
+          {Kiqside.Cron, Kiqside.Config.get(:cron, [])},
           {Task.Supervisor, name: Kiqside.Tasks},
           {Kiqside.Supervisor, []}
         ]
