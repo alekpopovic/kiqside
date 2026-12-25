@@ -159,6 +159,16 @@ defmodule Kiqside.Config do
 
   defp validate_extensions! do
     check(:testing, get(:testing, :live) in [:live, :inline, :manual, :disabled])
+
+    if get(:redis_notifications, false),
+      do:
+        check(
+          :redis_notifications,
+          get(:adapter, Kiqside.Storage.Redis) == Kiqside.Storage.Redis and
+            is_nil(get(:sentinel, nil)) and
+            Kiqside.Storage.backend() == Kiqside.Storage.RedisBackend
+        )
+
     check(:auto_migrate, is_boolean(get(:auto_migrate, false)))
     check(:storage_only, is_boolean(get(:storage_only, false)))
 

@@ -28,4 +28,19 @@ defmodule AdmissionTest do
     turns = for _ <- 1..6, do: hd(Kiqside.Processor.order(~w(high default low), 2))
     assert turns == ~w(high default high low high high)
   end
+
+  test "remote notifications wake subscribers without forwarding jobs" do
+    start_supervised!({Kiqside.Storage.Signals, nil})
+    Registry.register(Kiqside.Wakeup, {nil, "default"}, nil)
+
+    assert Enum.any?(1..30, fn _ ->
+             Kiqside.Storage.Adapter.command(["PUBLISH", Kiqside.Config.key("ready"), "default"])
+
+             receive do
+               :wake -> true
+             after
+               40 -> false
+             end
+           end)
+  end
 end

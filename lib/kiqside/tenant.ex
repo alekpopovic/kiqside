@@ -36,6 +36,11 @@ defmodule Kiqside.Tenant do
         do: [{Kiqside.Policy, id}],
         else: []
 
+    policies =
+      if Config.get(:redis_notifications, false),
+        do: [{Kiqside.Storage.Signals, id} | policies],
+        else: policies
+
     for {module, args} <-
           policies ++
             [

@@ -26,7 +26,7 @@ defmodule Kiqside.Client do
            Kiqside.Testing.dispatch([job], fn ->
              Kiqside.Admission.submit([{job, json, slot || unique(job), job.unique_for}])
            end) do
-      wake(job.queue)
+      signal_queue(job.queue)
       Kiqside.Telemetry.emit(:enqueue, job)
       {:ok, job}
     else
@@ -60,7 +60,7 @@ defmodule Kiqside.Client do
 
     case Kiqside.Testing.dispatch(jobs, fn -> Kiqside.Admission.submit(rows) end) do
       {:ok, 1} ->
-        jobs |> Enum.map(& &1.queue) |> Enum.uniq() |> Enum.each(&wake/1)
+        jobs |> Enum.map(& &1.queue) |> Enum.uniq() |> Enum.each(&signal_queue/1)
         Enum.each(jobs, &Kiqside.Telemetry.emit(:enqueue, &1))
         {:ok, jobs}
 
@@ -117,6 +117,11 @@ defmodule Kiqside.Client do
       {:ok, 0} -> :ok
       error -> error
     end
+  end
+
+  defp signal_queue(q) do
+    wake(q)
+    unless Kiqside.Testing.local?(), do: Kiqside.Storage.Signals.publish(q)
   end
 
   def wake(queue) do
