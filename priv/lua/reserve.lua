@@ -7,7 +7,7 @@ for i=4,#KEYS do
     local ok,j=pcall(cjson.decode,raw)
     local timeout=ok and type(j)=='table' and tonumber(j.timeout) or 30000
     local now=redis.call('TIME')
-    local deadline=now[1]*1000+math.floor(now[2]/1000)+math.min(86400000,math.max(timeout,0))+5000
+    local deadline=now[1]*1000+math.floor(now[2]/1000)+math.min(10000,math.max(timeout,0))+5000
     redis.call('HSET',KEYS[1],ARGV[1],raw)
     redis.call('ZADD',KEYS[2],deadline,ARGV[1])
     return redis.call('RPOP',KEYS[i])

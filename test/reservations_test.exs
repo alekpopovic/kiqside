@@ -72,4 +72,12 @@ defmodule ReservationsTest do
     {:ok, ttl} = Redis.command(["TTL", Config.key("result:ttl")])
     assert ttl in 59..60
   end
+
+  test "heartbeat cannot resurrect a released lease" do
+    Redis.command(["LPUSH", Config.key("queue:renew"), "raw"])
+    {:ok, t, _} = Reservations.reserve(["renew"])
+    assert {:ok, 1} = Kiqside.Heartbeat.renew(t)
+    Reservations.finish(t, :ok)
+    assert {:ok, 0} = Kiqside.Heartbeat.renew(t)
+  end
 end

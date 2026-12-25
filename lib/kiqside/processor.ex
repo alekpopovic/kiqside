@@ -66,6 +66,7 @@ defmodule Kiqside.Processor do
         start = System.monotonic_time()
         task = Task.Supervisor.async(Kiqside.Tasks, fn -> Kiqside.Executor.run(job) end)
         timer = Process.send_after(self(), {:timeout, task.ref}, job.timeout)
+        Kiqside.Heartbeat.start(task, token, job.timeout)
 
         {:noreply,
          %{state | active: %{task: task, job: job, token: token, start: start, timer: timer}}}
