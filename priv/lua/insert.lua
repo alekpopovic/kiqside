@@ -1,3 +1,5 @@
+local kind=redis.call("TYPE",ARGV[2]=="" and KEYS[1] or KEYS[2]).ok
+if kind~="none" and kind~=(ARGV[2]=="" and "list" or "zset") then return redis.error_reply("WRONGTYPE destination") end
 if tonumber(ARGV[3])>0 and redis.call('EXISTS',KEYS[3])==1 then return 0 end
 local ref='@'..cjson.decode(ARGV[1]).id
 redis.call('HSET',ARGV[#ARGV]..'jobs',ref,ARGV[1])
