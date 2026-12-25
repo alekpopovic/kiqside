@@ -37,6 +37,21 @@ defmodule Kiqside.Testing do
     result
   end
 
+  def all_enqueued(opts), do: Enum.filter(all_enqueued(), &matches?(&1, opts))
+  def drain_all, do: Enum.map(all_enqueued(), &perform_job(id: &1.id))
+
+  def with_mode(mode, fun) do
+    previous = mode(mode)
+
+    try do
+      fun.()
+    after
+      if previous,
+        do: Process.put({__MODULE__, :mode}, previous),
+        else: Process.delete({__MODULE__, :mode})
+    end
+  end
+
   def enqueued?(opts), do: Enum.any?(all_enqueued(), &matches?(&1, opts))
   defp matches?(job, opts), do: Enum.all?(opts, fn {k, v} -> Map.fetch!(job, k) == v end)
   defmacro assert_enqueued(opts), do: quote(do: assert(Kiqside.Testing.enqueued?(unquote(opts))))
