@@ -13,7 +13,15 @@ defmodule Kiqside.Web do
   @impl true
   def handle_info(:refresh, socket), do: {:noreply, refresh(socket)}
 
-  defp refresh(socket), do: scoped(socket, fn -> load(socket) end)
+  defp refresh(socket) do
+    tenant = socket.assigns.tenant
+
+    if tenant && not allowed?(socket, "tenant", tenant) do
+      load(assign(socket, tenant: nil, detail: nil, q: "", page: 0, notice: "Access denied"))
+    else
+      scoped(socket, fn -> load(socket) end)
+    end
+  end
 
   defp scoped(socket, fun) do
     case socket.assigns[:tenant] do
@@ -46,9 +54,10 @@ defmodule Kiqside.Web do
   defp allowed?(socket, action, tenant) do
     case Application.get_env(:kiqside_web, :authorize) do
       {m, f} ->
-        if function_exported?(m, f, 3),
+        if Code.ensure_loaded?(m) and function_exported?(m, f, 3),
           do: apply(m, f, [socket, action, tenant]) == true,
-          else: action != "tenant" and apply(m, f, [socket]) == true
+          else:
+            action != "tenant" and function_exported?(m, f, 1) and apply(m, f, [socket]) == true
 
       _ ->
         false
@@ -67,13 +76,17 @@ defmodule Kiqside.Web do
     end
   end
 
-  def handle_event("filter", %{"q" => q}, socket),
+  def handle_event("filter", %{"q" => q}, socket) when is_binary(q),
     do: {:noreply, assign(socket, page: 0, q: String.trim(q), detail: nil, notice: nil)}
 
-  def handle_event("page", %{"n" => n}, socket),
-    do: {:noreply, assign(socket, page: min(max(String.to_integer(n), 0), 39))}
+  def handle_event("page", %{"n" => n}, socket) when is_binary(n) do
+    case Integer.parse(n) do
+      {page, ""} -> {:noreply, assign(socket, page: min(max(page, 0), 39))}
+      _ -> {:noreply, socket}
+    end
+  end
 
-  def handle_event("lookup", %{"q" => query}, socket) do
+  def handle_event("lookup", %{"q" => query}, socket) when is_binary(query) do
     id = String.trim(query)
 
     detail =
@@ -100,6 +113,9 @@ defmodule Kiqside.Web do
       when action in ~w(retry cancel) and is_binary(ids) do
     mutate(socket, action, ids |> String.split() |> Enum.uniq() |> Enum.take(100), nil)
   end
+
+  def handle_event("scale", %{"queue" => q, "target" => target}, socket) when is_binary(q),
+    do: mutate(socket, "scale", [q], target)
 
   def handle_event(action, %{"id" => id} = params, socket)
       when action in ~w(pause resume retry cancel scale) and is_binary(id) do
@@ -184,13 +200,15 @@ defmodule Kiqside.Web do
       </form>
       <section :if={@admin}>
         <form phx-submit="bulk" data-confirm="Apply to up to 100 jobs?">
-          <input name="ids" placeholder="Space-separated job IDs" required /><select name="op">
+          <input name="ids" placeholder="Space-separated job IDs" required />
+          <select name="op">
             <option>retry</option>
             <option>cancel</option>
-          </select><button>Apply</button>
+          </select>
+          <button>Apply</button>
         </form>
         <form phx-submit="scale">
-          <input name="id" placeholder="Dedicated queue" required /><input
+          <input name="queue" placeholder="Dedicated queue" required /><input
             name="target"
             type="number"
             min="0"
