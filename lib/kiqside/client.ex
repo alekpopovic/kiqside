@@ -55,8 +55,15 @@ defmodule Kiqside.Client do
   def enqueue_batch(worker, rows, callback, opts)
       when is_list(rows) and length(rows) in 1..1000 do
     with {:ok, pairs} <- prepare(worker, rows, opts),
-         {:ok, all} <- append_callback(pairs, callback),
-         keys = Enum.flat_map(all, fn {job, _} -> ["queue:#{job.queue}", unique(job)] end),
+         {:ok, all} <- append_callback(pairs, callback) do
+      submit_group(all)
+    end
+  end
+
+  def enqueue_batch(_, _, _, _), do: {:error, :invalid_batch}
+
+  def submit_group(all) do
+    with keys = Enum.flat_map(all, fn {job, _} -> ["queue:#{job.queue}", unique(job)] end),
          args = Enum.flat_map(all, fn {job, json} -> [job.unique_for, json] end),
          {:ok, 1} <-
            Kiqside.Testing.dispatch(Enum.map(all, &elem(&1, 0)), fn ->
@@ -71,7 +78,6 @@ defmodule Kiqside.Client do
     end
   end
 
-  def enqueue_batch(_, _, _, _), do: {:error, :invalid_batch}
   defp append_callback(pairs, nil), do: {:ok, Enum.reverse(pairs)}
 
   defp append_callback(pairs, {worker, args}) do
