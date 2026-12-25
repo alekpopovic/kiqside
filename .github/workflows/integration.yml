@@ -17,6 +17,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y redis-server
       - run: mix deps.get && mix compile
       - run: bash bench/cluster.sh
+      - run: bash bench/sentinel.sh
       - run: mix run --no-start bench/restart.exs
       - run: redis-server --daemonize yes --port 16481 && mix run --no-start bench/faults.exs
       - run: mix run --no-start bench/portable.exs
