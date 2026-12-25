@@ -1,9 +1,8 @@
 # Kiqside
 
-[![Elixir CI](https://github.com/alekpopovic/kiqside/actions/workflows/ci.yml/badge.svg)](https://github.com/alekpopovic/kiqside/actions/workflows/ci.yml)
 
 Kiqside executes background jobs on Elixir 1.18+ with Redis 7 or 8, ETS or PostgreSQL.
-Read the [3.0 operations and migration guide](OPERATIONS.md) before upgrading.
+Read the [4.0 operations and migration guide](OPERATIONS.md) before upgrading.
 It uses supervised tasks, leased reservations and JSON payloads. Design workers
 for **at-least-once execution**. An interrupted acknowledgement can cause a replay.
 

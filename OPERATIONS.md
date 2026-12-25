@@ -1,4 +1,34 @@
-# Kiqside 3.0 operations guide
+# Kiqside 4.0 operations guide
+
+## Upgrading from version 3
+
+1. Rehearse against a restored backup. Keep the namespace, tenants, queue names,
+   worker modules, encryption keys and fence counters unchanged. Stop producers,
+   cron submissions and outbox publishers. Drain active leases and stop all old
+   consumers before importing. Keep all v4 consumers offline until verification.
+2. For Redis, v2 and v3 pending references remain readable. Versionless job
+   envelopes are accepted. For v1, perform the reference migration below.
+   For ETS, finish all work before shutdown. Its data lives in memory.
+3. For PostgreSQL, add `ecto_sql` and `postgrex` in the host project. Set
+   `storage: Kiqside.Storage.Postgres, repo: MyApp.Repo`. Run `mix kiqside.migrate`
+   in the host with the maintenance configuration. For each configured tenant
+   repeat with `KIQSIDE_TENANT=east mix kiqside.migrate`, substituting its name.
+   The command creates the schema and imports a legacy `kiqside_state` row in
+   one transaction per namespace. It requires schema privileges. A fresh store
+   reports `:initialized`. Expect `:imported` for every old snapshot. A repeated
+   run returns `:already_imported`. The source is retained. Active leases or
+   existing destination rows block the copy. Investigate them before retrying.
+   Sequence values may advance even if a transaction rolls back.
+4. For a fresh PostgreSQL deployment, `mix kiqside.gen.migration` generates an
+   Ecto migration for the store and outbox. Neither this DDL nor the optional
+   `auto_migrate: true` startup setting imports old snapshots. Upgrade existing
+   outbox tables with `Kiqside.Outbox.upgrade(MyApp.Repo)`.
+5. Use `mix kiqside.stats`, `mix kiqside.dead`, representative pending IDs and
+   results to compare each namespace with the backup. Check paused queues and
+   dependency ordering. Start a canary worker, then restore normal traffic.
+   Before new writes, rollback can use the stopped v3 store. After new writes,
+   reconcile completed effects, leases and new jobs before restoring a backup.
+
 
 ## Upgrading from version 2
 
@@ -21,7 +51,7 @@ the original JSON. Version 1 consumers cannot read the new references.
    Existing references are skipped. Running the command twice is safe while
    traffic is stopped. Invalid JSON is left for dead-letter handling.
 4. Verify representative IDs with `Kiqside.pending(id)`. Remove
-   `storage_only`, start version 3 workers, then resume producers.
+   `storage_only`, start version 4 workers, then resume producers.
    To roll back before live writes resume, restore the backup. After traffic
    resumes reconcile new work before restoring an older snapshot.
 
@@ -191,7 +221,7 @@ numeric mutator directly on retry logic to avoid its legacy ExUnit runner.
 
 ## Backend configuration
 
-Set `storage: Kiqside.Storage.Postgres, repo: MyApp.Repo` and execute `Kiqside.Storage.Postgres.ddl()` in a migration. Add ecto_sql and postgrex to the host. Start the repo before accepting traffic. The backend retries polling while the repo is unavailable. ETS has no persistence. Redis remains the default and is required for the LiveView dashboard and Redis-specific commands.
+Set `storage: Kiqside.Storage.Postgres, repo: MyApp.Repo` and execute `Kiqside.Storage.Postgres.ddl()` in a migration. Add ecto_sql and postgrex to the host. Start the repo before accepting traffic. The backend retries polling while the repo is unavailable. ETS has no persistence. Redis remains the default. Node heartbeats and Redis memory samples are only available with Redis.
 
 For Redis Sentinel set `sentinel: [group: "jobs", sentinels: ["redis://localhost:26379"]]` and supply `primary_options` for primary credentials. For TLS configure `rediss://` URLs and `socket_opts` with trusted CA certificates and peer verification. Apply the same policy to Sentinel and the primary. Keep all cluster replicas eligible for redirection in `cluster_urls`.
 
@@ -206,3 +236,63 @@ Use `Kiqside.Workflow.enqueue(steps, timeout_ms)` for a common deadline. Keep th
 Monitor `[:kiqside, :lease, :lost]` and reject stale `Kiqside.Worker.fence()` values at external stores. The optional Redis middleware `Kiqside.Idempotency` caches plain `:ok` returns. Its cache cannot cover crashes during a side effect. `Kiqside.Storage.Reservations.reserve_many/2` and `ack_many/1` are low-level Redis APIs for custom consumers. Each token requires lease management. Built-in processors reserve one job at a time.
 
 Configure `alert_depth: 500` to emit `[:kiqside, :alert]` when queue depth crosses the threshold. Configure `adaptive: %{"emails" => {1, 10}}` for a dedicated queue. Every five seconds the policy adjusts local capacity by one within those bounds. Set `audit_limit` to bound dashboard operations, and `history_limit`, `dead_limit` and `result_ttl` for operational history.
+
+## Version 4 controls
+
+`batch_size` ranges from 1 to 100. The default 1 disables Redis coalescing.
+`fair_every` periodically rotates first choice in shared priority groups.
+Standalone Redis can use `redis_notifications: true`. PostgreSQL uses LISTEN
+and NOTIFY. Polling remains available if a notification is missed.
+`max_pending` bounds outstanding work per namespace. Override individual
+tenants with `tenant_limits: %{"east" => 5000}`. The local BEAM watermark
+`memory_limit_bytes` rejects new submissions under pressure. Handle
+`:overloaded` and `:memory_pressure` with bounded producer retries.
+
+`Kiqside.Runtime.set_rate("emails", 50)` changes reservations per second.
+Zero disables the rate limit. `Kiqside.Runtime.entries()` lists cron IDs for
+`set_cron/2`. Changes propagate on the two-second refresh. For maintenance
+stop producers, call `Kiqside.ClusterControl.drain(30_000)` and confirm
+`:ok` before stopping processes. A timeout can leave reservations suspended.
+Call `Kiqside.ClusterControl.resume()` to clear suspension on every configured
+tenant. This procedure leaves queued work pending.
+
+## Managed workflows
+
+`Kiqside.Flow.start([{"fetch", Fetch, [id], []}, {"notify", Notify, [id], [after: ["fetch"], match_result: "ready"]}])`
+returns `{:ok, %{"id" => id, "version" => version}}`. A nonmatching branch
+completes without calling its worker. The first prerequisite supplies the
+comparison value. Use `Flow.step_id/2` and `requires: [job_id]` for external
+dependencies. `Flow.append(id, version, steps)` rejects stale versions.
+`Flow.pause/1` gates future execution. In-flight calls can finish.
+`Flow.resume/1` releases the gate. `Flow.replay(id, "notify")` forks that step
+and its descendants with new IDs. Reconcile external side effects first.
+
+Use `Kiqside.Flow.status/1` and `history/1` for inspection. Definition updates,
+index updates and job submission use separate writes. On a submission error
+inspect the returned workflow ID and check pending and terminal jobs before
+retrying. The latest 1,000 IDs are indexed. Definitions can outlive results
+and contain encoded job arguments. Protect `get/1` and storage backups.
+Plan explicit archival. No automatic definition deletion is performed.
+The default workflow retention window is seven days followed by the result
+TTL. A deadline overrides this window. Expired external results cannot be
+recovered by replay. Deadlines are checked before execution and do not
+interrupt a worker already running.
+
+## Encryption, isolation and monitoring
+
+Set `keyring` to a map of binary identifiers to 32-byte keys and `active_key`
+to the identifier for new writes. Distribute read keys to every node before
+changing writers. Keep `encryption_key` for legacy payloads and keep prior
+keys while jobs, outputs, definitions, dead letters, backups or outbox rows
+can still be replayed. Routing fields, trace context and `match_result` remain
+visible. Keep secrets out of those fields. `worker_breakers: %{MyWorker => {5, 30000}}`
+sets a local failure threshold and cooldown in milliseconds. The Redis
+idempotency middleware cannot guarantee exactly-once external effects.
+
+Enable `json_logs: true` for structured job events. Add `opentelemetry_api`
+and include `Kiqside.Tracing` in `middleware` to propagate W3C context. Set
+up the exporter in your host. The Phoenix example exposes `/metrics`.
+See `deploy/monitoring` for scrape configuration, alerts and Grafana JSON.
+The outbox publisher periodically prunes confirmed rows older than
+`outbox_retention` seconds (default seven days). Inspect failures with
+`mix kiqside.outbox`. Use `mix kiqside.cleanup` for a bounded prune.

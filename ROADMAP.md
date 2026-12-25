@@ -1,6 +1,6 @@
-# Next engineering milestones
+# Follow-up work after 4.0
 
-1. Measure sustained throughput and memory at realistic payload sizes on each backend. Compare PostgreSQL snapshot locking with normalized job rows and indexed reservation queries.
-2. Extend portable storage with persistent history and metrics. Keep contract tests shared across backends.
-3. Add rolling key rotation, persistent cross-node dashboard access policies and retention jobs for published outbox rows.
-4. Test unscheduled node loss, slow replicas and split networks in a dedicated environment. Record recovery latency and duplicates.
+1. Profile saturated Redis runs against the recorded burst and paced samples in BENCHMARKS.md. Compare realistic payload sizes and sustained capacity across all three backends.
+2. Add retention and archival for managed workflow definitions with a check for outstanding dependencies.
+3. Reconcile interrupted workflow submissions automatically using the recorded job IDs.
+4. Extend failure tests to prolonged network partitions and slow replicas across independent hosts.
