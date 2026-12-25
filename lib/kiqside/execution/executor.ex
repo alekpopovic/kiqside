@@ -63,7 +63,18 @@ defmodule Kiqside.Executor do
     end
   end
 
+  defp perform(%{match_result: nil} = job), do: execute_if_current(job)
+
   defp perform(job) do
+    case Kiqside.result(hd(job.depends_on)) do
+      {:ok, v} when v == job.match_result -> execute_if_current(job)
+      {:ok, _} -> :ok
+      {:error, :not_found} -> {:discard, :missing_result}
+      _ -> {:snooze, 1}
+    end
+  end
+
+  defp execute_if_current(job) do
     if job.deadline && job.deadline <= System.system_time(:millisecond),
       do: {:discard, :workflow_timeout},
       else: invoke(job)

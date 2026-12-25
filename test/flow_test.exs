@@ -47,4 +47,19 @@ defmodule FlowTest do
     {:ok, j} = Flow.step_id(id, "sum")
     assert {:ok, 11} = Kiqside.result(j)
   end
+
+  test "result conditions select a branch" do
+    {:ok, %{"id" => id}} =
+      Flow.start([
+        {"a", Work, [3], []},
+        {"yes", Work, [4], [after: ["a"], match_result: 3]},
+        {"no", Work, [5], [after: ["a"], match_result: 2]}
+      ])
+
+    assert done(id)
+    {:ok, y} = Flow.step_id(id, "yes")
+    {:ok, n} = Flow.step_id(id, "no")
+    assert {:ok, 4} = Kiqside.result(y)
+    assert {:error, :not_found} = Kiqside.result(n)
+  end
 end

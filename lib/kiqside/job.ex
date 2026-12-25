@@ -13,6 +13,7 @@ defmodule Kiqside.Job do
     :deadline,
     :workflow_id,
     :workflow_step,
+    :match_result,
     :retain_until,
     :last_error,
     version: 1,
@@ -46,6 +47,7 @@ defmodule Kiqside.Job do
       deadline: Keyword.get(opts, :deadline),
       workflow_id: opts[:workflow_id],
       workflow_step: opts[:workflow_step],
+      match_result: opts[:match_result],
       retain_until: Keyword.get(opts, :retain_until),
       pass_results: Keyword.get(opts, :pass_results, false),
       condition: Keyword.get(opts, :condition, "success"),
@@ -113,7 +115,8 @@ defmodule Kiqside.Job do
 
   defp valid_dependencies?(j),
     do:
-      is_boolean(j.pass_results) and valid_ids?(j.depends_on) and
+      (is_nil(j.match_result) or j.depends_on != []) and is_boolean(j.pass_results) and
+        valid_ids?(j.depends_on) and
         j.condition in ~w(success failure complete compensate)
 
   defp valid_ids?(ids), do: is_list(ids) and length(ids) <= 1000 and Enum.all?(ids, &is_binary/1)
