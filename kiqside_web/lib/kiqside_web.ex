@@ -35,7 +35,7 @@ defmodule Kiqside.Web do
   end
 
   defp load(socket) do
-    cron = Enum.map(Kiqside.Config.get(:cron, []), fn {expr, w, _, _} -> {expr, inspect(w)} end)
+    cron = Kiqside.Runtime.entries()
 
     assign(socket,
       stats: value(Kiqside.stats(), nil),
@@ -46,7 +46,7 @@ defmodule Kiqside.Web do
       tenants: Enum.filter(Kiqside.Config.get(:tenants, []), &allowed?(socket, "tenant", &1)),
       admin:
         Enum.any?(
-          ~w(pause resume retry cancel scale),
+          ~w(pause resume retry cancel scale rate cron_on cron_off drain restart),
           &allowed?(socket, &1, socket.assigns.tenant)
         )
     )
@@ -121,11 +121,15 @@ defmodule Kiqside.Web do
     mutate(socket, action, ids |> String.split() |> Enum.uniq() |> Enum.take(100), nil)
   end
 
+  def handle_event("rate", %{"queue" => q, "target" => target}, socket) when is_binary(q),
+    do: mutate(socket, "rate", [q], target)
+
   def handle_event("scale", %{"queue" => q, "target" => target}, socket) when is_binary(q),
     do: mutate(socket, "scale", [q], target)
 
   def handle_event(action, %{"id" => id} = params, socket)
-      when action in ~w(pause resume retry cancel scale) and is_binary(id) do
+      when action in ~w(pause resume retry cancel scale rate cron_on cron_off drain restart) and
+             is_binary(id) do
     mutate(socket, action, [id], params["target"])
   end
 
@@ -150,6 +154,18 @@ defmodule Kiqside.Web do
     end
   end
 
+  defp operation("rate", id, target) when is_binary(target) do
+    case Integer.parse(target) do
+      {n, ""} -> Kiqside.Runtime.set_rate(id, n)
+      _ -> {:error, :invalid_rate}
+    end
+  end
+
+  defp operation("rate", _, _), do: {:error, :invalid_rate}
+  defp operation("cron_on", id, _), do: Kiqside.Runtime.set_cron(id, true)
+  defp operation("cron_off", id, _), do: Kiqside.Runtime.set_cron(id, false)
+  defp operation("drain", _, _), do: Kiqside.Runtime.suspend(true)
+  defp operation("restart", _, _), do: Kiqside.Runtime.suspend(false)
   defp operation("pause", id, _), do: Kiqside.pause(id)
   defp operation("resume", id, _), do: Kiqside.resume(id)
   defp operation("cancel", id, _), do: Kiqside.cancel(id)
@@ -228,6 +244,22 @@ defmodule Kiqside.Web do
             required
           /><button>Scale locally</button>
         </form>
+        <form phx-submit="rate">
+          <select name="queue">
+            <option :for={q <- Kiqside.Config.queues()}>{q}</option>
+          </select>
+          <input type="number" name="target" min="0" max="1000000" required /><button>
+            Set jobs per second
+          </button>
+        </form>
+        <button
+          phx-click="drain"
+          phx-value-id="tenant"
+          data-confirm="Stop new reservations for this tenant?"
+        >
+          Drain tenant
+        </button>
+        <button phx-click="restart" phx-value-id="tenant">Resume tenant</button>
         <details>
           <summary>Audit log</summary>
           <p :for={row <- @snapshot.audit}>
@@ -377,7 +409,16 @@ defmodule Kiqside.Web do
           </section>
           <section>
             <h2>Cron · UTC</h2>
-            <p :for={{expr, worker} <- @cron}>{expr} · {worker}</p>
+            <p :for={{id, expr, worker, on} <- @cron}>
+              {expr} · {worker} · {if on, do: "Enabled", else: "Disabled"}
+              <button
+                :if={@admin}
+                phx-click={if on, do: "cron_off", else: "cron_on"}
+                phx-value-id={id}
+              >
+                Toggle
+              </button>
+            </p>
           </section>
         </div>
       </div>
