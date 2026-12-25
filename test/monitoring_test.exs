@@ -4,4 +4,15 @@ defmodule MonitoringTest do
   test "local readiness requires Redis and processors" do
     assert {:ok, %{processors: 3, redis: :up}} = Kiqside.health()
   end
+
+  test "history omits sensitive arguments" do
+    alias Kiqside.Storage.Reservations
+    raw = Jason.encode!(%{id: "entry", args: ["secret"]})
+    Kiqside.Storage.Redis.command(["LPUSH", Kiqside.Config.key("queue:history"), raw])
+    {:ok, t, _} = Reservations.reserve(["history"])
+    Reservations.finish(t, :ok, 300)
+    {:ok, rows} = Kiqside.History.list()
+    assert Enum.any?(rows, fn row -> row["id"] == "entry" and row["duration_us"] == 300 end)
+    refute inspect(rows) =~ "secret"
+  end
 end

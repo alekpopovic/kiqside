@@ -20,7 +20,7 @@ defmodule Kiqside.Config do
 
   def validate! do
     for key <-
-          ~w(pool_size command_timeout connect_timeout breaker_threshold breaker_reset backoff_initial backoff_max result_ttl dead_limit shutdown_timeout)a do
+          ~w(pool_size command_timeout connect_timeout breaker_threshold breaker_reset backoff_initial backoff_max result_ttl history_limit dead_limit shutdown_timeout)a do
       check(key, is_integer(get(key, 1)) and get(key, 1) > 0)
     end
 

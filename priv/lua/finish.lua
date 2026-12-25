@@ -1,4 +1,12 @@
 if redis.call('HEXISTS',KEYS[1],ARGV[1])==0 then return 0 end
+local prefix=ARGV[#ARGV]
+local ok,job=pcall(cjson.decode,redis.call("HGET",KEYS[1],ARGV[1]))
+if ok and type(job)=="table" and type(job.id)=="string" then
+  local entry={id=job.id,queue=job.queue,worker=job.worker,status=ARGV[2],attempt=job.retry_count,at=redis.call("TIME")[1],duration_us=tonumber(ARGV[7])}
+  redis.call("LPUSH",prefix.."history",cjson.encode(entry))
+  redis.call("LTRIM",prefix.."history",0,ARGV[8]-1)
+  redis.call("HINCRBY",prefix.."counts",ARGV[2],1)
+end
 if ARGV[2]~="schedule" then
   local ok,j=pcall(cjson.decode,redis.call("HGET",KEYS[1],ARGV[1]))
   if ok and type(j)=="table" and type(j.id)=="string" then

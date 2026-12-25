@@ -87,7 +87,11 @@ defmodule Kiqside.Processor do
     Process.cancel_timer(active.timer)
     outcome = Kiqside.Retry.outcome(active.job, result)
 
-    case Reservations.finish(active.token, outcome) do
+    case Reservations.finish(
+           active.token,
+           outcome,
+           System.convert_time_unit(System.monotonic_time() - active.start, :native, :microsecond)
+         ) do
       {:ok, 1} ->
         Kiqside.Telemetry.emit(event(outcome), active.job, %{
           duration: System.monotonic_time() - active.start

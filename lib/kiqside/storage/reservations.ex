@@ -23,13 +23,14 @@ defmodule Kiqside.Storage.Reservations do
 
   @external_resource Path.expand("../../../priv/lua/finish.lua", __DIR__)
   @finish File.read!(hd(@external_resource))
-  def finish(token, :ok), do: finish(token, "ack", "", 0)
-  def finish(token, {:dead, raw}), do: finish(token, "dead", raw, 0)
+  def finish(token, result), do: finish(token, result, 0)
+  def finish(token, :ok, us), do: finish(token, "ack", "", 0, us)
+  def finish(token, {:dead, raw}, us), do: finish(token, "dead", raw, 0, us)
 
-  def finish(token, {:schedule, job}),
-    do: finish(token, "schedule", Jason.encode!(job), job.scheduled_at)
+  def finish(token, {:schedule, job}, us),
+    do: finish(token, "schedule", Jason.encode!(job), job.scheduled_at, us)
 
-  defp finish(token, action, raw, at),
+  defp finish(token, action, raw, at, us),
     do:
       Adapter.eval(@finish, @keys ++ ~w(dead schedule result:), [
         token,
@@ -37,6 +38,8 @@ defmodule Kiqside.Storage.Reservations do
         raw,
         at,
         Config.get(:result_ttl, 86_400),
-        Config.get(:dead_limit, 10000)
+        Config.get(:dead_limit, 10000),
+        us,
+        Config.get(:history_limit, 1000)
       ])
 end
