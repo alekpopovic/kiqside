@@ -78,13 +78,11 @@ defmodule Kiqside.Testing do
   end
 
   defp inline(jobs) do
-    Enum.reduce_while(jobs, {:ok, 1}, fn job, _ ->
-      {:ok, decoded} = Kiqside.Job.decode(Jason.encode!(job))
+    outcomes = Enum.map(jobs, &execute/1)
 
-      case Executor.run(%{decoded | depends_on: []}) do
-        :ok -> {:cont, {:ok, 1}}
-        result -> {:halt, {:error, {:inline, result}}}
-      end
-    end)
+    case Enum.find(outcomes, &(&1 != :ok)) do
+      nil -> {:ok, 1}
+      result -> {:error, {:inline, result}}
+    end
   end
 end

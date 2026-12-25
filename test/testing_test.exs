@@ -41,4 +41,16 @@ defmodule TestingTest do
     assert [:ok, :ok] = drain_queue(:default)
     assert_received {:seen, 2}
   end
+
+  test "inline honors success, failure and completion conditions" do
+    mode(:inline)
+
+    assert {:ok, _} =
+             Kiqside.enqueue_batch(Sample, [[1]], failure: {Sample, [2]}, complete: {Sample, [3]})
+
+    refute_received {:seen, 2}
+    assert_received {:seen, 3}
+    assert {:error, _} = Kiqside.enqueue_batch(Sample, [[]], failure: {Sample, [4]})
+    assert_received {:seen, 4}
+  end
 end
