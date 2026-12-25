@@ -46,3 +46,22 @@ defmodule RegressionTest do
     end
   end
 end
+
+defmodule DependencyRetentionTest do
+  use ExUnit.Case
+  alias Kiqside.{Executor, Job}
+
+  test "a delayed prerequisite can finish within the workflow retention window" do
+    for mode <- ~w(success complete failure compensate) do
+      job = Job.new(__MODULE__, [], condition: mode, depends_on: ["external"])
+      old = %{job | created_at: job.created_at - 90_000}
+      assert {:discard, :dependency_expired} = Executor.resolve(old, [nil])
+
+      assert {:snooze, 1} =
+               Executor.resolve(
+                 %{old | retain_until: System.system_time(:millisecond) + 60_000},
+                 [nil]
+               )
+    end
+  end
+end

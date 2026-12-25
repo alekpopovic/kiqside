@@ -63,11 +63,8 @@ defmodule Kiqside.Executor do
       Enum.all?(results, &(&1 == "ack")) ->
         perform(job)
 
-      System.system_time(:second) - job.created_at >= Config.get(:result_ttl, 86_400) ->
-        {:discard, :dependency_expired}
-
       true ->
-        {:snooze, 1}
+        wait_for_results(job)
     end
   end
 
@@ -103,7 +100,10 @@ defmodule Kiqside.Executor do
   end
 
   defp wait_for_results(job) do
-    if System.system_time(:second) - job.created_at >= Config.get(:result_ttl, 86_400),
+    limit =
+      max(job.retain_until || 0, job.created_at * 1000) + Config.get(:result_ttl, 86_400) * 1000
+
+    if System.system_time(:millisecond) >= limit,
       do: {:discard, :dependency_expired},
       else: {:snooze, 1}
   end
