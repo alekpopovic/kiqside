@@ -2,9 +2,10 @@ defmodule Kiqside.Worker do
   @moduledoc false
   @callback perform(args :: list()) :: :ok | {:error, any()}
 
-  defmacro __using__(_opts) do
+  defmacro __using__(opts) do
     quote do
       @behaviour Kiqside.Worker
+      def __kiqside_options__, do: unquote(opts)
 
       def enqueue(args, opts \\ []) do
         Kiqside.Client.enqueue(__MODULE__, args, opts)

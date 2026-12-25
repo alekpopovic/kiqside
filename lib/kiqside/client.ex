@@ -1,5 +1,6 @@
 defmodule Kiqside.Client do
   @moduledoc false
+  alias Kiqside.Config
   alias Kiqside.Job
 
   def enqueue(worker, args, opts \\ []), do: submit(worker, args, opts, nil)
@@ -15,7 +16,10 @@ defmodule Kiqside.Client do
          job = %{job | scheduled_at: at},
          {:ok, json} <- Jason.encode(job),
          cmd =
-           if(at, do: ["ZADD", "schedule", at, json], else: ["LPUSH", "queue:#{job.queue}", json]),
+           if(at,
+             do: ["ZADD", Config.key("schedule"), at, json],
+             else: ["LPUSH", Config.key("queue:#{job.queue}"), json]
+           ),
          {:ok, _} <- Redix.command(:redix, cmd),
          do: {:ok, job}
   end

@@ -2,21 +2,22 @@ defmodule Kiqside.Processor do
   @moduledoc false
   use GenServer
   require Logger
+  alias Kiqside.Config
   alias Kiqside.Job
 
   def start_link(opts) do
-    GenServer.start_link(__MODULE__, :ok, opts)
+    GenServer.start_link(__MODULE__, opts)
   end
 
   @impl true
-  def init(:ok) do
+  def init(queues) do
     schedule_work()
-    {:ok, %{}}
+    {:ok, queues}
   end
 
   @impl true
   def handle_info(:work, state) do
-    process_jobs()
+    process_jobs(state)
     schedule_work()
     {:noreply, state}
   end
@@ -25,19 +26,26 @@ defmodule Kiqside.Processor do
     Process.send_after(self(), :work, 1000)
   end
 
-  defp process_jobs do
+  defp process_jobs(queues) do
     process_scheduled_jobs()
 
-    queues = ["default", "high", "low"]
-    Enum.each(queues, &process_queue/1)
+    process_queue(queues)
   end
 
   defp process_scheduled_jobs do
     now = DateTime.utc_now() |> DateTime.to_unix()
 
-    case Redix.command(:redix, ["ZRANGEBYSCORE", "schedule", "-inf", now, "LIMIT", "0", "1"]) do
+    case Redix.command(:redix, [
+           "ZRANGEBYSCORE",
+           Config.key("schedule"),
+           "-inf",
+           now,
+           "LIMIT",
+           "0",
+           "1"
+         ]) do
       {:ok, [job_json]} ->
-        case Redix.command(:redix, ["ZREM", "schedule", job_json]) do
+        case Redix.command(:redix, ["ZREM", Config.key("schedule"), job_json]) do
           {:ok, 1} ->
             promote(job_json)
 
@@ -53,7 +61,7 @@ defmodule Kiqside.Processor do
   defp promote(job_json) do
     case Job.decode(job_json) do
       {:ok, job} ->
-        queue_key = "queue:#{job.queue}"
+        queue_key = Config.key("queue:#{job.queue}")
         Redix.command(:redix, ["LPUSH", queue_key, job_json])
 
       {:error, _} ->
@@ -61,10 +69,10 @@ defmodule Kiqside.Processor do
     end
   end
 
-  defp process_queue(queue_name) do
-    queue_key = "queue:#{queue_name}"
+  defp process_queue(queues) do
+    keys = Enum.map(queues, &Config.key("queue:#{&1}"))
 
-    case Redix.command(:redix, ["BRPOP", queue_key, "1"]) do
+    case Redix.command(:redix, ["BRPOP"] ++ keys ++ ["1"]) do
       {:ok, [_queue, job_json]} ->
         case Job.decode(job_json) do
           {:ok, job} ->
@@ -110,13 +118,13 @@ defmodule Kiqside.Processor do
       retry_at = DateTime.utc_now() |> DateTime.add(retry_delay, :second) |> DateTime.to_unix()
 
       retry_json = Jason.encode!(retry_job)
-      Redix.command(:redix, ["ZADD", "schedule", retry_at, retry_json])
+      Redix.command(:redix, ["ZADD", Config.key("schedule"), retry_at, retry_json])
 
       Logger.info(
         "Job #{job.id} scheduled for retry #{retry_job.retry_count}/#{job.max_retries} in #{retry_delay} seconds"
       )
     else
-      Redix.command(:redix, ["LPUSH", "dead", job_json])
+      Redix.command(:redix, ["LPUSH", Config.key("dead"), job_json])
       Logger.error("Job #{job.id} moved to dead letter queue after #{job.max_retries} retries")
     end
   end

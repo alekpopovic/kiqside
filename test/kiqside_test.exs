@@ -28,4 +28,9 @@ defmodule KiqsideTest do
     assert {:error, _} = Probe.enqueue([self()])
     assert {:error, _} = Probe.enqueue_in([], -1)
   end
+
+  test "queue configuration" do
+    assert {:error, _} = Probe.enqueue([], queue: :missing)
+    assert {:ok, %{queue: "emails"}} = Kiqside.Job.build(Probe, [], queue: :emails)
+  end
 end

@@ -5,7 +5,7 @@ defmodule Kiqside.Application do
   @impl true
   def start(_type, _args) do
     children = [
-      {Redix, {System.get_env("REDIS_URL", "redis://localhost:6379"), [name: :redix]}},
+      {Redix, {Kiqside.Config.url(), [name: :redix]}},
       {Kiqside.Supervisor, []}
     ]
 

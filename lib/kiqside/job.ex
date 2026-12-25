@@ -1,5 +1,6 @@
 defmodule Kiqside.Job do
   @moduledoc "Serializable work item. Argument maps are decoded with string keys."
+  alias Kiqside.Config
   @derive Jason.Encoder
   defstruct [
     :id,
@@ -33,9 +34,9 @@ defmodule Kiqside.Job do
       worker: worker,
       args: args,
       created_at: System.system_time(:second),
-      queue: Keyword.get(opts, :queue, "default"),
-      max_retries: Keyword.get(opts, :max_retries, 3),
-      timeout: Keyword.get(opts, :timeout, 30_000),
+      queue: queue_name(Keyword.get(opts, :queue, "default")),
+      max_retries: Keyword.get(opts, :max_retries, Config.get(:max_retries, 3)),
+      timeout: Keyword.get(opts, :timeout, Config.get(:timeout, 30_000)),
       tags: Keyword.get(opts, :tags, []),
       metadata: Keyword.get(opts, :metadata, %{})
     }
@@ -43,7 +44,12 @@ defmodule Kiqside.Job do
 
   def build(worker, args, opts) do
     if is_atom(worker) and Keyword.keyword?(opts) and allowed?(worker) do
-      job = new(worker, args, opts)
+      defaults =
+        if function_exported?(worker, :__kiqside_options__, 0),
+          do: worker.__kiqside_options__(),
+          else: []
+
+      job = new(worker, args, Keyword.merge(defaults, opts))
       validate(job)
     else
       {:error, :invalid_worker_or_options}
@@ -67,6 +73,9 @@ defmodule Kiqside.Job do
     ArgumentError -> {:error, :invalid_job}
   end
 
+  defp queue_name(q) when is_atom(q), do: Atom.to_string(q)
+  defp queue_name(q), do: q
+
   defp allowed?(worker) do
     worker in Application.get_env(:kiqside, :workers, [worker]) and Code.ensure_loaded?(worker) and
       function_exported?(worker, :perform, 1) and
@@ -76,7 +85,7 @@ defmodule Kiqside.Job do
   end
 
   defp validate(j) do
-    if is_binary(j.id) and is_list(j.args) and is_binary(j.queue) and j.queue != "" and
+    if is_binary(j.id) and is_list(j.args) and j.queue in Config.queues() and
          is_integer(j.created_at) and is_list(j.tags) and is_map(j.metadata) and valid_limits?(j),
        do: {:ok, j},
        else: {:error, :invalid_job}
