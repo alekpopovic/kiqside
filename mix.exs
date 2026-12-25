@@ -11,6 +11,7 @@ defmodule Kiqside.MixProject do
       source_url: "https://github.com/alekpopovic/kiqside",
       docs: [main: "readme", extras: ["README.md"]],
       package: [licenses: ["MIT"], links: %{"GitHub" => "https://github.com/alekpopovic/kiqside"}],
+      dialyzer: [plt_add_apps: [:mix]],
       test_coverage: [summary: [threshold: 80]],
       elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,

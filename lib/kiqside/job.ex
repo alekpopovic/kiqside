@@ -93,10 +93,13 @@ defmodule Kiqside.Job do
   defp validate(j) do
     if is_binary(j.id) and is_list(j.args) and j.queue in Config.queues() and
          is_integer(j.created_at) and is_list(j.tags) and is_map(j.metadata) and valid_limits?(j) and
-         valid_ids?(j.depends_on) and j.condition in ~w(success failure complete),
+         valid_dependencies?(j),
        do: {:ok, j},
        else: {:error, :invalid_job}
   end
+
+  defp valid_dependencies?(j),
+    do: valid_ids?(j.depends_on) and j.condition in ~w(success failure complete)
 
   defp valid_ids?(ids), do: is_list(ids) and length(ids) <= 1000 and Enum.all?(ids, &is_binary/1)
 

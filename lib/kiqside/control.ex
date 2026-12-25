@@ -46,9 +46,7 @@ defmodule Kiqside.Control do
   end
 
   defp find(key, id, offset) do
-    cmd = if key == "schedule", do: "ZRANGE", else: "LRANGE"
-
-    with {:ok, rows} <- Adapter.command([cmd, Config.key(key), offset, offset + 99]) do
+    with {:ok, rows} <- Adapter.command(["LRANGE", Config.key(key), offset, offset + 99]) do
       case Enum.find(rows, &match?({:ok, %{"id" => ^id}}, Jason.decode(&1))) do
         nil when length(rows) == 100 -> find(key, id, offset + 100)
         nil -> {:error, :not_found}
