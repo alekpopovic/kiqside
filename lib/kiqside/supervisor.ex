@@ -11,7 +11,9 @@ defmodule Kiqside.Supervisor do
 
     children =
       for i <- 1..concurrency do
-        Supervisor.child_spec({Kiqside.Processor, [name: :"kiqside_processor_#{i}"]}, id: :"processor_#{i}")
+        Supervisor.child_spec({Kiqside.Processor, [name: :"kiqside_processor_#{i}"]},
+          id: :"processor_#{i}"
+        )
       end
 
     Supervisor.init(children, strategy: :one_for_one)

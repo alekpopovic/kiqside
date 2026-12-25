@@ -3,6 +3,20 @@ defmodule Kiqside.Job do
 
   defstruct [:id, :worker, :args, :queue, :created_at, :retry_count, :max_retries]
 
+  def decode(json) do
+    with {:ok, %{"worker" => worker, "args" => args} = data}
+         when is_binary(worker) and is_list(args) <- Jason.decode(json) do
+      fields =
+        for key <- Map.keys(Map.from_struct(%__MODULE__{})),
+            into: %{},
+            do: {key, data[Atom.to_string(key)]}
+
+      {:ok, struct!(__MODULE__, fields)}
+    else
+      _ -> {:error, :invalid_job}
+    end
+  end
+
   def new(worker, args, opts \\ []) do
     %__MODULE__{
       id: generate_id(),

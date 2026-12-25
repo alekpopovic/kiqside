@@ -38,17 +38,21 @@ defmodule Kiqside.Processor do
       {:ok, [job_json]} ->
         case Redix.command(:redix, ["ZREM", "schedule", job_json]) do
           {:ok, 1} ->
-            case Jason.decode(job_json, keys: :atoms) do
-              {:ok, job_data} ->
-                job = struct(Job, job_data)
+            case Job.decode(job_json) do
+              {:ok, job} ->
                 queue_key = "queue:#{job.queue}"
                 Redix.command(:redix, ["LPUSH", queue_key, job_json])
+
               {:error, _} ->
-                Logger.error("Failed to decode scheduled job: #{job_json}")
+                Logger.error("Failed to decode scheduled job")
             end
-          _ -> :ok
+
+          _ ->
+            :ok
         end
-      _ -> :ok
+
+      _ ->
+        :ok
     end
   end
 
@@ -57,14 +61,17 @@ defmodule Kiqside.Processor do
 
     case Redix.command(:redix, ["BRPOP", queue_key, "1"]) do
       {:ok, [_queue, job_json]} ->
-        case Jason.decode(job_json, keys: :atoms) do
-          {:ok, job_data} ->
-            job = struct(Job, job_data)
+        case Job.decode(job_json) do
+          {:ok, job} ->
             execute_job(job, job_json)
+
           {:error, reason} ->
             Logger.error("Failed to decode job: #{inspect(reason)}")
         end
-      {:ok, nil} -> :ok
+
+      {:ok, nil} ->
+        :ok
+
       {:error, reason} ->
         Logger.error("Redis error: #{inspect(reason)}")
     end
@@ -79,6 +86,7 @@ defmodule Kiqside.Processor do
       case apply(worker_module, :perform, [job.args]) do
         :ok ->
           Logger.info("Job #{job.id} completed successfully")
+
         {:error, reason} ->
           Logger.error("Job #{job.id} failed: #{inspect(reason)}")
           handle_job_failure(job, job_json, reason)
@@ -99,7 +107,9 @@ defmodule Kiqside.Processor do
       retry_json = Jason.encode!(retry_job)
       Redix.command(:redix, ["ZADD", "schedule", retry_at, retry_json])
 
-      Logger.info("Job #{job.id} scheduled for retry #{retry_job.retry_count}/#{job.max_retries} in #{retry_delay} seconds")
+      Logger.info(
+        "Job #{job.id} scheduled for retry #{retry_job.retry_count}/#{job.max_retries} in #{retry_delay} seconds"
+      )
     else
       Redix.command(:redix, ["LPUSH", "dead", job_json])
       Logger.error("Job #{job.id} moved to dead letter queue after #{job.max_retries} retries")

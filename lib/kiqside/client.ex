@@ -15,7 +15,9 @@ defmodule Kiqside.Client do
 
   def enqueue_in(worker, args, delay_seconds, opts \\ []) do
     job = Job.new(worker, args, opts)
-    scheduled_at = DateTime.utc_now() |> DateTime.add(delay_seconds, :second) |> DateTime.to_unix()
+
+    scheduled_at =
+      DateTime.utc_now() |> DateTime.add(delay_seconds, :second) |> DateTime.to_unix()
 
     job_json = Jason.encode!(job)
 

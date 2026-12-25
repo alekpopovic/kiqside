@@ -23,6 +23,7 @@ defmodule Kiqside do
                worker: any()
              }}
   defdelegate enqueue(worker, args, opts \\ []), to: Kiqside.Client
+
   @spec enqueue_in(any(), any(), integer()) ::
           {:error,
            atom()
