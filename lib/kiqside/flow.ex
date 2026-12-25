@@ -73,6 +73,7 @@ defmodule Kiqside.Flow do
              {:ok, Enum.take([id | List.delete(ids, id)], 1000)}
            end),
          {:ok, _} <- Client.submit_group(rows) do
+      event(id, "submitted", %{"version" => flow["version"]})
       {:ok, Map.take(flow, ~w(id version))}
     else
       {:error, :conflict} = error -> error
@@ -92,9 +93,24 @@ defmodule Kiqside.Flow do
   def resume(id), do: change(id, "running")
 
   defp change(id, state) do
-    Meta.update("flow:" <> id, nil, fn
-      nil -> {:error, :not_found}
-      flow -> {:ok, %{flow | "state" => state}}
+    with {:ok, flow} <-
+           Meta.update("flow:" <> id, nil, fn
+             nil -> {:error, :not_found}
+             flow -> {:ok, %{flow | "state" => state}}
+           end) do
+      event(id, state, %{})
+      {:ok, flow}
+    end
+  end
+
+  def history(id), do: Meta.read("flow-events:" <> id, [])
+  def event(nil, _, _), do: :ok
+
+  def event(id, kind, data) do
+    entry = Map.merge(data, %{"event" => kind, "at" => System.system_time(:millisecond)})
+
+    Meta.update("flow-events:" <> id, [], fn rows ->
+      {:ok, Enum.take([entry | rows], Kiqside.Config.get(:history_limit, 1000))}
     end)
   end
 

@@ -140,6 +140,11 @@ defmodule Kiqside.Processor do
       {:ok, 1} ->
         notify(active.job, outcome, result)
 
+        Kiqside.Flow.event(active.job.workflow_id, to_string(event(outcome)), %{
+          "job" => active.job.id,
+          "attempt" => active.job.retry_count
+        })
+
         Kiqside.Telemetry.emit(event(outcome), active.job, %{
           duration: System.monotonic_time() - active.start
         })

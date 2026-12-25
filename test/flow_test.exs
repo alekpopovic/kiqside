@@ -30,6 +30,7 @@ defmodule FlowTest do
     {:ok, %{"id" => id}} = Flow.start([{"x", Work, [1], [queue: :emails]}])
     {:ok, _} = Flow.pause(id)
     assert {:snooze, 1} = Flow.gate(id)
+    assert {:ok, [%{"event" => "paused"} | _]} = Flow.history(id)
     {:ok, _} = Flow.resume(id)
     Kiqside.resume(:emails)
     assert done(id)
