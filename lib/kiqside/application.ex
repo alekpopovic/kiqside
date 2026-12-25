@@ -8,14 +8,18 @@ defmodule Kiqside.Application do
     Kiqside.Config.validate!()
 
     children =
-      Adapter.children() ++
-        [
-          Kiqside.Recovery,
-          Kiqside.Scheduler,
-          {Kiqside.Cron, Kiqside.Config.get(:cron, [])},
-          {Task.Supervisor, name: Kiqside.Tasks},
-          {Kiqside.Supervisor, []}
-        ]
+      if Kiqside.Config.get(:testing, :live) == :live do
+        Adapter.children() ++
+          [
+            Kiqside.Recovery,
+            Kiqside.Scheduler,
+            {Kiqside.Cron, Kiqside.Config.get(:cron, [])},
+            {Task.Supervisor, name: Kiqside.Tasks},
+            {Kiqside.Supervisor, []}
+          ]
+      else
+        []
+      end
 
     opts = [strategy: :rest_for_one, name: Kiqside.ApplicationSupervisor]
     Supervisor.start_link(children, opts)

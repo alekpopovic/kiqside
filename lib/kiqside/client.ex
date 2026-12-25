@@ -34,11 +34,13 @@ defmodule Kiqside.Client do
          job = %{job | scheduled_at: at},
          {:ok, json} <- Jason.encode(job),
          {:ok, 1} <-
-           Adapter.eval(@insert, ["queue:#{job.queue}", "schedule", slot || unique(job)], [
-             json,
-             at || "",
-             job.unique_for
-           ]) do
+           Kiqside.Testing.dispatch([job], fn ->
+             Adapter.eval(@insert, ["queue:#{job.queue}", "schedule", slot || unique(job)], [
+               json,
+               at || "",
+               job.unique_for
+             ])
+           end) do
       Kiqside.Telemetry.emit(:enqueue, job)
       {:ok, job}
     else
@@ -75,7 +77,10 @@ defmodule Kiqside.Client do
          {:ok, all} <- append_callback(pairs, callback),
          keys = Enum.flat_map(all, fn {job, _} -> ["queue:#{job.queue}", unique(job)] end),
          args = Enum.flat_map(all, fn {job, json} -> [job.unique_for, json] end),
-         {:ok, 1} <- Adapter.eval(@bulk, keys, args) do
+         {:ok, 1} <-
+           Kiqside.Testing.dispatch(Enum.map(all, &elem(&1, 0)), fn ->
+             Adapter.eval(@bulk, keys, args)
+           end) do
       jobs = Enum.map(all, &elem(&1, 0))
       Enum.each(jobs, &Kiqside.Telemetry.emit(:enqueue, &1))
       {:ok, jobs}

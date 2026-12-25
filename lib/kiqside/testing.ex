@@ -1,0 +1,55 @@
+defmodule Kiqside.Testing do
+  @moduledoc "Process-local job assertions. Use in an ExUnit case with mode: :manual."
+  alias Kiqside.Executor
+
+  defmacro __using__(opts) do
+    quote do
+      import Kiqside.Testing
+
+      setup do
+        Kiqside.Testing.mode(unquote(Keyword.get(opts, :mode, :manual)))
+        :ok
+      end
+    end
+  end
+
+  def mode(mode) when mode in [:disabled, :manual, :inline],
+    do: Process.put({__MODULE__, :mode}, mode)
+
+  def all_enqueued, do: Process.get(__MODULE__, [])
+  def clear_all, do: Process.delete(__MODULE__)
+  def enqueued?(opts), do: Enum.any?(all_enqueued(), &matches?(&1, opts))
+  defp matches?(job, opts), do: Enum.all?(opts, fn {k, v} -> Map.fetch!(job, k) == v end)
+  defmacro assert_enqueued(opts), do: quote(do: assert(Kiqside.Testing.enqueued?(unquote(opts))))
+  defmacro refute_enqueued(opts), do: quote(do: refute(Kiqside.Testing.enqueued?(unquote(opts))))
+  def perform_job(worker) when is_atom(worker), do: perform_job(worker: worker)
+
+  def perform_job(opts) do
+    case Enum.find(all_enqueued(), &matches?(&1, opts)) do
+      nil ->
+        {:error, :not_found}
+
+      job ->
+        Process.put(__MODULE__, List.delete(all_enqueued(), job))
+        Executor.run(job)
+    end
+  end
+
+  def drain_queue(queue) do
+    for j <- all_enqueued(), j.queue == to_string(queue), do: perform_job(id: j.id)
+  end
+
+  def dispatch(jobs, live) do
+    case Process.get({__MODULE__, :mode}, Application.get_env(:kiqside, :testing, :live)) do
+      :live ->
+        live.()
+
+      :manual ->
+        Process.put(__MODULE__, all_enqueued() ++ jobs)
+        {:ok, 1}
+
+      :disabled ->
+        {:ok, 1}
+    end
+  end
+end
