@@ -14,4 +14,16 @@ defmodule LifecycleTest do
     assert {:discard, :dependency_cancelled} =
              Executor.run(Job.new(Work, [], depends_on: [parent.id]))
   end
+
+  test "manual replay clears stale failure status" do
+    Kiqside.pause(:emails)
+    on_exit(fn -> Kiqside.resume(:emails) end)
+    job = Job.new(Work, [], queue: :emails)
+    raw = Jason.encode!(job)
+    Kiqside.Storage.Adapter.command(["LPUSH", Kiqside.Config.key("dead"), raw])
+    Kiqside.Storage.Adapter.command(["SET", Kiqside.Config.key("result:#{job.id}"), "dead"])
+    assert {:ok, 1} = Kiqside.retry_dead(job.id)
+    assert {:snooze, 1} = Executor.run(Job.new(Work, [], depends_on: [job.id]))
+    Kiqside.cancel(job.id)
+  end
 end
