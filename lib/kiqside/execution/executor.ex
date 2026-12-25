@@ -39,6 +39,12 @@ defmodule Kiqside.Executor do
   end
 
   defp perform(job) do
+    if job.deadline && job.deadline <= System.system_time(:millisecond),
+      do: {:discard, :workflow_timeout},
+      else: invoke(job)
+  end
+
+  defp invoke(job) do
     result = execute(job)
     Kiqside.Worker.notify(job, :after_perform, result)
     result

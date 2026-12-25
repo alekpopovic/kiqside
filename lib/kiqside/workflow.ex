@@ -15,6 +15,47 @@ defmodule Kiqside.Workflow do
 
   def enqueue(_), do: {:error, :invalid_workflow}
 
+  @doc "Set an absolute execution deadline shared by the submitted steps."
+  def enqueue(steps, timeout_ms) when is_integer(timeout_ms) and timeout_ms > 0 do
+    deadline = System.system_time(:millisecond) + timeout_ms
+
+    enqueue(
+      Enum.map(steps, fn {name, w, args, opts} ->
+        {name, w, args, Keyword.put(opts, :deadline, deadline)}
+      end)
+    )
+  end
+
+  @doc "Best effort cancellation of pending steps. Active jobs retain ownership."
+  def cancel(index), do: Map.new(index, fn {name, job} -> {name, Kiqside.cancel(job.id)} end)
+
+  @doc "Replay dead steps in topological order after the workflow has settled."
+  def resume(index) do
+    jobs = Map.values(index)
+
+    with {:ok, statuses} <- Kiqside.Storage.backend().results(Enum.map(jobs, & &1.id)) do
+      if nil in statuses do
+        {:error, :unfinished_or_expired}
+      else
+        jobs
+        |> Enum.zip(statuses)
+        |> Enum.filter(fn {_, status} -> status == "dead" end)
+        |> Enum.map(&elem(&1, 0))
+        |> replay([])
+      end
+    end
+  end
+
+  defp replay([], done), do: {:ok, Enum.reverse(done)}
+
+  defp replay(jobs, done) do
+    ids = MapSet.new(jobs, & &1.id)
+    job = Enum.find(jobs, fn j -> Enum.all?(j.depends_on, &(not MapSet.member?(ids, &1))) end)
+
+    with {:ok, 1} <- Kiqside.retry_dead(job.id),
+         do: replay(List.delete(jobs, job), [job.id | done])
+  end
+
   defp build({name, worker, args, opts}, {:ok, index, pairs}) when is_list(opts) do
     with true <- Keyword.keyword?(opts),
          false <- Map.has_key?(index, name),

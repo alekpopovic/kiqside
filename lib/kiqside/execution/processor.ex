@@ -84,7 +84,12 @@ defmodule Kiqside.Processor do
             Kiqside.Executor.run(job)
           end)
 
-        timer = Process.send_after(self(), {:timeout, task.ref}, job.timeout)
+        timeout =
+          if job.deadline,
+            do: min(job.timeout, max(1, job.deadline - System.system_time(:millisecond))),
+            else: job.timeout
+
+        timer = Process.send_after(self(), {:timeout, task.ref}, timeout)
         Kiqside.Heartbeat.start(task, token, job.timeout)
 
         {:noreply,
@@ -105,6 +110,13 @@ defmodule Kiqside.Processor do
 
   defp complete(active, result) do
     Process.cancel_timer(active.timer)
+
+    result =
+      if result == {:error, :timeout} and is_integer(active.job.deadline) and
+           System.system_time(:millisecond) >= active.job.deadline,
+         do: {:discard, :workflow_timeout},
+         else: result
+
     outcome = Kiqside.Retry.outcome(active.job, result)
 
     case Storage.backend().finish(

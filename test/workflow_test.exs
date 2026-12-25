@@ -60,4 +60,23 @@ defmodule WorkflowTest do
     assert {:ok, %{queues: [_, %{size: 1}]}} = Kiqside.stats()
     assert {:ok, 1} = Kiqside.cancel(steps.b.id)
   end
+
+  test "expired workflow skips execution and remains replayable" do
+    Kiqside.pause(:emails)
+    on_exit(fn -> Kiqside.resume(:emails) end)
+    {:ok, index} = Workflow.enqueue([{:x, Step, [1], [queue: :emails]}], 5)
+    assert {:error, :unfinished_or_expired} = Workflow.resume(index)
+    Process.sleep(10)
+    assert {:discard, :workflow_timeout} = Kiqside.Executor.run(index.x)
+    assert %{x: {:ok, 1}} = Workflow.cancel(index)
+  end
+
+  test "retry terminal failures" do
+    {:ok, index} = Workflow.enqueue([{:x, Step, ["fail"], []}])
+
+    assert Enum.any?(1..100, fn _ ->
+             Process.sleep(20)
+             match?({:ok, [_]}, Workflow.resume(index))
+           end)
+  end
 end
