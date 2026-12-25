@@ -39,6 +39,7 @@ jobs:
       - run: mix compile --warnings-as-errors
       - run: mix test --cover
       - run: mix credo --strict
+      - run: mix run --no-start bench/mutations.exs
       - run: mix dialyzer
       - name: Test LiveView dashboard
         working-directory: kiqside_web
