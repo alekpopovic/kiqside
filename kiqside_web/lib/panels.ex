@@ -1,6 +1,17 @@
 defmodule Kiqside.Web.Panels do
   use Phoenix.Component
 
+  def performance(rows) do
+    rows
+    |> Enum.group_by(& &1["queue"])
+    |> Enum.map(fn {queue, events} ->
+      stats = Kiqside.Insights.summarize(events)
+
+      {queue, length(events), Enum.count(events, &(&1["status"] == "dead")),
+       stats.percentiles[95]}
+    end)
+  end
+
   def overview(assigns) do
     assigns = assign(assigns, :summary, Kiqside.Insights.summarize(assigns.rows))
 
@@ -22,6 +33,29 @@ defmodule Kiqside.Web.Panels do
         >
         </i>
       </div>
+      <h2>Queue performance</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Queue</th>
+            <th>Attempts</th>
+            <th>Failed</th>
+            <th>P95</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr :for={{q, n, failed, p} <- performance(@rows)}>
+            <td>{q}</td>
+            <td>{n}</td>
+            <td>{failed}</td>
+            <td>{p} μs</td>
+          </tr>
+        </tbody>
+      </table>
+      <h2>Active workers</h2>
+      <p :for={{worker, n} <- Enum.frequencies_by(@snapshot.active, & &1["worker"])}>
+        {worker} · {n} running
+      </p>
       <h2>Active jobs</h2>
       <p :for={job <- @snapshot.active}>{job["queue"]} · {job["worker"]} · {job["id"]}</p>
       <h2>Workflow dependencies</h2>

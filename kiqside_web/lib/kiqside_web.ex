@@ -7,7 +7,11 @@ defmodule Kiqside.Web do
   @impl true
   def mount(_, _, socket) do
     if connected?(socket), do: :timer.send_interval(2000, :refresh)
-    {:ok, refresh(assign(socket, tenant: nil, q: "", page: 0, detail: nil, notice: nil))}
+
+    {:ok,
+     refresh(
+       assign(socket, theme: "system", tenant: nil, q: "", page: 0, detail: nil, notice: nil)
+     )}
   end
 
   @impl true
@@ -65,6 +69,9 @@ defmodule Kiqside.Web do
   end
 
   @impl true
+  def handle_event("theme", %{"theme" => mode}, socket) when mode in ~w(system light dark),
+    do: {:noreply, assign(socket, theme: mode)}
+
   def handle_event("tenant", %{"tenant" => id}, socket) do
     if id == "" or (id in Kiqside.Config.get(:tenants, []) and allowed?(socket, "tenant", id)) do
       {:noreply,
@@ -167,6 +174,7 @@ defmodule Kiqside.Web do
       Map.merge(
         %{
           css: @styles,
+          theme: "system",
           tenant: nil,
           tenants: [],
           snapshot: %{active: [], redis_bytes: nil, audit: []},
@@ -183,12 +191,22 @@ defmodule Kiqside.Web do
       )
 
     ~H"""
-    <main id="ks">
+    <main id="ks" data-theme={@theme}>
       <style>
         {Phoenix.HTML.raw(@css)}
       </style>
 
-      <h1>Kiqside</h1>
+      <header>
+        <h1>Kiqside</h1>
+        <form phx-change="theme">
+          <label>
+            Theme
+            <select name="theme">
+              <option :for={m <- ~w(system light dark)} selected={m == @theme}>{m}</option>
+            </select>
+          </label>
+        </form>
+      </header>
       <form :if={@tenants != []} phx-change="tenant">
         <label>
           Tenant
