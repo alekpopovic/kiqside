@@ -29,6 +29,8 @@ if Code.ensure_loaded?(Postgrex.Notifications) do
     end
 
     defp connect(repo) do
+      if Config.get(:auto_migrate, false), do: Kiqside.Storage.Schema.migrate(repo)
+
       options =
         repo.config()
         |> Keyword.take([
@@ -48,6 +50,8 @@ if Code.ensure_loaded?(Postgrex.Notifications) do
       {:ok, pid} = Postgrex.Notifications.start_link(options)
       Postgrex.Notifications.listen(pid, "kiqside_ready")
       {:noreply, pid}
+    rescue
+      _ -> {:noreply, [repo: repo], 2000}
     end
   end
 end

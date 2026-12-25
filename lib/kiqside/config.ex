@@ -151,6 +151,7 @@ defmodule Kiqside.Config do
 
   defp validate_extensions! do
     check(:testing, get(:testing, :live) in [:live, :inline, :manual, :disabled])
+    check(:auto_migrate, is_boolean(get(:auto_migrate, false)))
     check(:storage_only, is_boolean(get(:storage_only, false)))
 
     Enum.each(get(:middleware, []), fn m ->
