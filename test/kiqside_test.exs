@@ -83,4 +83,15 @@ defmodule KiqsideTest do
     assert_receive {:performed, 2}, 1000
     refute_received {:performed, "bad"}
   end
+
+  test "paused queues retain jobs and expose their depth" do
+    Process.register(self(), __MODULE__)
+    on_exit(fn -> Kiqside.resume(:emails) end)
+    assert {:ok, 1} = Kiqside.pause(:emails)
+    Probe.enqueue(["paused"], queue: :emails)
+    refute_receive {:performed, "paused"}, 200
+    assert {:ok, %{queues: [_, %{paused: true, size: 1}]}} = Kiqside.stats()
+    assert {:ok, 1} = Kiqside.resume(:emails)
+    assert_receive {:performed, "paused"}, 1000
+  end
 end

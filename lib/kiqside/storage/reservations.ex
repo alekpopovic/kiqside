@@ -3,8 +3,8 @@ defmodule Kiqside.Storage.Reservations do
   alias Kiqside.Storage.Redis
   @keys ~w(active expires)
   @reserve """
-  for i=3,#KEYS do
-    local raw=redis.call('LINDEX',KEYS[i],-1)
+  for i=4,#KEYS do
+    local raw=redis.call('SISMEMBER',KEYS[3],KEYS[i])==0 and redis.call('LINDEX',KEYS[i],-1)
     if raw then
       local ok,j=pcall(cjson.decode,raw)
       local timeout=ok and type(j)=='table' and tonumber(j.timeout) or 30000
@@ -19,7 +19,7 @@ defmodule Kiqside.Storage.Reservations do
   def reserve(queues) do
     token = Base.url_encode64(:crypto.strong_rand_bytes(18))
 
-    case Redis.eval(@reserve, @keys ++ Enum.map(queues, &"queue:#{&1}"), [token]) do
+    case Redis.eval(@reserve, @keys ++ ["paused"] ++ Enum.map(queues, &"queue:#{&1}"), [token]) do
       {:ok, raw} when is_binary(raw) -> {:ok, token, raw}
       other -> other
     end

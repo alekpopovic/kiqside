@@ -8,4 +8,7 @@ defmodule Kiqside do
   @spec enqueue_in(module(), list(), non_neg_integer(), keyword()) :: enqueue_result()
   defdelegate enqueue_in(worker, args, delay_seconds, opts \\ []), to: Kiqside.Client
   defdelegate enqueue_bulk(worker, rows, opts \\ []), to: Kiqside.Client
+  defdelegate pause(queue), to: Kiqside.Queues
+  defdelegate resume(queue), to: Kiqside.Queues
+  defdelegate stats(), to: Kiqside.Queues
 end
