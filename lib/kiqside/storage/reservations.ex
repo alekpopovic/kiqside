@@ -1,5 +1,5 @@
 defmodule Kiqside.Storage.Reservations do
-  @moduledoc false
+  @moduledoc "Low-level Redis reservation operations for custom consumers. Keep tokens private and renew leases before expiry."
   alias Kiqside.Config
   alias Kiqside.Storage.Adapter
   @keys ~w(active expires)

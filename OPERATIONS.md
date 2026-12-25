@@ -1,6 +1,10 @@
-# Kiqside 2.0 operations guide
+# Kiqside 3.0 operations guide
 
-## Upgrade before starting consumers
+## Upgrading from version 2
+
+Stop producers, drain active jobs and stop older workers before switching versions. Back up Redis and PostgreSQL. Version 3 workers maintain dependency sets and lease fences that older workers cannot update. Keep the same namespace and retain the fence counter. Run `Kiqside.Outbox.upgrade(MyApp.Repo)` before using the new outbox code. Start with compression and encryption disabled for legacy data. Do not mix encoded formats across worker versions.
+
+## Upgrading from version 1
 
 Version 2 stores pending payloads in the `jobs` hash. Queue lists and the schedule
 sorted set contain `@<id>` references. Active reservations and dead letters retain
@@ -17,7 +21,7 @@ the original JSON. Version 1 consumers cannot read the new references.
    Existing references are skipped. Running the command twice is safe while
    traffic is stopped. Invalid JSON is left for dead-letter handling.
 4. Verify representative IDs with `Kiqside.pending(id)`. Remove
-   `storage_only`, start version 2 workers, then resume producers.
+   `storage_only`, start version 3 workers, then resume producers.
    To roll back before live writes resume, restore the backup. After traffic
    resumes reconcile new work before restoring an older snapshot.
 
@@ -120,9 +124,7 @@ Ecto.Multi.new()
 
 Schedule `Kiqside.Outbox.flush(MyApp.Repo, 100)` periodically in the host.
 Deliveries are immediate and deduplicated by outbox job ID for seven days.
-Rows are locked with SKIP LOCKED and removed after Redis confirmation.
-A failed batch rolls back its database deletions. Retry the flush and alert
-on repeated errors. A bad payload may require operator intervention.
+Rows use SKIP LOCKED. Confirmed rows retain published_at. Monitor failed_at, attempts and last_error. Invalid jobs are quarantined immediately. Transient errors back off exponentially for up to ten attempts. Archive published rows according to your retention policy. To automate delivery, supervise `{Kiqside.Outbox.Publisher, repo: MyApp.Repo, interval: 1000}` after the repo. Add a unique child ID and `tenant` option per tenant.
 Downstream actions must remain idempotent.
 
 ## Tenant and transport selection
@@ -163,7 +165,7 @@ refute_enqueued worker: MyApp.Example
 
 `:inline` executes immediately in submission order. `:disabled` drops
 validated submissions. These helpers do not simulate Redis concurrency,
-delivery guarantees, scheduling, uniqueness windows or dependency evaluation.
+delivery guarantees, scheduling, or uniqueness windows. Dependency outcomes are process-local.
 
 For integration tests use a dedicated Redis instance and set `KIQ_TEST_PG` to
 an isolated PostgreSQL URL. The outbox test skips when this variable is absent.
@@ -186,3 +188,21 @@ with an explicit port. Set KIQ_CLUSTER_URLS to comma-separated addresses of a
 dedicated cluster. The million-job probe requires ample Redis memory and leaves
 temporary result keys until their TTL expires. The mutation probe uses Muzak's
 numeric mutator directly on retry logic to avoid its legacy ExUnit runner.
+
+## Backend configuration
+
+Set `storage: Kiqside.Storage.Postgres, repo: MyApp.Repo` and execute `Kiqside.Storage.Postgres.ddl()` in a migration. Add ecto_sql and postgrex to the host. Start the repo before accepting traffic. The backend retries polling while the repo is unavailable. ETS has no persistence. Redis remains the default and is required for the LiveView dashboard and Redis-specific commands.
+
+For Redis Sentinel set `sentinel: [group: "jobs", sentinels: ["redis://localhost:26379"]]` and supply `primary_options` for primary credentials. For TLS configure `rediss://` URLs and `socket_opts` with trusted CA certificates and peer verification. Apply the same policy to Sentinel and the primary. Keep all cluster replicas eligible for redirection in `cluster_urls`.
+
+Use `max_payload_bytes` (default 1 MiB) and `max_depth` (default 64) to limit JSON. `compress_above` enables argument compression at a byte threshold. `encryption_key` accepts 32 random bytes from a secret store. AES-GCM protects arguments and outputs, leaving routing fields, tags and metadata readable. Encryption rejects plaintext. Drain old jobs and preserve the old key for retained data before changing settings. A missing key can make old deliveries unreadable. Never log arguments.
+
+## Workflow and reliability controls
+
+Use `Kiqside.Workflow.enqueue(steps, timeout_ms)` for a common deadline. Keep the returned index for `Kiqside.Workflow.cancel(index)` and `Kiqside.Workflow.resume(index)`. Resume replays dead jobs in order and retains their original deadlines. It cannot restore expired results, cancelled steps or a compensated transaction. Start a new workflow after reconciling those cases. Outputs are JSON values. With `pass_results: true` each prerequisite must return `{:ok, value}`. Values append to the original arguments in dependency order.
+
+`Kiqside.Saga.enqueue([{Reserve, [id], Release, [id]}, {Charge, [id], Refund, [id]}])` compensates successful earlier steps in reverse order after a later failure. Write idempotent compensation workers. Inspect failed compensations before any manual replay.
+
+Monitor `[:kiqside, :lease, :lost]` and reject stale `Kiqside.Worker.fence()` values at external stores. The optional Redis middleware `Kiqside.Idempotency` caches plain `:ok` returns. Its cache cannot cover crashes during a side effect. `Kiqside.Storage.Reservations.reserve_many/2` and `ack_many/1` are low-level Redis APIs for custom consumers. Each token requires lease management. Built-in processors reserve one job at a time.
+
+Configure `alert_depth: 500` to emit `[:kiqside, :alert]` when queue depth crosses the threshold. Configure `adaptive: %{"emails" => {1, 10}}` for a dedicated queue. Every five seconds the policy adjusts local capacity by one within those bounds. Set `audit_limit` to bound dashboard operations, and `history_limit`, `dead_limit` and `result_ttl` for operational history.

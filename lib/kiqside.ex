@@ -1,6 +1,6 @@
 defmodule Kiqside do
   @moduledoc """
-  Redis-backed background jobs with at-least-once execution. Workers must be idempotent.
+  Background jobs with at-least-once execution. Workers must be idempotent.
   Use a distinct namespace for each application and a shared configuration across its nodes.
   """
   alias Kiqside.Job

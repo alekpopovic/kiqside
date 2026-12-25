@@ -2,8 +2,8 @@
 
 [![Elixir CI](https://github.com/alekpopovic/kiqside/actions/workflows/ci.yml/badge.svg)](https://github.com/alekpopovic/kiqside/actions/workflows/ci.yml)
 
-Kiqside executes background jobs on Elixir 1.18+ and Redis 7.
-Read the [2.0 operations and migration guide](OPERATIONS.md) before upgrading.
+Kiqside executes background jobs on Elixir 1.18+ with Redis 7 or 8, ETS or PostgreSQL.
+Read the [3.0 operations and migration guide](OPERATIONS.md) before upgrading.
 It uses supervised tasks, leased reservations and JSON payloads. Design workers
 for **at-least-once execution**. An interrupted acknowledgement can cause a replay.
 
@@ -158,3 +158,44 @@ before selecting concurrency.
 ## License
 
 MIT. See LICENSE.
+
+## Getting started with version 3
+
+Try `docker compose up -d redis`, then `elixir examples/phoenix.exs` and `curl -X POST http://localhost:4000/jobs`. The demo listens on loopback. For a volatile single-node queue, configure `storage: Kiqside.Storage.ETS` instead. Read the [architecture guide](ARCHITECTURE.md) for backend capabilities.
+
+```elixir
+defmodule MyApp.Sum do
+  use Kiqside.Worker
+  def perform(numbers), do: {:ok, Enum.sum(numbers)}
+end
+
+{:ok, steps} = Kiqside.Workflow.enqueue([
+  {:left, MyApp.Sum, [1], []},
+  {:right, MyApp.Sum, [2], []},
+  {:total, MyApp.Sum, [], [after: [:left, :right], pass_results: true]}
+])
+
+# Once the join completes, the return value is {:ok, 3}.
+Kiqside.result(steps.total.id)
+```
+
+Workers can require one map argument with `args_schema: [user_id: :integer, email: :string]`. Other supported types are `:boolean`, `:number`, `:list` and `:map`. A `before_perform(job)` hook can return `:ok` or veto execution. `after_perform(job, result)` observes the attempt. `on_retry(job, result)` and `on_discard(job, result)` run after confirmed transitions. Keep hooks short and idempotent.
+
+## Mix tasks
+
+Run `mix kiqside.install` and follow the printed config import. Generate modules with `mix kiqside.gen.worker MyApp.Work` and `mix kiqside.gen.workflow MyApp.Flow`. With Redis configured, run these commands from the host project. Set `KIQSIDE_TENANT` to select a configured tenant.
+
+```sh
+mix kiqside.doctor
+mix kiqside.stats
+mix kiqside.queues
+mix kiqside.jobs
+mix kiqside.dead
+mix kiqside.pause emails
+mix kiqside.resume emails
+mix kiqside.retry JOB_ID
+mix kiqside.cancel JOB_ID
+mix kiqside.benchmark
+```
+
+The benchmark reports percentiles of configuration validation and PING time in microseconds. The jobs command lists recent outcomes. Run `mix kiqside.migrate` only during offline maintenance.

@@ -6,7 +6,7 @@ The application supervises the configured storage children, registries, task sup
 
 `Kiqside.Storage` describes queue operations. Redis uses `Kiqside.Storage.Adapter` for transport and Lua for atomic transitions. Pending jobs live in a hash. Queues and schedules hold references. The active hash and expiry sorted set track leases. Acknowledgement stores any output, updates history, releases waiting children and frees capacity. Redis Cluster uses one hash slot per namespace and tenant.
 
-ETS serializes transitions in a private table owner. PostgreSQL locks a JSONB row per namespace. Both use `Kiqside.Storage.State`. They suit small queues. Reads and writes can scan the queue, and PostgreSQL rewrites changed snapshots. Redis-specific history, monitoring, batch leases and idempotency middleware require the Redis backend.
+ETS serializes transitions in a private table owner. PostgreSQL locks a JSONB row per namespace. Both use the same state transition functions. They suit small queues. Reads and writes can scan the queue, and PostgreSQL rewrites changed snapshots. Redis-specific history, monitoring, batch leases and idempotency middleware require the Redis backend.
 
 ## Delivery boundaries
 

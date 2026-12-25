@@ -4,14 +4,18 @@ defmodule Kiqside.MixProject do
   def project do
     [
       app: :kiqside,
-      version: "2.4.0",
+      version: "3.0.0",
       name: "Kiqside",
       description:
-        "Redis-backed background jobs for Elixir with leased execution, retries and scheduling",
+        "Redis, ETS and PostgreSQL background jobs for Elixir with leased execution, retries and scheduling",
       source_url: "https://github.com/alekpopovic/kiqside",
-      docs: [main: "readme", extras: ["README.md", "OPERATIONS.md"]],
+      docs: [
+        main: "readme",
+        extras: ["README.md", "OPERATIONS.md", "ARCHITECTURE.md", "CHANGELOG.md"]
+      ],
       package: [
-        files: ~w(lib priv mix.exs README.md OPERATIONS.md LICENSE .formatter.exs),
+        files:
+          ~w(lib priv mix.exs README.md OPERATIONS.md ARCHITECTURE.md CHANGELOG.md SECURITY.md LICENSE .formatter.exs),
         licenses: ["MIT"],
         links: %{"GitHub" => "https://github.com/alekpopovic/kiqside"}
       ],
