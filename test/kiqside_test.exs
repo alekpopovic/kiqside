@@ -74,4 +74,13 @@ defmodule KiqsideTest do
     assert nil == Kiqside.Cron.tick(entry, ~U[2026-01-01 12:01:00Z])
     assert_receive {:performed, "cron"}, 1000
   end
+
+  test "bulk validates before inserting and preserves FIFO" do
+    Process.register(self(), __MODULE__)
+    assert {:error, _} = Probe.enqueue_bulk([["bad"], :invalid])
+    assert {:ok, [_, _]} = Probe.enqueue_bulk([[1], [2]], queue: :emails)
+    assert_receive {:performed, 1}, 1000
+    assert_receive {:performed, 2}, 1000
+    refute_received {:performed, "bad"}
+  end
 end

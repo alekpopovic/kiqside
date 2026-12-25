@@ -48,4 +48,41 @@ defmodule Kiqside.Client do
     identity = Jason.encode!([job.worker, job.queue, job.args])
     "unique:" <> Base.encode16(:crypto.hash(:sha256, identity))
   end
+
+  @bulk """
+  local seen={}
+  for i=2,#KEYS do
+    if tonumber(ARGV[1])>0 and (seen[KEYS[i]] or redis.call('EXISTS',KEYS[i])==1) then return 0 end
+    seen[KEYS[i]]=true
+  end
+  redis.call('LPUSH',KEYS[1],unpack(ARGV,2))
+  if tonumber(ARGV[1])>0 then
+    for i=2,#KEYS do redis.call('SET',KEYS[i],'1','EX',ARGV[1]) end
+  end
+  return 1
+  """
+  def enqueue_bulk(worker, rows, opts) when is_list(rows) and length(rows) in 1..1000 do
+    with {:ok, pairs} <- prepare(worker, rows, opts),
+         {[job | _] = jobs, json} = pairs |> Enum.reverse() |> Enum.unzip(),
+         keys = ["queue:#{job.queue}" | Enum.map(jobs, &unique/1)],
+         {:ok, 1} <- Redis.eval(@bulk, keys, [job.unique_for | json]) do
+      Enum.each(jobs, &Kiqside.Telemetry.emit(:enqueue, &1))
+      {:ok, jobs}
+    else
+      {:ok, 0} -> {:error, :duplicate}
+      error -> error
+    end
+  end
+
+  def enqueue_bulk(_, _, _), do: {:error, :invalid_batch}
+
+  defp prepare(worker, rows, opts) do
+    Enum.reduce_while(rows, {:ok, []}, fn args, {:ok, acc} ->
+      with {:ok, job} <- Job.build(worker, args, opts), {:ok, json} <- Jason.encode(job) do
+        {:cont, {:ok, [{job, json} | acc]}}
+      else
+        error -> {:halt, error}
+      end
+    end)
+  end
 end

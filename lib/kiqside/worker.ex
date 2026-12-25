@@ -16,6 +16,8 @@ defmodule Kiqside.Worker do
         Kiqside.Client.enqueue(__MODULE__, args, opts)
       end
 
+      def enqueue_bulk(rows, opts \\ []), do: Kiqside.enqueue_bulk(__MODULE__, rows, opts)
+
       def enqueue_in(args, delay_seconds, opts \\ []) do
         Kiqside.Client.enqueue_in(__MODULE__, args, delay_seconds, opts)
       end
