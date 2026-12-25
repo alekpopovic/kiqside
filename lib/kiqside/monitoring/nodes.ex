@@ -4,9 +4,15 @@ defmodule Kiqside.Nodes do
   alias Kiqside.Storage.Adapter
   @external_resource Path.expand("../../../priv/lua/nodes.lua", __DIR__)
   @script File.read!(hd(@external_resource))
-  def start_link(_), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
+  def start_link(id), do: GenServer.start_link(__MODULE__, id)
   @impl true
-  def init(nil), do: {:ok, Base.url_encode64(:crypto.strong_rand_bytes(12)), 0}
+  def init(id),
+    do:
+      (
+        Kiqside.Tenant.bind(id)
+        {:ok, Base.url_encode64(:crypto.strong_rand_bytes(12)), 0}
+      )
+
   @impl true
   def handle_info(:timeout, id) do
     publish(id)
@@ -14,7 +20,7 @@ defmodule Kiqside.Nodes do
   end
 
   def publish(id) do
-    children = Supervisor.which_children(Kiqside.Supervisor)
+    children = Supervisor.which_children(Kiqside.Tenant.supervisor())
     {:ok, host} = :inet.gethostname()
     active = for {_, pid, _, _} <- children, is_pid(pid), j = job_id(pid), do: j
 

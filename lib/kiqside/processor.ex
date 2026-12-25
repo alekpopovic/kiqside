@@ -8,6 +8,11 @@ defmodule Kiqside.Processor do
 
   def start_link(queues), do: GenServer.start_link(__MODULE__, queues)
   @impl true
+  def init({id, queues}) do
+    Kiqside.Tenant.bind(id)
+    init(queues)
+  end
+
   def init(queues) do
     Process.flag(:trap_exit, true)
     send(self(), :work)
@@ -65,7 +70,14 @@ defmodule Kiqside.Processor do
         Process.put(:kiqside_job, job.id)
         Kiqside.Telemetry.emit(:start, job)
         start = System.monotonic_time()
-        task = Task.Supervisor.async(Kiqside.Tasks, fn -> Kiqside.Executor.run(job) end)
+        tenant = Kiqside.Tenant.current()
+
+        task =
+          Task.Supervisor.async(Kiqside.Tasks, fn ->
+            Kiqside.Tenant.bind(tenant)
+            Kiqside.Executor.run(job)
+          end)
+
         timer = Process.send_after(self(), {:timeout, task.ref}, job.timeout)
         Kiqside.Heartbeat.start(task, token, job.timeout)
 

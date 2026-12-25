@@ -5,8 +5,10 @@ defmodule Kiqside.Heartbeat do
   @renew File.read!(hd(@external_resource))
   def start(task, token, timeout) when timeout > 10000 do
     owner = self()
+    tenant = Kiqside.Tenant.current()
 
     Task.Supervisor.start_child(Kiqside.Tasks, fn ->
+      Kiqside.Tenant.bind(tenant)
       Process.monitor(owner)
       Process.monitor(task.pid)
       loop(task.pid, token)

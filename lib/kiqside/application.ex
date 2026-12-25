@@ -9,15 +9,13 @@ defmodule Kiqside.Application do
 
     children =
       if Kiqside.Config.get(:testing, :live) == :live do
+        tenants = Kiqside.Config.get(:tenants, [])
+
         Adapter.children() ++
           [
-            Kiqside.Recovery,
-            Kiqside.Scheduler,
-            {Kiqside.Cron, Kiqside.Config.get(:cron, [])},
-            {Task.Supervisor, name: Kiqside.Tasks},
-            {Kiqside.Supervisor, []},
-            Kiqside.Nodes
-          ]
+            {Registry, keys: :unique, name: Kiqside.Tenants},
+            {Task.Supervisor, name: Kiqside.Tasks}
+          ] ++ Enum.flat_map([nil | tenants], &Kiqside.Tenant.children/1)
       else
         []
       end

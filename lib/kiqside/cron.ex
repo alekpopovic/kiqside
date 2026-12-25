@@ -6,7 +6,10 @@ defmodule Kiqside.Cron do
   alias Crontab.DateChecker
   def start_link(entries), do: GenServer.start_link(__MODULE__, entries)
   @impl true
-  def init(entries), do: {:ok, Enum.map(entries, &parse/1), 0}
+  def init({id, entries}) do
+    Kiqside.Tenant.bind(id)
+    {:ok, Enum.map(entries, &parse/1), 0}
+  end
 
   def parse({expr, worker, args, opts} = entry) do
     %{reboot: false} = expression = Parser.parse!(expr)

@@ -28,6 +28,7 @@ count = String.to_integer(List.first(System.argv(), "5000"))
 true = count > 0
 Process.register(self(), KiqsideBench)
 Application.put_env(:kiqside, :namespace, "kiqside-bench-#{System.system_time()}")
+Application.put_env(:kiqside, :tenants, [])
 Application.put_env(:kiqside, :queues, default: 5)
 {:ok, _} = Application.ensure_all_started(:kiqside)
 if System.get_env("PRELOAD") == "1", do: Kiqside.pause(:default)

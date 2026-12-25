@@ -1,0 +1,44 @@
+defmodule Kiqside.Tenant do
+  @moduledoc "Process-scoped tenant selection. Resolve and authorize tenants in your application before calling run/2."
+  alias Kiqside.Config
+  def current, do: Process.get(__MODULE__)
+  @doc false
+  def bind(id), do: Process.put(__MODULE__, id)
+
+  def run(id, fun) when is_binary(id) and is_function(fun, 0) do
+    if id in Config.get(:tenants, []) do
+      previous = bind(id)
+
+      try do
+        fun.()
+      after
+        bind(previous)
+      end
+    else
+      {:error, :unknown_tenant}
+    end
+  end
+
+  def prefix do
+    case current() do
+      nil -> ""
+      id -> "tenant:" <> Base.url_encode64(id, padding: false) <> ":"
+    end
+  end
+
+  def supervisor(id \\ current())
+  def supervisor(nil), do: Kiqside.Supervisor
+  def supervisor(id), do: {:via, Registry, {Kiqside.Tenants, id}}
+
+  def children(id) do
+    for {module, args} <- [
+          {Kiqside.Recovery, id},
+          {Kiqside.Scheduler, id},
+          {Kiqside.Cron, {id, Config.get(:cron, [])}},
+          {Kiqside.Supervisor, id},
+          {Kiqside.Nodes, id}
+        ] do
+      Supervisor.child_spec({module, args}, id: {module, id})
+    end
+  end
+end

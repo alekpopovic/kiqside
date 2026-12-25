@@ -3,14 +3,14 @@ defmodule Kiqside.Supervisor do
   use Supervisor
   alias Kiqside.Config
 
-  def start_link(opts),
-    do: Supervisor.start_link(__MODULE__, :ok, Keyword.put_new(opts, :name, __MODULE__))
+  def start_link(id),
+    do: Supervisor.start_link(__MODULE__, id, name: Kiqside.Tenant.supervisor(id))
 
   @impl true
-  def init(:ok) do
+  def init(id) do
     children =
       for {queues, n} <- Config.groups(), i <- 1..Config.count!(n) do
-        Supervisor.child_spec({Kiqside.Processor, queues},
+        Supervisor.child_spec({Kiqside.Processor, {id, queues}},
           id: {queues, i},
           shutdown: Config.get(:shutdown_timeout, 15_000) + 6000
         )
@@ -30,22 +30,24 @@ defmodule Kiqside.Supervisor do
   end
 
   defp resize(group, target) do
-    current = for {{^group, i}, _, _, _} <- Supervisor.which_children(__MODULE__), do: i
+    current =
+      for {{^group, i}, _, _, _} <- Supervisor.which_children(Kiqside.Tenant.supervisor()), do: i
+
     excess = Enum.drop(Enum.sort(current), target)
 
     for i <- excess do
-      :ok = Supervisor.terminate_child(__MODULE__, {group, i})
-      :ok = Supervisor.delete_child(__MODULE__, {group, i})
+      :ok = Supervisor.terminate_child(Kiqside.Tenant.supervisor(), {group, i})
+      :ok = Supervisor.delete_child(Kiqside.Tenant.supervisor(), {group, i})
     end
 
     for i <- 1..target//1, i not in current do
       spec =
-        Supervisor.child_spec({Kiqside.Processor, group},
+        Supervisor.child_spec({Kiqside.Processor, {Kiqside.Tenant.current(), group}},
           id: {group, i},
           shutdown: Config.get(:shutdown_timeout, 15_000) + 6000
         )
 
-      {:ok, _} = Supervisor.start_child(__MODULE__, spec)
+      {:ok, _} = Supervisor.start_child(Kiqside.Tenant.supervisor(), spec)
     end
 
     {:ok, target}

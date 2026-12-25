@@ -4,7 +4,7 @@ defmodule Kiqside.Health do
 
   def check do
     with {:ok, "PONG"} <- Adapter.command(["PING"]) do
-      case Supervisor.count_children(Kiqside.Supervisor) do
+      case Supervisor.count_children(Kiqside.Tenant.supervisor()) do
         %{active: n} when n > 0 -> {:ok, %{processors: n, redis: :up}}
         _ -> {:error, :no_processors}
       end

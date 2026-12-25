@@ -2,7 +2,7 @@ defmodule Kiqside.Config do
   @moduledoc false
   def get(key, default), do: Application.get_env(:kiqside, key, default)
   def url, do: get(:redis_url, System.get_env("REDIS_URL", "redis://localhost:6379"))
-  def key(name), do: get(:namespace, "kiqside") <> ":" <> name
+  def key(name), do: get(:namespace, "kiqside") <> ":" <> Kiqside.Tenant.prefix() <> name
 
   def groups do
     case get(:queues, nil) do
@@ -30,6 +30,14 @@ defmodule Kiqside.Config do
     check(:namespace, is_binary(get(:namespace, "kiqside")) and get(:namespace, "kiqside") != "")
     check(:timeout, get(:timeout, 30_000) in 1..86_400_000)
     check(:max_retries, is_integer(get(:max_retries, 3)) and get(:max_retries, 3) >= 0)
+    tenants = get(:tenants, [])
+
+    check(
+      :tenants,
+      is_list(tenants) and Enum.uniq(tenants) == tenants and
+        Enum.all?(tenants, &(is_binary(&1) and &1 != ""))
+    )
+
     validate_queues!()
     validate_modules!()
     :ok

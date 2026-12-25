@@ -3,9 +3,15 @@ defmodule Kiqside.Recovery do
   use GenServer
   alias Kiqside.Config
   alias Kiqside.Storage.Adapter
-  def start_link(_), do: GenServer.start_link(__MODULE__, nil)
+  def start_link(id), do: GenServer.start_link(__MODULE__, id)
   @impl true
-  def init(nil), do: {:ok, nil, 0}
+  def init(id),
+    do:
+      (
+        Kiqside.Tenant.bind(id)
+        {:ok, nil, 0}
+      )
+
   @impl true
   def handle_info(:timeout, nil) do
     recover()
