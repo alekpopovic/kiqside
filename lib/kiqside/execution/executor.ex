@@ -11,6 +11,14 @@ defmodule Kiqside.Executor do
     end
   end
 
+  def resolve(%{condition: "compensate"} = job, results) do
+    cond do
+      nil in results -> wait_for_results(job)
+      match?(["ack", status | _] when status in ["dead", "cancelled"], results) -> perform(job)
+      true -> :ok
+    end
+  end
+
   def resolve(%{condition: mode} = job, results) when mode in ["failure", "complete"] do
     cond do
       nil in results -> wait_for_results(job)

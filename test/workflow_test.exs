@@ -79,4 +79,22 @@ defmodule WorkflowTest do
              match?({:ok, [_]}, Workflow.resume(index))
            end)
   end
+
+  test "only successful steps compensate in reverse order" do
+    Process.register(self(), __MODULE__)
+
+    assert {:ok, _} =
+             Kiqside.Saga.enqueue([
+               {Step, [1], Step, [-1]},
+               {Step, [2], Step, [-2]},
+               {Step, ["fail"], Step, [-3]}
+             ])
+
+    for expected <- [1, 2, -2, -1] do
+      assert_receive actual, 2000
+      assert actual == expected
+    end
+
+    refute_received -3
+  end
 end
