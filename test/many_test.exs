@@ -12,4 +12,36 @@ defmodule ManyTest do
     assert a != b
     assert {:ok, [1, 0, 1]} = Reservations.ack_many([a, a, b])
   end
+
+  defmodule Work do
+    use Kiqside.Worker
+
+    def perform([id]) do
+      send(ManyTest, {:done, id, Kiqside.Worker.fence()})
+      :ok
+    end
+  end
+
+  test "batching matches idle processors and keeps ownership separate" do
+    Process.register(self(), __MODULE__)
+    Application.put_env(:kiqside, :batch_size, 8)
+    on_exit(fn -> Application.delete_env(:kiqside, :batch_size) end)
+    {:ok, jobs} = Work.enqueue_bulk(Enum.map(1..20, &[&1]))
+
+    results =
+      for _ <- 1..20 do
+        assert_receive {:done, id, fence}, 2000
+        {id, fence}
+      end
+
+    assert Enum.sort(Enum.map(results, &elem(&1, 0))) == Enum.to_list(1..20)
+    assert length(Enum.uniq_by(results, &elem(&1, 1))) == 20
+
+    assert Enum.any?(1..100, fn _ ->
+             Process.sleep(10)
+
+             Kiqside.Storage.RedisBackend.results(Enum.map(jobs, & &1.id)) ==
+               {:ok, List.duplicate("ack", 20)}
+           end)
+  end
 end

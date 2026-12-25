@@ -28,7 +28,7 @@ defmodule Kiqside.Processor do
   def handle_info(:work, %{active: nil} = state) do
     reserved = System.monotonic_time(:millisecond)
 
-    case Storage.backend().reserve(state.queues) do
+    case Kiqside.Batch.reserve(state.queues) do
       {:ok, token, raw} -> start_job(state, token, raw, reserved)
       {:ok, nil} -> poll(state, state.idle)
       {:error, _} -> poll(state, 1000)
