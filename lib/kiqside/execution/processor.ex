@@ -28,7 +28,7 @@ defmodule Kiqside.Processor do
   def handle_info(:work, %{active: nil} = state) do
     reserved = System.monotonic_time(:millisecond)
 
-    case Kiqside.Batch.reserve(state.queues) do
+    case Kiqside.Batch.reserve(order(state.queues, Config.get(:fair_every, nil))) do
       {:ok, token, raw} -> start_job(state, token, raw, reserved)
       {:ok, nil} -> poll(state, state.idle)
       {:error, _} -> poll(state, 1000)
@@ -162,4 +162,18 @@ defmodule Kiqside.Processor do
   defp event({:value, _}), do: :stop
   defp event({:schedule, _}), do: :reschedule
   defp event({:dead, _}), do: :dead
+  def order(queues, nil), do: queues
+  def order([_] = queues, _), do: queues
+
+  def order(queues, n) do
+    i = Process.get(:kiqside_turn, 0) + 1
+    Process.put(:kiqside_turn, i)
+
+    if rem(i, n) == 0 do
+      {left, right} = Enum.split(queues, rem(div(i, n), length(queues)))
+      right ++ left
+    else
+      queues
+    end
+  end
 end

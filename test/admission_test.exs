@@ -23,4 +23,9 @@ defmodule AdmissionTest do
     on_exit(fn -> Application.delete_env(:kiqside, :memory_limit_bytes) end)
     assert {:error, :memory_pressure} = Work.enqueue([])
   end
+
+  test "priority queues periodically yield first choice" do
+    turns = for _ <- 1..6, do: hd(Kiqside.Processor.order(~w(high default low), 2))
+    assert turns == ~w(high default high low high high)
+  end
 end
