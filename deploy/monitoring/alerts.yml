@@ -1,0 +1,20 @@
+groups:
+  - name: kiqside
+    rules:
+      - alert: KiqsideDown
+        expr: up{job="kiqside"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Kiqside metrics unavailable on {{ $labels.instance }}"
+      - alert: KiqsideBacklog
+        expr: kiqside_pending > 1000
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Queue {{ $labels.queue }} exceeded 1000 waiting jobs"
+      - alert: KiqsideDeadLetters
+        expr: increase(kiqside_jobs_total{outcome="dead"}[10m]) > 5
+        labels: {severity: warning}
+        annotations:
+          summary: "More than five terminal failures in ten minutes"
