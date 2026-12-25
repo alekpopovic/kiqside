@@ -1,6 +1,5 @@
 defmodule Kiqside.Client do
   @moduledoc false
-  alias Kiqside.Config
   alias Kiqside.Job
   alias Kiqside.Storage.Redis
 
@@ -12,21 +11,38 @@ defmodule Kiqside.Client do
 
   def enqueue_in(_, _, _, _), do: {:error, :invalid_delay}
 
+  @insert """
+  if tonumber(ARGV[3])>0 and redis.call('EXISTS',KEYS[3])==1 then return 0 end
+  if ARGV[2]=='' then
+    redis.call('LPUSH',KEYS[1],ARGV[1])
+  else
+    redis.call('ZADD',KEYS[2],ARGV[2],ARGV[1])
+  end
+  if tonumber(ARGV[3])>0 then redis.call('SET',KEYS[3],'1','EX',ARGV[3]) end
+  return 1
+  """
   defp submit(worker, args, opts, at) do
     with {:ok, job} <- Job.build(worker, args, opts),
          job = %{job | scheduled_at: at},
          {:ok, json} <- Jason.encode(job),
-         cmd =
-           if(at,
-             do: ["ZADD", Config.key("schedule"), at, json],
-             else: ["LPUSH", Config.key("queue:#{job.queue}"), json]
-           ),
-         {:ok, _} <- Redis.command(cmd),
-         do: submitted(job)
+         {:ok, 1} <-
+           Redis.eval(@insert, ["queue:#{job.queue}", "schedule", unique(job)], [
+             json,
+             at || "",
+             job.unique_for
+           ]) do
+      Kiqside.Telemetry.emit(:enqueue, job)
+      {:ok, job}
+    else
+      {:ok, 0} -> {:error, :duplicate}
+      error -> error
+    end
   end
 
-  defp submitted(job) do
-    Kiqside.Telemetry.emit(:enqueue, job)
-    {:ok, job}
+  defp unique(%{unique_for: 0}), do: "unused"
+
+  defp unique(job) do
+    identity = Jason.encode!([job.worker, job.queue, job.args])
+    "unique:" <> Base.encode16(:crypto.hash(:sha256, identity))
   end
 end

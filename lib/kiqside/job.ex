@@ -11,6 +11,7 @@ defmodule Kiqside.Job do
     :started_at,
     :failed_at,
     :last_error,
+    unique_for: 0,
     queue: "default",
     retry_count: 0,
     max_retries: 3,
@@ -34,6 +35,7 @@ defmodule Kiqside.Job do
       worker: worker,
       args: args,
       created_at: System.system_time(:second),
+      unique_for: Keyword.get(opts, :unique_for, 0),
       queue: queue_name(Keyword.get(opts, :queue, "default")),
       max_retries: Keyword.get(opts, :max_retries, Config.get(:max_retries, 3)),
       timeout: Keyword.get(opts, :timeout, Config.get(:timeout, 30_000)),
@@ -92,7 +94,7 @@ defmodule Kiqside.Job do
   end
 
   defp valid_limits?(j) do
-    j.timeout in 1..86_400_000 and
+    j.unique_for in 0..31_536_000 and j.timeout in 1..86_400_000 and
       is_integer(j.retry_count) and is_integer(j.max_retries) and j.retry_count >= 0 and
       j.max_retries >= j.retry_count
   end

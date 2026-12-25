@@ -52,4 +52,17 @@ defmodule KiqsideTest do
   end
 
   def handle_event(_, m, meta, pid), do: send(pid, {m, meta})
+
+  test "concurrent producers submit only one copy within uniqueness window" do
+    Process.register(self(), __MODULE__)
+
+    results =
+      1..10
+      |> Task.async_stream(fn _ -> Probe.enqueue(["unique"], unique_for: 30) end)
+      |> Enum.map(&elem(&1, 1))
+
+    assert Enum.count(results, &match?({:ok, _}, &1)) == 1
+    assert Enum.count(results, &(&1 == {:error, :duplicate})) == 9
+    assert_receive {:performed, "unique"}, 1000
+  end
 end
