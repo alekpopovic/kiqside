@@ -19,4 +19,14 @@ defmodule RuntimeTest do
     assert {:ok, [%{"bytes" => 7}] = rows} = Kiqside.Quarantine.list()
     refute inspect(rows) =~ "private"
   end
+
+  test "drain coordinates configured tenants and restores caller context" do
+    on_exit(fn -> Kiqside.ClusterControl.resume() end)
+    Kiqside.Tenant.bind("east")
+    assert :ok = Kiqside.ClusterControl.drain(5000)
+    assert Runtime.get("suspended")
+    assert :ok = Kiqside.ClusterControl.resume()
+    refute Runtime.get("suspended")
+    assert Kiqside.Tenant.current() == "east"
+  end
 end
