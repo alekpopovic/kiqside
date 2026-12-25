@@ -26,7 +26,7 @@ defmodule Kiqside.Testing do
   def results, do: Process.get({__MODULE__, :results}, %{})
 
   defp execute(job) do
-    {:ok, decoded} = Kiqside.Job.decode(Jason.encode!(job))
+    {:ok, decoded} = Kiqside.Job.decode(Kiqside.Codec.encode!(job))
     statuses = Enum.map(job.depends_on, &Map.get(results(), &1))
     result = Executor.resolve(decoded, statuses)
     status = if result == :ok, do: "ack", else: "dead"

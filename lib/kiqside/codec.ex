@@ -10,7 +10,23 @@ defmodule Kiqside.Codec do
         do: %{"z" => Base.encode64(:zlib.compress(args))},
         else: job.args
 
-    Jason.encode(%{job | args: packed})
+    case Config.get(:encryption_key, nil) do
+      nil ->
+        Jason.encode(%{job | args: packed})
+
+      key ->
+        iv = :crypto.strong_rand_bytes(12)
+        aad = Jason.encode!([Config.key(""), job.id, job.worker, job.queue])
+
+        {cipher, tag} =
+          :crypto.crypto_one_time_aead(:aes_256_gcm, key, iv, Jason.encode!(packed), aad, true)
+
+        Jason.encode(%{
+          job
+          | args: %{"sealed" => Base.encode64(iv <> tag <> cipher)},
+            last_error: if(job.last_error, do: "redacted")
+        })
+    end
   end
 
   def encode!(job) do
@@ -18,7 +34,30 @@ defmodule Kiqside.Codec do
     raw
   end
 
-  def unpack(%{"args" => %{"z" => encoded}} = data) do
+  def unpack(%{"args" => %{"sealed" => encoded}} = data) do
+    <<iv::binary-size(12), tag::binary-size(16), cipher::binary>> = Base.decode64!(encoded)
+    aad = Jason.encode!([Config.key(""), data["id"], data["worker"], data["queue"]])
+
+    plain =
+      :crypto.crypto_one_time_aead(
+        :aes_256_gcm,
+        Config.get(:encryption_key, nil),
+        iv,
+        cipher,
+        aad,
+        tag,
+        false
+      )
+
+    unpack_plain(%{data | "args" => Jason.decode!(plain)})
+  end
+
+  def unpack(data) do
+    if Config.get(:encryption_key, nil), do: raise(ArgumentError)
+    unpack_plain(data)
+  end
+
+  defp unpack_plain(%{"args" => %{"z" => encoded}} = data) do
     z = :zlib.open()
 
     try do
@@ -30,7 +69,7 @@ defmodule Kiqside.Codec do
     end
   end
 
-  def unpack(data), do: data
+  defp unpack_plain(data), do: data
 
   defp inflate(z, input, limit, acc) do
     {status, block} = :zlib.safeInflate(z, input)

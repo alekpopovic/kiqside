@@ -21,4 +21,16 @@ defmodule CodecTest do
     Application.put_env(:kiqside, :max_payload_bytes, 1000)
     assert {:error, :invalid_job} = Job.decode(raw)
   end
+
+  test "AEAD binds arguments to the tenant, job and worker" do
+    Application.put_env(:kiqside, :encryption_key, :crypto.strong_rand_bytes(32))
+    on_exit(fn -> Application.delete_env(:kiqside, :encryption_key) end)
+    job = Job.new(Work, ["secret"])
+    raw = Codec.encode!(job)
+    refute raw =~ "secret"
+    assert {:ok, ^job} = Job.decode(raw)
+    assert {:error, :invalid_job} = Job.decode(String.replace(raw, job.id, "other"))
+    assert {:error, :invalid_job} = Kiqside.Tenant.run("east", fn -> Job.decode(raw) end)
+    assert {:error, :invalid_job} = Job.decode(Jason.encode!(job))
+  end
 end

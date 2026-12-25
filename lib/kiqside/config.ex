@@ -50,6 +50,9 @@ defmodule Kiqside.Config do
     )
 
     validate_queues!()
+    key = get(:encryption_key, nil)
+    check(:encryption_key, is_nil(key) or (is_binary(key) and byte_size(key) == 32))
+    check(:require_workers, not get(:require_workers, false) or get(:workers, []) != [])
     validate_modules!()
     validate_extensions!()
     :ok
