@@ -21,8 +21,10 @@ defmodule Kiqside.Storage.Adapter do
     result
   end
 
-  def eval(script, keys, args) do
-    digest = Base.encode16(:crypto.hash(:sha, script), case: :lower)
+  def script(src), do: {Base.encode16(:crypto.hash(:sha, src), case: :lower), src}
+  def eval(src, keys, args) when is_binary(src), do: eval(script(src), keys, args)
+
+  def eval({digest, script}, keys, args) do
     tail = [length(keys)] ++ Enum.map(keys, &Config.key/1) ++ args ++ [Config.key("")]
 
     case command(["EVALSHA", digest | tail]) do

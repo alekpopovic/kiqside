@@ -3,7 +3,7 @@ defmodule Kiqside.Migration do
   alias Kiqside.Config
   alias Kiqside.Storage.Adapter
   @external_resource Path.expand("../../priv/lua/migrate.lua", __DIR__)
-  @script File.read!(hd(@external_resource))
+  @script Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def run do
     for key <- ["schedule" | Enum.map(Config.queues(), &"queue:#{&1}")], do: {key, page(key, 0)}
   end

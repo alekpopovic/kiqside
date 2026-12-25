@@ -5,7 +5,7 @@ defmodule Kiqside.Control do
   alias Kiqside.Storage.Adapter
 
   @external_resource Path.expand("../../priv/lua/cancel.lua", __DIR__)
-  @cancel File.read!(hd(@external_resource))
+  @cancel Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def cancel(id) when is_binary(id) do
     case Adapter.eval(@cancel, ["jobs", "schedule", "result:#{id}"], [
            "@" <> id,
@@ -25,7 +25,7 @@ defmodule Kiqside.Control do
   end
 
   @external_resource Path.expand("../../priv/lua/replay.lua", __DIR__)
-  @replay File.read!(hd(@external_resource))
+  @replay Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def retry_dead(id) when is_binary(id) do
     with {:ok, raw} <- find("dead", id, 0),
          {:ok, job} <- Job.decode(raw) do

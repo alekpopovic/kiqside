@@ -4,7 +4,7 @@ defmodule Kiqside.Storage.Reservations do
   alias Kiqside.Storage.Adapter
   @keys ~w(active expires)
   @external_resource Path.expand("../../../priv/lua/reserve.lua", __DIR__)
-  @reserve File.read!(hd(@external_resource))
+  @reserve Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def reserve(queues) do
     token = Base.url_encode64(:crypto.strong_rand_bytes(18))
 
@@ -23,7 +23,7 @@ defmodule Kiqside.Storage.Reservations do
   end
 
   @external_resource Path.expand("../../../priv/lua/finish.lua", __DIR__)
-  @finish File.read!(hd(@external_resource))
+  @finish Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def finish(token, result), do: finish(token, result, 0)
   def finish(token, :ok, us), do: finish(token, "ack", "", 0, us)
   def finish(token, {:dead, raw}, us), do: finish(token, "dead", raw, 0, us)

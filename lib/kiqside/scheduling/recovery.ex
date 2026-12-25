@@ -17,7 +17,7 @@ defmodule Kiqside.Recovery do
   end
 
   @external_resource Path.expand("../../../priv/lua/recover.lua", __DIR__)
-  @recover File.read!(hd(@external_resource))
+  @recover Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def recover,
     do:
       Adapter.eval(@recover, ~w(active expires dead), [

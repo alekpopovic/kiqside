@@ -20,7 +20,7 @@ defmodule Kiqside.Client do
     do: submit(worker, args, Keyword.put(opts, :unique_for, 120), nil, slot)
 
   @external_resource Path.expand("../../priv/lua/insert.lua", __DIR__)
-  @insert File.read!(hd(@external_resource))
+  @insert Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   defp submit(worker, args, opts, at, slot \\ nil) do
     with {:ok, job} <- Job.build(worker, args, opts),
          job = %{job | scheduled_at: at},
@@ -49,7 +49,7 @@ defmodule Kiqside.Client do
   end
 
   @external_resource Path.expand("../../priv/lua/bulk.lua", __DIR__)
-  @bulk File.read!(hd(@external_resource))
+  @bulk Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def enqueue_bulk(worker, rows, opts), do: enqueue_batch(worker, rows, nil, opts)
 
   def enqueue_batch(worker, rows, callback, opts)

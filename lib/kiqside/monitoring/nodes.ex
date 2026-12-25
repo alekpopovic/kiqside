@@ -3,7 +3,7 @@ defmodule Kiqside.Nodes do
   use GenServer
   alias Kiqside.Storage.Adapter
   @external_resource Path.expand("../../../priv/lua/nodes.lua", __DIR__)
-  @script File.read!(hd(@external_resource))
+  @script Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def start_link(id), do: GenServer.start_link(__MODULE__, id)
   @impl true
   def init(id) do

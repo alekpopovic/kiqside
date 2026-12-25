@@ -14,7 +14,7 @@ defmodule Kiqside.Queues do
   end
 
   @external_resource Path.expand("../../priv/lua/stats.lua", __DIR__)
-  @stats File.read!(hd(@external_resource))
+  @stats Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def stats do
     names = Config.queues()
     keys = ~w(active schedule dead paused) ++ Enum.map(names, &"queue:#{&1}")
