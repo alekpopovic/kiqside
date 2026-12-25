@@ -2,6 +2,8 @@ defmodule Kiqside.Storage.State do
   @moduledoc false
   alias Kiqside.{Codec, Config, Job}
 
+  alias Kiqside.Storage.Index
+
   defmacro __using__(_) do
     quote unquote: false do
       @behaviour Kiqside.Storage
@@ -17,7 +19,7 @@ defmodule Kiqside.Storage.State do
 
   def empty,
     do: %{
-      "ready" => [],
+      "ready" => Index.new(),
       "active" => %{},
       "dead" => [],
       "paused" => [],
@@ -26,6 +28,9 @@ defmodule Kiqside.Storage.State do
       "fence" => 0,
       "rates" => %{}
     }
+
+  def run(state, op, now) when elem(op, 0) not in [:recover, :enqueue, :value, :results],
+    do: step(state, op, now)
 
   def run(state, op, now) do
     s =
@@ -45,7 +50,7 @@ defmodule Kiqside.Storage.State do
       unique = for {_, _, k, ttl} <- rows, ttl > 0, into: s["unique"], do: {k, now + ttl * 1000}
       ids = MapSet.new(rows, &elem(&1, 0).id)
       ready = Enum.map(rows, &group_row(&1, ids))
-      {{:ok, 1}, %{s | "unique" => unique, "ready" => s["ready"] ++ ready}}
+      {{:ok, 1}, %{s | "unique" => unique, "ready" => Index.add(s["ready"], ready)}}
     end
   end
 
@@ -64,7 +69,7 @@ defmodule Kiqside.Storage.State do
          %{
            s
            | "fence" => fence,
-             "ready" => List.delete(s["ready"], r),
+             "ready" => Index.remove(s["ready"], r),
              "active" => active,
              "rates" => rates
          }}
@@ -91,18 +96,21 @@ defmodule Kiqside.Storage.State do
   defp step(s, {:recover}, now) do
     {expired, live} = Enum.split_with(s["active"], fn {_, [_, t]} -> t <= now end)
     replay = for {_, [r, _]} <- expired, do: r
-    {{:ok, length(replay)}, %{s | "active" => Map.new(live), "ready" => s["ready"] ++ replay}}
+
+    {{:ok, length(replay)},
+     %{s | "active" => Map.new(live), "ready" => Index.add(s["ready"], replay)}}
   end
 
   defp step(s, {:promote}, now) do
-    {due, rest} = Enum.split_with(s["ready"], &(&1["at"] > 0 and &1["at"] <= now))
-    {{:ok, length(due)}, %{s | "ready" => rest ++ Enum.map(due, &Map.put(&1, "at", 0))}}
+    {{:ok, Index.promote(s["ready"], now)}, s}
   end
 
   defp step(s, {cmd, id}, now) when cmd in [:pending, :cancel, :retry_dead] do
     rows = if cmd == :retry_dead, do: s["dead"], else: s["ready"]
 
-    case Enum.find(rows, &(&1["id"] == id)) do
+    r = if cmd == :retry_dead, do: Enum.find(rows, &(&1["id"] == id)), else: Index.get(rows, id)
+
+    case r do
       nil ->
         {{:error, :not_found}, s}
 
@@ -110,7 +118,7 @@ defmodule Kiqside.Storage.State do
         {Job.decode(r["raw"]), s}
 
       r when cmd == :cancel ->
-        {{:ok, 1}, record(%{s | "ready" => List.delete(rows, r)}, r, "cancelled", nil, now)}
+        {{:ok, 1}, record(%{s | "ready" => Index.remove(rows, r)}, r, "cancelled", nil, now)}
 
       r ->
         replay(s, r)
@@ -138,7 +146,7 @@ defmodule Kiqside.Storage.State do
           do: %{
             name: q,
             paused: q in s["paused"],
-            size: Enum.count(s["ready"], &ready?(&1, q))
+            size: Index.size(s["ready"], q)
           }
 
     {{:ok,
@@ -146,7 +154,7 @@ defmodule Kiqside.Storage.State do
         queues: queues,
         active: map_size(s["active"]),
         dead: length(s["dead"]),
-        scheduled: Enum.count(s["ready"], &(&1["at"] > 0))
+        scheduled: :ets.info(s["ready"].timers, :size)
       }}, s}
   end
 
@@ -159,8 +167,6 @@ defmodule Kiqside.Storage.State do
     waits = j.depends_on |> Enum.uniq() |> Enum.filter(&MapSet.member?(ids, &1))
     Map.put(row(j, raw), "waiting", waits)
   end
-
-  defp ready?(r, q), do: r["at"] == 0 and r["q"] == q and r["waiting"] in [nil, []]
 
   defp row(j, raw),
     do: %{
@@ -179,7 +185,7 @@ defmodule Kiqside.Storage.State do
 
     unless q in s["paused"] or (limit > 0 and t > now and n >= limit) or
              (max > 0 and active >= max) do
-      Enum.find(s["ready"], &ready?(&1, q))
+      Index.first(s["ready"], q)
     end
   end
 
@@ -193,7 +199,7 @@ defmodule Kiqside.Storage.State do
   defp finish(s, r, {:value, v}, now), do: record(s, r, "ack", v, now)
 
   defp finish(s, _, {:schedule, j}, _),
-    do: %{s | "ready" => s["ready"] ++ [row(j, Codec.encode!(j))]}
+    do: %{s | "ready" => Index.add(s["ready"], [row(j, Codec.encode!(j))])}
 
   defp finish(s, r, {:dead, raw}, now) do
     dead = Enum.take([%{r | "raw" => raw} | s["dead"]], Config.get(:dead_limit, 10_000))
@@ -204,12 +210,7 @@ defmodule Kiqside.Storage.State do
     id = r["id"]
     retain = Jason.decode!(r["raw"])["retain_until"] || now
 
-    ready =
-      Enum.map(s["ready"], fn r ->
-        if id in (r["waiting"] || []),
-          do: Map.put(r, "waiting", List.delete(r["waiting"], id)),
-          else: r
-      end)
+    ready = Index.release(s["ready"], id)
 
     put_in(%{s | "ready" => ready}, ["results", id], [
       status,
@@ -233,7 +234,7 @@ defmodule Kiqside.Storage.State do
         {{:ok, 1},
          %{
            s
-           | "ready" => s["ready"] ++ [row(job, Codec.encode!(job))],
+           | "ready" => Index.add(s["ready"], [row(job, Codec.encode!(job))]),
              "dead" => List.delete(s["dead"], r),
              "results" => Map.delete(s["results"], j.id)
          }}

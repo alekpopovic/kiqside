@@ -11,19 +11,13 @@ defmodule Kiqside.Storage.ETS do
     do: GenServer.call(__MODULE__, {Kiqside.Tenant.current(), Kiqside.Config.key(""), op})
 
   @impl true
-  def init(_), do: {:ok, :ets.new(__MODULE__, [:private])}
+  def init(_), do: {:ok, %{}}
   @impl true
   def handle_call({tenant, key, op}, _, table) do
     Kiqside.Tenant.bind(tenant)
 
-    state =
-      case :ets.lookup(table, key) do
-        [] -> State.empty()
-        [{_, s}] -> s
-      end
-
+    state = Map.get_lazy(table, key, &State.empty/0)
     {reply, next} = State.run(state, op, System.system_time(:millisecond))
-    if state != next, do: :ets.insert(table, {key, next})
-    {:reply, reply, table}
+    {:reply, reply, Map.put(table, key, next)}
   end
 end
