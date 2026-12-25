@@ -14,6 +14,7 @@ defmodule Kiqside.Job do
     :deadline,
     :workflow_id,
     :workflow_step,
+    :await,
     :trace_context,
     :match_result,
     :retain_until,
@@ -50,6 +51,7 @@ defmodule Kiqside.Job do
       deadline: Keyword.get(opts, :deadline),
       workflow_id: opts[:workflow_id],
       workflow_step: opts[:workflow_step],
+      await: opts[:await],
       trace_context: capture_trace(),
       match_result: opts[:match_result],
       retain_until: Keyword.get(opts, :retain_until),
@@ -118,10 +120,15 @@ defmodule Kiqside.Job do
   defp validate(j) do
     if is_binary(j.id) and is_list(j.args) and j.queue in Config.queues() and
          is_integer(j.created_at) and is_list(j.tags) and is_map(j.metadata) and valid_limits?(j) and
-         valid_dependencies?(j),
+         valid_dependencies?(j) and valid_signal?(j),
        do: with(:ok <- Kiqside.Schema.validate(j.worker, j.args), do: {:ok, j}),
        else: {:error, :invalid_job}
   end
+
+  defp valid_signal?(%{await: nil}), do: true
+
+  defp valid_signal?(j),
+    do: is_binary(j.workflow_id) and is_binary(j.await) and byte_size(j.await) in 1..128
 
   defp valid_dependencies?(j),
     do:

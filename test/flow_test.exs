@@ -65,6 +65,14 @@ defmodule FlowTest do
     assert {:ok, []} = Flow.history(id)
   end
 
+  test "named events and manual approvals are durable gates" do
+    {:ok, %{"id" => id}} = Flow.start([{"a", Work, [1], [await: "approve:invoice"]}])
+    assert {:snooze, 1} = Flow.gate(id, "approve:invoice")
+    assert {:error, :unknown_signal} = Flow.signal(id, "other")
+    assert :ok = Flow.approve(id, "invoice")
+    assert done(id)
+  end
+
   test "pause defers pending work across processor restarts" do
     Kiqside.pause(:emails)
     on_exit(fn -> Kiqside.resume(:emails) end)

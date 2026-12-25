@@ -12,7 +12,7 @@ defmodule Kiqside.Executor do
   def run(job) do
     if expired?(job),
       do: {:discard, :workflow_timeout},
-      else: with(:ok <- Kiqside.Flow.gate(job.workflow_id), do: run_ready(job))
+      else: with(:ok <- Kiqside.Flow.gate(job.workflow_id, job.await), do: run_ready(job))
   end
 
   defp run_ready(%{depends_on: []} = job), do: resolve(job, [])

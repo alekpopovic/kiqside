@@ -135,6 +135,7 @@ defmodule Kiqside.Flow do
       for {j, raw} <- rows,
           do: %{
             "name" => j.workflow_step,
+            "await" => j.await,
             "id" => j.id,
             "raw" => raw,
             "depends_on" => j.depends_on
@@ -207,12 +208,38 @@ defmodule Kiqside.Flow do
     end)
   end
 
+  @doc "Release steps waiting on this named event. Authorize external callers before invoking."
+  def signal(id, name) when is_binary(name) do
+    with {:ok, _} <- Meta.update("flow:" <> id, nil, &release(&1, name)) do
+      event(id, "signal", %{"name" => name})
+      :ok
+    end
+  end
+
+  defp release(nil, _), do: {:error, :not_found}
+  defp release(%{"state" => "archived"}, _), do: {:error, :archived}
+
+  defp release(f, name) do
+    if Enum.any?(f["steps"], &(&1["await"] == name)) do
+      {:ok, Map.update(f, "signals", [name], &Enum.uniq([name | &1]))}
+    else
+      {:error, :unknown_signal}
+    end
+  end
+
+  def approve(id, name), do: signal(id, "approve:" <> name)
   def gate(nil), do: :ok
 
-  def gate(id) do
+  def gate(id), do: gate(id, nil)
+  def gate(nil, nil), do: :ok
+
+  def gate(id, signal) do
     case get(id) do
-      {:ok, %{"state" => "running"}} -> :ok
-      _ -> {:snooze, 1}
+      {:ok, %{"state" => "running"} = flow} ->
+        if is_nil(signal) or signal in Map.get(flow, "signals", []), do: :ok, else: {:snooze, 1}
+
+      _ ->
+        {:snooze, 1}
     end
   end
 
@@ -258,7 +285,7 @@ defmodule Kiqside.Flow do
           opts =
             j
             |> Map.take(
-              ~w(queue tags metadata max_retries timeout condition pass_results match_result unique_for)a
+              ~w(queue tags metadata max_retries timeout await condition pass_results match_result unique_for)a
             )
             |> Map.to_list()
             |> Keyword.merge(after: Enum.map(parents, &names[&1]), requires: external)
