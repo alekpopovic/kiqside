@@ -43,8 +43,10 @@ defmodule Kiqside.Retry do
     _ -> backoff(job.retry_count)
   end
 
+  defp backoff(n) when n >= 11, do: 3600
+
   defp backoff(n) do
-    base = Integer.pow(2, min(n + 1, 12))
-    min(3600, base + :rand.uniform(div(base, 4) + 1) - 1)
+    base = Integer.pow(2, n + 1)
+    base + :rand.uniform(div(base, 4) + 1) - 1
   end
 end
