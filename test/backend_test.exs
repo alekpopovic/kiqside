@@ -58,6 +58,7 @@ defmodule BackendTest do
       start_supervised!({Repo, url: System.fetch_env!("KIQ_TEST_PG"), pool_size: 4, log: false})
       Application.put_env(:kiqside, :repo, Repo)
       on_exit(fn -> Application.delete_env(:kiqside, :repo) end)
+      assert :ok = Kiqside.Storage.Schema.migrate(Repo)
       Repo.query!(Postgres.ddl())
       lifecycle(Postgres)
       job = Kiqside.Job.new(Work, [])
