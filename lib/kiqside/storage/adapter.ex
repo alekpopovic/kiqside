@@ -7,7 +7,19 @@ defmodule Kiqside.Storage.Adapter do
 
   defp adapter, do: Config.get(:adapter, Redis)
   def children, do: adapter().children()
-  def command(cmd), do: adapter().command(cmd)
+
+  def command([op | _] = cmd) do
+    start = System.monotonic_time()
+    result = adapter().command(cmd)
+
+    :telemetry.execute(
+      [:kiqside, :redis, :command],
+      %{duration: System.monotonic_time() - start},
+      %{operation: op, status: elem(result, 0)}
+    )
+
+    result
+  end
 
   def eval(script, keys, args) do
     command(["EVAL", script, length(keys)] ++ Enum.map(keys, &Config.key/1) ++ args)

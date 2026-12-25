@@ -92,7 +92,7 @@ defmodule Kiqside.Processor do
         })
 
       _ ->
-        Logger.warning("Job completion could not be confirmed")
+        Logger.warning("Unconfirmed completion for job #{active.job.id}")
     end
   end
 
