@@ -1,5 +1,5 @@
 defmodule Kiqside.Worker do
-  @moduledoc false
+  @moduledoc "Use this behaviour to define perform/1 and default job options. Arguments must round-trip through JSON."
   @callback perform(args :: list()) ::
               :ok
               | {:error, term()}
@@ -17,6 +17,9 @@ defmodule Kiqside.Worker do
       end
 
       def enqueue_bulk(rows, opts \\ []), do: Kiqside.enqueue_bulk(__MODULE__, rows, opts)
+
+      def enqueue_at(args, datetime, opts \\ []),
+        do: Kiqside.enqueue_at(__MODULE__, args, datetime, opts)
 
       def enqueue_in(args, delay_seconds, opts \\ []) do
         Kiqside.Client.enqueue_in(__MODULE__, args, delay_seconds, opts)

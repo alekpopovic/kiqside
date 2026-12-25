@@ -1,17 +1,51 @@
 defmodule Kiqside do
-  @moduledoc "Redis-backed background jobs."
-  @type enqueue_result :: {:ok, Kiqside.Job.t()} | {:error, term()}
+  @moduledoc """
+  Redis-backed background jobs with at-least-once execution. Workers must be idempotent.
+  Use a distinct namespace for each application and a shared configuration across its nodes.
+  """
+  alias Kiqside.Job
+  @type enqueue_result :: {:ok, Job.t()} | {:error, term()}
+  @type bulk_result :: {:ok, [Job.t()]} | {:error, term()}
+  @type change :: {:ok, 0 | 1} | {:error, term()}
+  @type queue :: atom() | String.t()
+  @doc "Enqueue JSON-compatible arguments. Explicit options override worker defaults."
   @spec enqueue(module(), list()) :: enqueue_result()
   @spec enqueue(module(), list(), keyword()) :: enqueue_result()
   defdelegate enqueue(worker, args, opts \\ []), to: Kiqside.Client
+
+  @doc "Schedule a job after a non-negative number of seconds."
   @spec enqueue_in(module(), list(), non_neg_integer()) :: enqueue_result()
   @spec enqueue_in(module(), list(), non_neg_integer(), keyword()) :: enqueue_result()
-  defdelegate enqueue_in(worker, args, delay_seconds, opts \\ []), to: Kiqside.Client
+  defdelegate enqueue_in(worker, args, seconds, opts \\ []), to: Kiqside.Client
+
+  @doc "Schedule at an absolute instant."
+  @spec enqueue_at(module(), list(), DateTime.t()) :: enqueue_result()
+  @spec enqueue_at(module(), list(), DateTime.t(), keyword()) :: enqueue_result()
+  defdelegate enqueue_at(worker, args, at, opts \\ []), to: Kiqside.Client
+
+  @doc "Submit 1 to 1000 argument lists in one Redis operation."
+  @spec enqueue_bulk(module(), [list()]) :: bulk_result()
+  @spec enqueue_bulk(module(), [list()], keyword()) :: bulk_result()
   defdelegate enqueue_bulk(worker, rows, opts \\ []), to: Kiqside.Client
-  defdelegate pause(queue), to: Kiqside.Queues
-  defdelegate resume(queue), to: Kiqside.Queues
-  defdelegate stats(), to: Kiqside.Queues
-  defdelegate cancel(id), to: Kiqside.Control
-  defdelegate retry_dead(id), to: Kiqside.Control
+
+  @doc "Submit a group and a {worker, args} success callback. The callback job is last."
+  @spec enqueue_batch(module(), [list()], {module(), list()}) :: bulk_result()
+  @spec enqueue_batch(module(), [list()], {module(), list()}, keyword()) :: bulk_result()
   defdelegate enqueue_batch(worker, rows, callback, opts \\ []), to: Kiqside.Client
+
+  @doc "Stop new reservations across nodes. Running work continues."
+  @spec pause(queue()) :: change()
+  defdelegate pause(queue), to: Kiqside.Queues
+  @doc "Allow new reservations."
+  @spec resume(queue()) :: change()
+  defdelegate resume(queue), to: Kiqside.Queues
+  @doc "Get queue depths, pause flags and active, scheduled and dead counts."
+  @spec stats() :: {:ok, map()} | {:error, term()}
+  defdelegate stats(), to: Kiqside.Queues
+  @doc "Best-effort removal of queued or scheduled work. A count of one confirms removal."
+  @spec cancel(binary()) :: change()
+  defdelegate cancel(id), to: Kiqside.Control
+  @doc "Move a dead job back to its queue and reset retries."
+  @spec retry_dead(binary()) :: change()
+  defdelegate retry_dead(id), to: Kiqside.Control
 end

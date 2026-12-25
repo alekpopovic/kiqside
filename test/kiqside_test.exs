@@ -118,4 +118,12 @@ defmodule KiqsideTest do
     assert_received {:performed, 1}
     assert_received {:performed, 2}
   end
+
+  test "absolute scheduling and priority routing" do
+    assert {:ok, job} =
+             Probe.enqueue_at([], DateTime.add(DateTime.utc_now(), 60), priority: :emails)
+
+    assert job.queue == "emails"
+    assert {:ok, 1} = Kiqside.cancel(job.id)
+  end
 end

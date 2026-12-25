@@ -4,6 +4,11 @@ defmodule Kiqside.Client do
   alias Kiqside.Storage.Redis
 
   def enqueue(worker, args, opts \\ []), do: submit(worker, args, opts, nil)
+
+  def enqueue_at(worker, args, %DateTime{} = at, opts),
+    do: submit(worker, args, opts, DateTime.to_unix(at, :millisecond) / 1000)
+
+  def enqueue_at(_, _, _, _), do: {:error, :invalid_datetime}
   def enqueue_in(worker, args, seconds, opts \\ [])
 
   def enqueue_in(worker, args, seconds, opts) when is_integer(seconds) and seconds >= 0,

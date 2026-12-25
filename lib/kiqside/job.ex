@@ -38,7 +38,7 @@ defmodule Kiqside.Job do
       created_at: System.system_time(:second),
       depends_on: Keyword.get(opts, :depends_on, []),
       unique_for: Keyword.get(opts, :unique_for, 0),
-      queue: queue_name(Keyword.get(opts, :queue, "default")),
+      queue: queue_name(Keyword.get(opts, :queue, Keyword.get(opts, :priority, "default"))),
       max_retries: Keyword.get(opts, :max_retries, Config.get(:max_retries, 3)),
       timeout: Keyword.get(opts, :timeout, Config.get(:timeout, 30_000)),
       tags: Keyword.get(opts, :tags, []),

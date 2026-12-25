@@ -18,7 +18,7 @@ defmodule Kiqside.Executor do
     cond do
       "dead" in results -> {:discard, :dependency_failed}
       Enum.all?(results, &(&1 == "ack")) -> perform(job)
-      System.system_time(:second) - job.created_at >= 86400 -> {:discard, :dependency_expired}
+      System.system_time(:second) - job.created_at >= 86_400 -> {:discard, :dependency_expired}
       true -> {:snooze, 1}
     end
   end
