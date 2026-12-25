@@ -16,3 +16,9 @@ mix run --no-start bench/mutations.exs
 ```
 
 Keep production data out of fixtures. Cover changes to job transitions in the appropriate backend tests. Describe how older queued jobs will behave after an upgrade. Run `bash bench/cluster.sh` and `bash bench/sentinel.sh` after transport changes. Use the private reporting process in SECURITY.md for sensitive findings.
+
+## Release procedure
+
+Set up a protected GitHub environment named `hex` with a scoped `HEX_API_KEY` and required reviewers. Enable Actions only in accordance with repository policy. Verify both package owners and versions on Hex, run the integration, CI and documentation checks, and update the changelog. Publishing a stable GitHub Release with a matching `vMAJOR.MINOR.PATCH` tag triggers publication. A normal push never publishes a package.
+
+The workflow publishes core first. In case of partial publication, check Hex before retrying. To publish only a missing dashboard package, run `MIX_ENV=prod mix hex.publish package` from `kiqside_web` at the verified release commit.

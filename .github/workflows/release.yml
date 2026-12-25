@@ -1,0 +1,50 @@
+name: Publish Hex packages
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+concurrency:
+  group: hex-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event.release.prerelease == false
+    runs-on: ubuntu-latest
+    environment: hex
+    services:
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: kiqside_ci
+        ports: ['5432:5432']
+    env:
+      KIQ_TEST_PG: postgres://postgres:kiqside_ci@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: '1.19'
+          otp-version: '28'
+      - name: Verify release tag against both packages
+        run: |
+          for path in . kiqside_web; do
+            version=$(sed -n 's/.*version: "\([^"]*\)".*/\1/p' "$path/mix.exs")
+            test "$GITHUB_REF_NAME" = "v$version"
+          done
+      - run: mix deps.get && mix hex.audit && mix test --cover && mix docs --warnings-as-errors && mix hex.build
+      - working-directory: kiqside_web
+        run: mix deps.get && mix hex.audit && mix test --no-start && MIX_ENV=prod mix hex.build
+      - name: Publish core and its documentation
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+        run: test -n "$HEX_API_KEY" && mix hex.publish --yes
+      - name: Publish dashboard with its Hex dependency
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+          MIX_ENV: prod
+        working-directory: kiqside_web
+        run: mix hex.publish package --yes
