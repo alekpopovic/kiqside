@@ -51,7 +51,7 @@ defmodule Kiqside.Tenant do
               {Kiqside.Supervisor, id},
               {Kiqside.Nodes, id}
             ],
-        module != Kiqside.Nodes or Kiqside.Storage.backend() == Kiqside.Storage.RedisBackend do
+        module != Kiqside.Nodes or Kiqside.Storage.backend() != Kiqside.Storage.ETS do
       Supervisor.child_spec({module, args}, id: {module, id})
     end
   end

@@ -1,7 +1,7 @@
 defmodule Kiqside.Nodes do
   @moduledoc "Node heartbeats expire after fifteen seconds."
   use GenServer
-  alias Kiqside.Storage.Adapter
+  alias Kiqside.Storage.{Adapter, Meta}
   @external_resource Path.expand("../../../priv/lua/nodes.lua", __DIR__)
   @script Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def start_link(id), do: GenServer.start_link(__MODULE__, id)
@@ -33,7 +33,14 @@ defmodule Kiqside.Nodes do
       at: System.system_time(:second)
     }
 
-    query(id, Jason.encode!(data))
+    if Kiqside.Storage.backend() == Kiqside.Storage.RedisBackend do
+      query(id, Jason.encode!(data))
+    else
+      Meta.update("nodes", [], fn rows ->
+        keep = Enum.reject(current(rows), &(&1["id"] == id))
+        {:ok, [Jason.decode!(Jason.encode!(data)) | keep]}
+      end)
+    end
   end
 
   defp job_id(pid) do
@@ -43,11 +50,17 @@ defmodule Kiqside.Nodes do
     end
   end
 
+  defp current(rows), do: Enum.filter(rows, &(&1["at"] > System.system_time(:second) - 15))
+
+  defp portable do
+    with {:ok, rows} <- Meta.read("nodes", []), do: {:ok, current(rows)}
+  end
+
   def list,
     do:
       if(Kiqside.Storage.backend() == Kiqside.Storage.RedisBackend,
         do: query("", ""),
-        else: {:ok, []}
+        else: portable()
       )
 
   defp query(id, json) do
