@@ -5,8 +5,15 @@ permissions:
 jobs:
   probes:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: local_test
+        ports: ["5432:5432"]
     env:
       MIX_ENV: test
+      KIQ_TEST_PG: postgres://postgres:local_test@127.0.0.1:5432/postgres
       REDIS_URL: redis://127.0.0.1:16481
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +28,7 @@ jobs:
       - run: mix run --no-start bench/restart.exs
       - run: redis-server --daemonize yes --port 16481 && mix run --no-start bench/faults.exs
       - run: mix run --no-start bench/portable.exs
+      - run: mix run --no-start bench/pg_recovery.exs
       - name: Compile as a consumer without optional dependencies
         run: |
           mkdir -p /tmp/minimal
