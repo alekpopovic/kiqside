@@ -1,0 +1,21 @@
+name: Dependency audits
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 4 * * 1'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        path: ['.', kiqside_web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: '1.19'
+          otp-version: '28'
+      - run: mix deps.get && mix hex.audit
+        working-directory: ${{ matrix.path }}
