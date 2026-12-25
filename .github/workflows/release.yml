@@ -25,6 +25,10 @@ jobs:
       KIQ_TEST_PG: postgres://postgres:kiqside_ci@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Generate release notes
+        run: bash scripts/changelog.sh "$(git describe --tags --abbrev=0 HEAD^ || git rev-list --max-parents=0 HEAD)" >> "$GITHUB_STEP_SUMMARY"
       - uses: erlef/setup-beam@v1
         with:
           elixir-version: '1.19'
