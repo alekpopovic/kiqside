@@ -11,6 +11,7 @@ defmodule Kiqside.Job do
     :started_at,
     :failed_at,
     :last_error,
+    depends_on: [],
     unique_for: 0,
     queue: "default",
     retry_count: 0,
@@ -35,6 +36,7 @@ defmodule Kiqside.Job do
       worker: worker,
       args: args,
       created_at: System.system_time(:second),
+      depends_on: Keyword.get(opts, :depends_on, []),
       unique_for: Keyword.get(opts, :unique_for, 0),
       queue: queue_name(Keyword.get(opts, :queue, "default")),
       max_retries: Keyword.get(opts, :max_retries, Config.get(:max_retries, 3)),
@@ -88,10 +90,13 @@ defmodule Kiqside.Job do
 
   defp validate(j) do
     if is_binary(j.id) and is_list(j.args) and j.queue in Config.queues() and
-         is_integer(j.created_at) and is_list(j.tags) and is_map(j.metadata) and valid_limits?(j),
+         is_integer(j.created_at) and is_list(j.tags) and is_map(j.metadata) and valid_limits?(j) and
+         valid_ids?(j.depends_on),
        do: {:ok, j},
        else: {:error, :invalid_job}
   end
+
+  defp valid_ids?(ids), do: is_list(ids) and length(ids) <= 1000 and Enum.all?(ids, &is_binary/1)
 
   defp valid_limits?(j) do
     j.unique_for in 0..31_536_000 and j.timeout in 1..86_400_000 and

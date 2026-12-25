@@ -100,4 +100,13 @@ defmodule KiqsideTest do
     assert {:ok, 1} = Kiqside.cancel(job.id)
     assert {:error, :not_found} = Kiqside.cancel(job.id)
   end
+
+  test "dependent job waits for successful ACK" do
+    Process.register(self(), __MODULE__)
+    {:ok, parent} = Probe.enqueue_in(["parent"], 1)
+    {:ok, _} = Probe.enqueue(["child"], depends_on: [parent.id])
+    refute_receive {:performed, "child"}, 300
+    assert_receive {:performed, "parent"}, 2000
+    assert_receive {:performed, "child"}, 2500
+  end
 end

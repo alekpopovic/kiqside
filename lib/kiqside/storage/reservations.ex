@@ -38,6 +38,12 @@ defmodule Kiqside.Storage.Reservations do
 
   @finish """
   if redis.call('HEXISTS',KEYS[1],ARGV[1])==0 then return 0 end
+  if ARGV[2]~="schedule" then
+    local ok,j=pcall(cjson.decode,redis.call("HGET",KEYS[1],ARGV[1]))
+    if ok and type(j)=="table" and type(j.id)=="string" then
+      redis.call("SET",KEYS[5]..j.id,ARGV[2],"EX",86400)
+    end
+  end
   if ARGV[2]=='dead' then redis.call('LPUSH',KEYS[3],ARGV[3]) end
   if ARGV[2]=='schedule' then redis.call('ZADD',KEYS[4],ARGV[4],ARGV[3]) end
   redis.call('ZREM',KEYS[2],ARGV[1])
@@ -50,5 +56,5 @@ defmodule Kiqside.Storage.Reservations do
     do: finish(token, "schedule", Jason.encode!(job), job.scheduled_at)
 
   defp finish(token, action, raw, at),
-    do: Redis.eval(@finish, @keys ++ ~w(dead schedule), [token, action, raw, at])
+    do: Redis.eval(@finish, @keys ++ ~w(dead schedule result:), [token, action, raw, at])
 end
