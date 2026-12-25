@@ -50,4 +50,21 @@ defmodule ProcessorTest do
     assert {:error, :not_found} = Kiqside.retry_dead(job.id)
     assert_receive :done, 1000
   end
+
+  test "a killed processor leaves recoverable work and its linked task stops" do
+    Process.register(self(), __MODULE__)
+    job = Kiqside.Job.new(Slow, [250], timeout: 1000)
+    Redis.command(["LPUSH", Config.key("queue:interrupted"), Jason.encode!(job)])
+    pid = start_supervised!({Kiqside.Processor, ["interrupted"]})
+    assert_receive :started, 1000
+    %{active: %{token: token, task: task}} = :sys.get_state(pid)
+    ref = Process.monitor(task.pid)
+    Process.exit(pid, :kill)
+    assert_receive {:DOWN, ^ref, :process, _, _}, 1000
+    assert {:ok, 1} = Redis.command(["HEXISTS", Config.key("active"), token])
+    Redis.command(["ZADD", Config.key("expires"), 0, token])
+    Kiqside.Recovery.recover()
+    assert_receive :started, 1000
+    assert_receive :done, 1000
+  end
 end
