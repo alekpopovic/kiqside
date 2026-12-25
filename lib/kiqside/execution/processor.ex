@@ -92,7 +92,9 @@ defmodule Kiqside.Processor do
          %{state | active: %{task: task, job: job, token: token, start: start, timer: timer}}}
 
       _ ->
-        Storage.backend().finish(token, {:dead, raw}, 0)
+        if Storage.backend().finish(token, {:dead, raw}, 0) == {:ok, 1},
+          do: Kiqside.Quarantine.report(raw)
+
         poll(state, 0)
     end
   end

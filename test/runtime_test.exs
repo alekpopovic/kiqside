@@ -12,4 +12,11 @@ defmodule RuntimeTest do
     Kiqside.Tenant.bind(nil)
     refute Runtime.get("suspended")
   end
+
+  test "quarantine excludes bytes from monitoring" do
+    Kiqside.Tenant.bind("isolated")
+    assert {:ok, _} = Kiqside.Quarantine.report("private")
+    assert {:ok, [%{"bytes" => 7}] = rows} = Kiqside.Quarantine.list()
+    refute inspect(rows) =~ "private"
+  end
 end
