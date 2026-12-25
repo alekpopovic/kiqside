@@ -34,4 +34,17 @@ defmodule ReservationsTest do
     Reservations.finish(t, :ok)
     assert {:ok, nil} = Reservations.reserve(["limited"])
   end
+
+  test "dead retention keeps newest entries" do
+    Application.put_env(:kiqside, :dead_limit, 1)
+    on_exit(fn -> Application.delete_env(:kiqside, :dead_limit) end)
+
+    for raw <- ["first", "last"] do
+      Redis.command(["LPUSH", Config.key("queue:retention"), raw])
+      {:ok, t, _} = Reservations.reserve(["retention"])
+      Reservations.finish(t, {:dead, raw})
+    end
+
+    assert {:ok, ["last"]} = Redis.command(["LRANGE", Config.key("dead"), 0, -1])
+  end
 end

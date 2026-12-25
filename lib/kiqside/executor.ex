@@ -16,11 +16,20 @@ defmodule Kiqside.Executor do
 
   defp check(job, results) do
     cond do
-      "cancelled" in results -> {:discard, :dependency_cancelled}
-      "dead" in results -> {:discard, :dependency_failed}
-      Enum.all?(results, &(&1 == "ack")) -> perform(job)
-      System.system_time(:second) - job.created_at >= 86_400 -> {:discard, :dependency_expired}
-      true -> {:snooze, 1}
+      "cancelled" in results ->
+        {:discard, :dependency_cancelled}
+
+      "dead" in results ->
+        {:discard, :dependency_failed}
+
+      Enum.all?(results, &(&1 == "ack")) ->
+        perform(job)
+
+      System.system_time(:second) - job.created_at >= Config.get(:result_ttl, 86_400) ->
+        {:discard, :dependency_expired}
+
+      true ->
+        {:snooze, 1}
     end
   end
 

@@ -25,7 +25,13 @@ defmodule Kiqside.Recovery do
     end
     redis.call('ZREM',KEYS[2],token)
   end
+  redis.call("LTRIM",KEYS[3],0,ARGV[2]-1)
   return #tokens
   """
-  def recover, do: Adapter.eval(@recover, ~w(active expires dead), [Config.key("queue:")])
+  def recover,
+    do:
+      Adapter.eval(@recover, ~w(active expires dead), [
+        Config.key("queue:"),
+        Config.get(:dead_limit, 10000)
+      ])
 end

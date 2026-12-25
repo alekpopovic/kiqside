@@ -27,7 +27,7 @@ defmodule Kiqside.Control do
     do:
       Adapter.eval(@cancel, [key, "result:#{id}", "schedule"], [
         raw,
-        Config.get(:result_ttl, 86400)
+        Config.get(:result_ttl, 86_400)
       ])
 
   @replay """

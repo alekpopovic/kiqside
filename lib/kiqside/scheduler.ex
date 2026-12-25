@@ -21,7 +21,13 @@ defmodule Kiqside.Scheduler do
     redis.call('LPUSH',queue,raw)
     redis.call('ZREM',KEYS[1],raw)
   end
+  redis.call("LTRIM",KEYS[2],0,ARGV[2]-1)
   return #jobs
   """
-  def promote, do: Adapter.eval(@promote, ~w(schedule dead), [Config.key("queue:")])
+  def promote,
+    do:
+      Adapter.eval(@promote, ~w(schedule dead), [
+        Config.key("queue:"),
+        Config.get(:dead_limit, 10000)
+      ])
 end
