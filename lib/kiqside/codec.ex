@@ -3,6 +3,14 @@ defmodule Kiqside.Codec do
   alias Kiqside.Config
 
   def encode(job) do
+    if Config.get(:compress_above, nil) || Config.get(:encryption_key, nil) do
+      pack(job)
+    else
+      Jason.encode(job)
+    end
+  end
+
+  defp pack(job) do
     args = Jason.encode!(job.args)
 
     packed =

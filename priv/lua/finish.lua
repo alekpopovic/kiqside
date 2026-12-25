@@ -12,7 +12,7 @@ if ok and type(job)=="table" and type(job.id)=="string" then
   redis.call("HINCRBY",prefix.."counts",ARGV[2],1)
 end
 if ARGV[2]~="schedule" then
-  local ok,j=pcall(cjson.decode,redis.call("HGET",KEYS[1],ARGV[1]))
+  local j=job
   if ok and type(j)=="table" and type(j.id)=="string" then
     local ttl=tonumber(ARGV[5])
     if type(j.retain_until)=="number" then ttl=math.max(ttl,math.ceil(j.retain_until/1000)-tonumber(now[1])+ttl) end
