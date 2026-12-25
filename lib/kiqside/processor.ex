@@ -37,13 +37,22 @@ defmodule Kiqside.Processor do
     poll(state, 0)
   end
 
+  def handle_info({:timeout, ref}, %{active: %{task: %{ref: ref}} = active} = state) do
+    Task.shutdown(active.task, :brutal_kill)
+    complete(active, {:error, :timeout})
+    poll(state, 0)
+  end
+
   def handle_info(_, state), do: {:noreply, state}
 
   @impl true
   def terminate(_, %{active: nil}), do: :ok
 
   def terminate(_, %{active: active}) do
-    case Task.yield(active.task, Config.get(:shutdown_timeout, 15_000)) do
+    case Task.yield(
+           active.task,
+           min(Process.read_timer(active.timer) || 0, Config.get(:shutdown_timeout, 15_000))
+         ) do
       {:ok, result} -> complete(active, result)
       _ -> Task.shutdown(active.task, :brutal_kill)
     end
@@ -52,8 +61,10 @@ defmodule Kiqside.Processor do
   defp start_job(state, token, raw) do
     case Job.decode(raw) do
       {:ok, job} ->
+        job = %{job | started_at: System.system_time(:second)}
         task = Task.Supervisor.async(Kiqside.Tasks, fn -> Kiqside.Executor.run(job) end)
-        {:noreply, %{state | active: %{task: task, job: job, token: token}}}
+        timer = Process.send_after(self(), {:timeout, task.ref}, job.timeout)
+        {:noreply, %{state | active: %{task: task, job: job, token: token, timer: timer}}}
 
       _ ->
         Reservations.finish(token, {:dead, raw})
@@ -67,6 +78,7 @@ defmodule Kiqside.Processor do
   end
 
   defp complete(active, result) do
+    Process.cancel_timer(active.timer)
     outcome = if result == :ok, do: :ok, else: retry(active.job)
 
     case Reservations.finish(active.token, outcome) do

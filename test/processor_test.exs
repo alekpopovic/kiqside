@@ -23,4 +23,11 @@ defmodule ProcessorTest do
     GenServer.stop(pid, :normal)
     assert_received :done
   end
+
+  test "timeout kills slow work" do
+    Process.register(self(), __MODULE__)
+    Slow.enqueue([200], timeout: 30, max_retries: 0)
+    assert_receive :started, 1000
+    refute_receive :done, 300
+  end
 end
