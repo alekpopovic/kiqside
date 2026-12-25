@@ -1,4 +1,6 @@
 # Kiqside
+Start the [complete local stack](https://github.com/alekpopovic/kiqside/blob/main/deploy/COMPOSE.md) with `docker compose up -d --build --wait` and open http://localhost:4000.
+
 
 Kiqside executes background jobs on Elixir 1.18+ with Redis 7 or 8, ETS or PostgreSQL.
 Read the [4.0 operations and migration guide](OPERATIONS.md) before upgrading.
