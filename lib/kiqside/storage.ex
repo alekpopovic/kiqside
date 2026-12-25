@@ -28,6 +28,13 @@ defmodule Kiqside.Storage.RedisBackend do
   alias Kiqside.Config
   alias Kiqside.Storage.Adapter
   defdelegate children(), to: Adapter
+  def history(n), do: Kiqside.History.list(n)
+
+  def counts do
+    with {:ok, c} <- Adapter.command(["HMGET", Config.key("counts"), "ack", "dead", "schedule"]),
+         do: {:ok, Enum.map(c, fn x -> String.to_integer(x || "0") end)}
+  end
+
   defdelegate reserve(queues), to: Kiqside.Storage.Reservations
   defdelegate finish(token, outcome, us), to: Kiqside.Storage.Reservations
   defdelegate renew(token), to: Kiqside.Heartbeat

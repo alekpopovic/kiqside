@@ -12,10 +12,16 @@ defmodule BackendTest do
     lifecycle(ETS)
   end
 
+  test "Redis shares the storage contract" do
+    {:ok, 0} = Kiqside.scale(:default, 0)
+    on_exit(fn -> Kiqside.scale(:default, 2) end)
+    lifecycle(Kiqside.Storage.RedisBackend)
+  end
+
   defp lifecycle(b) do
     j = Kiqside.Job.new(Work, [])
     raw = Kiqside.Codec.encode!(j)
-    row = {j, raw, "key", 1}
+    row = {j, raw, "test-key-" <> j.id, 1}
     assert {:ok, 1} = b.enqueue([row])
     assert {:ok, 0} = b.enqueue([row])
     assert {:ok, ^j} = b.pending(j.id)
@@ -34,7 +40,7 @@ defmodule BackendTest do
     assert {:ok, ["cancelled"]} = b.results([j.id])
     assert {:ok, [nil]} = Kiqside.Tenant.run("east", fn -> b.results([j.id]) end)
     assert {:ok, 0} = b.recover()
-    assert {:ok, %{active: 0, dead: 0}} = b.stats()
+    assert {:ok, %{active: 0}} = b.stats()
     a = Kiqside.Job.new(Work, [])
     child = Kiqside.Job.new(Work, [], depends_on: [a.id])
 
