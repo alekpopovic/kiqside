@@ -81,14 +81,7 @@ defmodule Kiqside.Processor do
 
         task =
           Task.Supervisor.async(Kiqside.Tasks, fn ->
-            Kiqside.Tenant.bind(tenant)
-
-            case Integer.parse(token) do
-              {fence, _} -> Process.put(:kiqside_fence, fence)
-              :error -> :ok
-            end
-
-            Kiqside.Executor.run(job)
+            execute(tenant, token, job, reserved)
           end)
 
         timeout =
@@ -105,6 +98,21 @@ defmodule Kiqside.Processor do
       _ ->
         Storage.backend().finish(token, {:dead, raw}, 0)
         poll(state, 0)
+    end
+  end
+
+  defp execute(tenant, token, job, reserved) do
+    Kiqside.Tenant.bind(tenant)
+
+    case Integer.parse(token) do
+      {fence, _} -> Process.put(:kiqside_fence, fence)
+      :error -> :ok
+    end
+
+    if System.monotonic_time(:millisecond) - reserved >= min(job.timeout, 10_000) + 5000 do
+      {:error, :lease_expired}
+    else
+      Kiqside.Executor.run(job)
     end
   end
 
