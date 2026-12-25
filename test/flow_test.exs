@@ -129,3 +129,27 @@ defmodule FlowTest do
     assert {:ok, 9} = Kiqside.result(c)
   end
 end
+
+defmodule TemplateTest do
+  use ExUnit.Case
+  alias Kiqside.{Template, Flow}
+  @behaviour Template
+  defmodule Sum do
+    use Kiqside.Worker
+    def perform(args), do: {:ok, Enum.sum(args)}
+  end
+
+  @impl true
+  def steps(1, %{rows: rows}), do: Template.parallel(Sum, rows, Sum)
+
+  test "parallel template joins all outputs and accepts new branches" do
+    {:ok, %{"id" => id}} = Template.start(__MODULE__, 1, %{rows: [[1], [2]]}, "first")
+    assert {:ok, _} = Template.expand(id, 1, "join", [{"next", Sum, [1], [pass_results: true]}])
+    {:ok, child} = Flow.step_id(id, "next")
+
+    assert Enum.any?(1..150, fn _ ->
+             Process.sleep(20)
+             Kiqside.result(child) == {:ok, 4}
+           end)
+  end
+end
