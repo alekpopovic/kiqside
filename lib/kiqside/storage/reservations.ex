@@ -23,7 +23,9 @@ defmodule Kiqside.Storage.Reservations do
   end
 
   @external_resource Path.expand("../../../priv/lua/finish.lua", __DIR__)
-  @finish Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
+  @body File.read!(hd(@external_resource))
+  @external_resource Path.expand("../../../priv/lua/dependents.lua", __DIR__)
+  @finish Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)) <> @body)
   def finish(token, result), do: finish(token, result, 0)
   def finish(token, :ok, us), do: finish(token, "ack", "", 0, us)
   def finish(token, {:dead, raw}, us), do: finish(token, "dead", raw, 0, us)

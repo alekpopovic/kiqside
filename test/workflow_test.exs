@@ -44,4 +44,20 @@ defmodule WorkflowTest do
     assert_received "good"
     assert_receive "failed", 3000
   end
+
+  test "parked joins are released exactly once on parent cancellation" do
+    Kiqside.pause(:emails)
+    on_exit(fn -> Kiqside.resume(:emails) end)
+
+    {:ok, steps} =
+      Workflow.enqueue([
+        {:a, Step, [], [queue: :emails]},
+        {:b, Step, [], [after: [:a], queue: :emails]}
+      ])
+
+    assert {:ok, %{queues: [_, %{size: 1}]}} = Kiqside.stats()
+    assert {:ok, 1} = Kiqside.cancel(steps.a.id)
+    assert {:ok, %{queues: [_, %{size: 1}]}} = Kiqside.stats()
+    assert {:ok, 1} = Kiqside.cancel(steps.b.id)
+  end
 end

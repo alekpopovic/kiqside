@@ -5,7 +5,9 @@ defmodule Kiqside.Control do
   alias Kiqside.Storage.Adapter
 
   @external_resource Path.expand("../../priv/lua/cancel.lua", __DIR__)
-  @cancel Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
+  @body File.read!(hd(@external_resource))
+  @external_resource Path.expand("../../priv/lua/dependents.lua", __DIR__)
+  @cancel Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)) <> @body)
   def cancel(id) when is_binary(id) do
     case Adapter.eval(@cancel, ["jobs", "schedule", "result:#{id}"], [
            "@" <> id,
