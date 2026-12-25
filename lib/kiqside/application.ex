@@ -1,7 +1,7 @@
 defmodule Kiqside.Application do
   @moduledoc false
   use Application
-  alias Kiqside.Storage.Adapter
+  alias Kiqside.Storage
 
   @impl true
   def start(_type, _args) do
@@ -13,12 +13,12 @@ defmodule Kiqside.Application do
           []
 
         Kiqside.Config.get(:storage_only, false) ->
-          Adapter.children()
+          Storage.backend().children()
 
         true ->
           tenants = Kiqside.Config.get(:tenants, [])
 
-          Adapter.children() ++
+          Storage.backend().children() ++
             [
               {Registry, keys: :unique, name: Kiqside.Tenants},
               {Registry, keys: :duplicate, name: Kiqside.Wakeup},

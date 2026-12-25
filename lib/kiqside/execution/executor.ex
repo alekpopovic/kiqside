@@ -1,14 +1,11 @@
 defmodule Kiqside.Executor do
   @moduledoc false
   alias Kiqside.Config
-  alias Kiqside.Storage.Adapter
 
   def run(%{depends_on: []} = job), do: perform(job)
 
   def run(job) do
-    keys = Enum.map(job.depends_on, &Config.key("result:#{&1}"))
-
-    case Adapter.command(["MGET" | keys]) do
+    case Kiqside.Storage.backend().results(job.depends_on) do
       {:ok, results} -> resolve(job, results)
       {:error, _} -> {:snooze, 5}
     end

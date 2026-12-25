@@ -18,7 +18,9 @@ defmodule Kiqside.Scheduler do
 
   @external_resource Path.expand("../../../priv/lua/promote.lua", __DIR__)
   @promote Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
-  def promote,
+  def promote, do: Kiqside.Storage.backend().promote()
+
+  def redis_promote,
     do:
       Adapter.eval(@promote, ~w(schedule dead), [
         Config.key("queue:"),

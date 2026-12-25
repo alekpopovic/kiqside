@@ -1,7 +1,7 @@
 defmodule Kiqside.Client do
   @moduledoc false
   alias Kiqside.Job
-  alias Kiqside.Storage.Adapter
+  alias Kiqside.Storage
 
   def enqueue(worker, args, opts \\ []), do: submit(worker, args, opts, nil)
 
@@ -19,19 +19,13 @@ defmodule Kiqside.Client do
   def cron(worker, args, opts, slot),
     do: submit(worker, args, Keyword.put(opts, :unique_for, 120), nil, slot)
 
-  @external_resource Path.expand("../../priv/lua/insert.lua", __DIR__)
-  @insert Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   defp submit(worker, args, opts, at, slot \\ nil) do
     with {:ok, job} <- Job.build(worker, args, opts),
          job = %{job | scheduled_at: at},
          {:ok, json} <- Kiqside.Codec.encode(job),
          {:ok, 1} <-
            Kiqside.Testing.dispatch([job], fn ->
-             Adapter.eval(@insert, ["queue:#{job.queue}", "schedule", slot || unique(job)], [
-               json,
-               at || "",
-               job.unique_for
-             ])
+             Storage.backend().enqueue([{job, json, slot || unique(job), job.unique_for}])
            end) do
       wake(job.queue)
       Kiqside.Telemetry.emit(:enqueue, job)
@@ -49,8 +43,6 @@ defmodule Kiqside.Client do
     "unique:" <> Base.encode16(:crypto.hash(:sha256, identity))
   end
 
-  @external_resource Path.expand("../../priv/lua/bulk.lua", __DIR__)
-  @bulk Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def enqueue_bulk(worker, rows, opts), do: enqueue_batch(worker, rows, nil, opts)
 
   def enqueue_batch(worker, rows, callback, opts)
@@ -64,11 +56,10 @@ defmodule Kiqside.Client do
   def enqueue_batch(_, _, _, _), do: {:error, :invalid_batch}
 
   def submit_group(all) do
-    keys = Enum.flat_map(all, fn {job, _} -> ["queue:#{job.queue}", unique(job)] end)
-    args = Enum.flat_map(all, fn {job, json} -> [job.unique_for, json] end)
+    rows = Enum.map(all, fn {job, json} -> {job, json, unique(job), job.unique_for} end)
     jobs = Enum.map(all, &elem(&1, 0))
 
-    case Kiqside.Testing.dispatch(jobs, fn -> Adapter.eval(@bulk, keys, args) end) do
+    case Kiqside.Testing.dispatch(jobs, fn -> Storage.backend().enqueue(rows) end) do
       {:ok, 1} ->
         jobs |> Enum.map(& &1.queue) |> Enum.uniq() |> Enum.each(&wake/1)
         Enum.each(jobs, &Kiqside.Telemetry.emit(:enqueue, &1))
@@ -120,9 +111,9 @@ defmodule Kiqside.Client do
   end
 
   def publish_outbox(job) do
-    keys = ["queue:#{job.queue}", "schedule", "outbox:#{job.id}"]
-
-    case Adapter.eval(@insert, keys, [Kiqside.Codec.encode!(job), "", 604_800]) do
+    case Storage.backend().enqueue([
+           {job, Kiqside.Codec.encode!(job), "outbox:#{job.id}", 604_800}
+         ]) do
       {:ok, 1} -> Kiqside.Telemetry.emit(:enqueue, job)
       {:ok, 0} -> :ok
       error -> error

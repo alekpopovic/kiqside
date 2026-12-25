@@ -4,7 +4,7 @@ defmodule Kiqside.Processor do
   require Logger
   alias Kiqside.Config
   alias Kiqside.Job
-  alias Kiqside.Storage.Reservations
+  alias Kiqside.Storage
 
   def start_link(queues), do: GenServer.start_link(__MODULE__, queues)
   @impl true
@@ -26,7 +26,7 @@ defmodule Kiqside.Processor do
   end
 
   def handle_info(:work, %{active: nil} = state) do
-    case Reservations.reserve(state.queues) do
+    case Storage.backend().reserve(state.queues) do
       {:ok, token, raw} -> start_job(state, token, raw)
       {:ok, nil} -> poll(state, state.idle)
       {:error, _} -> poll(state, 1000)
@@ -91,7 +91,7 @@ defmodule Kiqside.Processor do
          %{state | active: %{task: task, job: job, token: token, start: start, timer: timer}}}
 
       _ ->
-        Reservations.finish(token, {:dead, raw})
+        Storage.backend().finish(token, {:dead, raw}, 0)
         poll(state, 0)
     end
   end
@@ -107,7 +107,7 @@ defmodule Kiqside.Processor do
     Process.cancel_timer(active.timer)
     outcome = Kiqside.Retry.outcome(active.job, result)
 
-    case Reservations.finish(
+    case Storage.backend().finish(
            active.token,
            outcome,
            System.convert_time_unit(System.monotonic_time() - active.start, :native, :microsecond)

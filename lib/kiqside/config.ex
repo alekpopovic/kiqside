@@ -49,6 +49,16 @@ defmodule Kiqside.Config do
         Enum.all?(tenants, &(is_binary(&1) and &1 != ""))
     )
 
+    backend = Kiqside.Storage.backend()
+
+    check(
+      :storage,
+      Code.ensure_loaded?(backend) and
+        Enum.all?(Kiqside.Storage.behaviour_info(:callbacks), fn {f, n} ->
+          function_exported?(backend, f, n)
+        end)
+    )
+
     validate_queues!()
 
     for {q, {lo, hi}} <- get(:adaptive, %{}),

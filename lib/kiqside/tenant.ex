@@ -44,7 +44,8 @@ defmodule Kiqside.Tenant do
               {Kiqside.Cron, {id, Config.get(:cron, [])}},
               {Kiqside.Supervisor, id},
               {Kiqside.Nodes, id}
-            ] do
+            ],
+        module != Kiqside.Nodes or Kiqside.Storage.backend() == Kiqside.Storage.RedisBackend do
       Supervisor.child_spec({module, args}, id: {module, id})
     end
   end

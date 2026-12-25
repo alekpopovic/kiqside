@@ -36,22 +36,22 @@ defmodule Kiqside do
 
   @doc "Stop new reservations across nodes. Running work continues."
   @spec pause(queue()) :: change()
-  defdelegate pause(queue), to: Kiqside.Queues
+  def pause(queue), do: Kiqside.Storage.backend().pause(queue)
   @doc "Allow new reservations."
   @spec resume(queue()) :: change()
-  defdelegate resume(queue), to: Kiqside.Queues
+  def resume(queue), do: Kiqside.Storage.backend().resume(queue)
   @doc "Get queue depths, pause flags and active, scheduled and dead counts."
   @spec stats() :: {:ok, map()} | {:error, term()}
-  defdelegate stats(), to: Kiqside.Queues
+  def stats(), do: Kiqside.Storage.backend().stats()
   @doc "Best-effort removal of queued or scheduled work. A count of one confirms removal."
   @spec cancel(binary()) :: change()
-  defdelegate cancel(id), to: Kiqside.Control
+  def cancel(id), do: Kiqside.Storage.backend().cancel(id)
   @doc "Move a dead job back to its queue and reset retries."
   @spec retry_dead(binary()) :: change()
-  defdelegate retry_dead(id), to: Kiqside.Control
+  def retry_dead(id), do: Kiqside.Storage.backend().retry_dead(id)
   @doc "Fetch a queued or scheduled job by ID."
   @spec pending(binary()) :: enqueue_result()
-  defdelegate pending(id), to: Kiqside.Control
+  def pending(id), do: Kiqside.Storage.backend().pending(id)
   @doc "Check local processor readiness and Redis connectivity."
   @spec health() :: {:ok, map()} | {:error, term()}
   defdelegate health(), to: Kiqside.Health, as: :check
