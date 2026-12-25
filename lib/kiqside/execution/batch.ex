@@ -16,7 +16,15 @@ defmodule Kiqside.Batch do
   end
 
   def finish(token, outcome, us), do: Storage.backend().finish(token, outcome, us)
-  defp enabled?, do: Config.get(:batch_size, 1) > 1 and Storage.backend() == Storage.RedisBackend
+
+  defp enabled?,
+    do:
+      Config.get(:batch_size, 1) > 1 and
+        Storage.backend() in [Storage.RedisBackend, Storage.Postgres]
+
+  defp batch_backend do
+    if Storage.backend() == Storage.RedisBackend, do: Reservations, else: Storage.backend()
+  end
 
   defp request(op, data),
     do: GenServer.call(__MODULE__, {{Tenant.current(), op}, data}, :infinity)
@@ -51,14 +59,14 @@ defmodule Kiqside.Batch do
   end
 
   defp run(:ack, rows) do
-    with {:ok, counts} <- Reservations.ack_many(Enum.map(rows, &elem(&1, 1))),
+    with {:ok, counts} <- batch_backend().ack_many(Enum.map(rows, &elem(&1, 1))),
          do: {:ok, Enum.map(counts, &{:ok, &1})}
   end
 
   defp run({:reserve, queues}, rows) do
     n = length(rows)
 
-    with {:ok, claims} <- Reservations.reserve_many(queues, n) do
+    with {:ok, claims} <- batch_backend().reserve_many(queues, n) do
       {:ok,
        Enum.map(claims, fn [t, raw] -> {:ok, t, raw} end) ++
          List.duplicate({:ok, nil}, n - length(claims))}

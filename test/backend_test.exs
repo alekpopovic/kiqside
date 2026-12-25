@@ -111,6 +111,20 @@ defmodule BackendTest do
       assert [{:ok, {:ok, t, _}}] = claims
       assert {:ok, 1} = Postgres.finish(t, :ok, 0)
       assert {:ok, ["ack"]} = Postgres.results([job.id])
+
+      rows =
+        for i <- 1..3 do
+          j = Kiqside.Job.new(Work, [i])
+          {j, Kiqside.Codec.encode!(j), "unused", 0}
+        end
+
+      Application.delete_env(:kiqside, :tenant_concurrency)
+      assert {:ok, 1} = Postgres.enqueue(rows)
+      assert {:ok, claims} = Postgres.reserve_many(["default"], 10)
+      assert Enum.map(claims, &List.last/1) == Enum.map(rows, &elem(&1, 1))
+      acks = Enum.map(claims, fn [token, _] -> {token, 0} end)
+      assert {:ok, [1, 1, 1]} = Postgres.ack_many(acks)
+      assert {:ok, [0, 0, 0]} = Postgres.ack_many(acks)
     end
   end
 end

@@ -37,6 +37,9 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
       :exit, _ -> {:error, :postgres_unavailable}
     end
 
+    def reserve_many(queues, n) when n in 1..100, do: transaction({:reserve_many, queues, n})
+    def ack_many(rows) when length(rows) in 1..100, do: transaction({:ack_many, rows})
+
     def history(n), do: transaction({:history, n})
     def counts, do: transaction({:counts})
 
@@ -132,6 +135,28 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
 
       notify()
       {:ok, 1}
+    end
+
+    defp perform({:reserve_many, queues, n}) do
+      claims =
+        Enum.reduce_while(1..n, [], fn _, acc ->
+          case perform({:reserve, queues}) do
+            {:ok, nil} -> {:halt, acc}
+            {:ok, t, raw} -> {:cont, [[t, raw] | acc]}
+          end
+        end)
+
+      {:ok, Enum.reverse(claims)}
+    end
+
+    defp perform({:ack_many, rows}) do
+      counts =
+        Enum.map(rows, fn {token, us} ->
+          {:ok, n} = perform({:finish, token, :ok, us})
+          n
+        end)
+
+      {:ok, counts}
     end
 
     defp perform({:reserve, queues}) do
