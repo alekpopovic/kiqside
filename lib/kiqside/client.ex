@@ -8,7 +8,7 @@ defmodule Kiqside.Client do
   def enqueue_in(worker, args, seconds, opts \\ [])
 
   def enqueue_in(worker, args, seconds, opts) when is_integer(seconds) and seconds >= 0,
-    do: submit(worker, args, opts, System.system_time(:second) + seconds)
+    do: submit(worker, args, opts, System.system_time(:millisecond) / 1000 + seconds)
 
   def enqueue_in(_, _, _, _), do: {:error, :invalid_delay}
 

@@ -33,4 +33,11 @@ defmodule KiqsideTest do
     assert {:error, _} = Probe.enqueue([], queue: :missing)
     assert {:ok, %{queue: "emails"}} = Kiqside.Job.build(Probe, [], queue: :emails)
   end
+
+  test "scheduled jobs wait for their deadline" do
+    Process.register(self(), __MODULE__)
+    assert {:ok, _} = Probe.enqueue_in(["later"], 1)
+    refute_receive {:performed, "later"}, 500
+    assert_receive {:performed, "later"}, 2000
+  end
 end

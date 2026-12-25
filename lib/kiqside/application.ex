@@ -8,6 +8,7 @@ defmodule Kiqside.Application do
       Kiqside.Storage.Redis.children() ++
         [
           Kiqside.Recovery,
+          Kiqside.Scheduler,
           {Kiqside.Supervisor, []}
         ]
 
