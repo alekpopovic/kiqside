@@ -46,6 +46,8 @@ defmodule BackendTest do
     assert {:ok, 1} = b.finish(parent, :ok, 0)
     assert {:ok, next, _} = b.reserve(["default"])
     assert {:ok, 1} = b.finish(next, :ok, 0)
+    assert {:ok, [%{"status" => "ack"}]} = b.history(1)
+    assert {:ok, [2, 1, 1]} = b.counts()
   end
 
   defmodule Repo do

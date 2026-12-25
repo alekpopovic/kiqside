@@ -4,6 +4,33 @@ defmodule Kiqside.History do
   alias Kiqside.Storage.Adapter
 
   def list(n \\ 100) when n in 1..1000 do
+    case Kiqside.Storage.backend() do
+      Kiqside.Storage.RedisBackend -> redis(n)
+      module -> module.history(n)
+    end
+  end
+
+  def event(raw, outcome, us) do
+    data = Jason.decode!(raw)
+
+    status =
+      case outcome do
+        {:schedule, _} -> "schedule"
+        {:dead, _} -> "dead"
+        _ -> "ack"
+      end
+
+    data
+    |> Map.take(~w(id worker queue depends_on))
+    |> Map.merge(%{
+      "status" => status,
+      "attempt" => data["retry_count"],
+      "at" => Integer.to_string(System.system_time(:second)),
+      "duration_us" => us
+    })
+  end
+
+  defp redis(n) do
     with {:ok, rows} <- Adapter.command(["LRANGE", Config.key("history"), 0, n - 1]),
          do: {:ok, Enum.map(rows, &Jason.decode!/1)}
   end

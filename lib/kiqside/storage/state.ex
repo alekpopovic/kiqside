@@ -19,6 +19,8 @@ defmodule Kiqside.Storage.State do
 
   def empty,
     do: %{
+      "history" => [],
+      "counts" => %{},
       "ready" => Index.new(),
       "active" => %{},
       "dead" => [],
@@ -76,9 +78,20 @@ defmodule Kiqside.Storage.State do
     end
   end
 
-  defp step(s, {:finish, token, outcome, _}, now) do
+  defp step(s, {:history, n}, _), do: {{:ok, Enum.take(s["history"], n)}, s}
+  defp step(s, {:counts}, _), do: {{:ok, Enum.map(~w(ack dead schedule), &s["counts"][&1])}, s}
+
+  defp step(s, {:finish, token, outcome, us}, now) do
     case s["active"][token] do
       [r, t] when t > now ->
+        e = Kiqside.History.event(r["raw"], outcome, us)
+
+        s = %{
+          s
+          | "history" => Enum.take([e | s["history"]], Config.get(:history_limit, 1000)),
+            "counts" => Map.update(s["counts"], e["status"], 1, &(&1 + 1))
+        }
+
         {{:ok, 1}, finish(update_in(s["active"], &Map.delete(&1, token)), r, outcome, now)}
 
       _ ->

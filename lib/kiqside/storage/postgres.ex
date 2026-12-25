@@ -37,6 +37,23 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
       :exit, _ -> {:error, :postgres_unavailable}
     end
 
+    def history(n), do: transaction({:history, n})
+    def counts, do: transaction({:counts})
+
+    defp perform({:history, n}) do
+      {:ok,
+       List.flatten(
+         rows("SELECT entry FROM kiqside_events WHERE ns=$1 ORDER BY pos DESC LIMIT $2", [n])
+       )}
+    end
+
+    defp perform({:counts}) do
+      counts =
+        Map.new(rows("SELECT status,n FROM kiqside_counts WHERE ns=$1"), fn [k, v] -> {k, v} end)
+
+      {:ok, Enum.map(~w(ack dead schedule), &counts[&1])}
+    end
+
     defp perform({:enqueue, batch}) do
       ids = MapSet.new(batch, &elem(&1, 0).id)
       time = now()
@@ -82,7 +99,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
       case rows("SELECT id,raw,expires FROM kiqside_jobs WHERE ns=$1 AND lease=$2 FOR UPDATE", [
              token
            ]) do
-        [[id, raw, t]] -> if t > now(), do: finish(id, raw, outcome, us), else: {:ok, 0}
+        [[id, raw, t]] -> if t > now(), do: complete(id, raw, outcome, us), else: {:ok, 0}
         [] -> {:ok, 0}
       end
     end
@@ -281,6 +298,24 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
       )
 
       {:ok, 1}
+    end
+
+    defp complete(id, raw, outcome, us) do
+      e = Kiqside.History.event(raw, outcome, us)
+      reply = finish(id, raw, outcome, us)
+      query("INSERT INTO kiqside_events(ns,entry) VALUES($1,$2)", [e])
+
+      query(
+        "INSERT INTO kiqside_counts(ns,status,n) VALUES($1,$2,1) ON CONFLICT(ns,status) DO UPDATE SET n=kiqside_counts.n+1",
+        [e["status"]]
+      )
+
+      query(
+        "DELETE FROM kiqside_events WHERE ns=$1 AND pos <= (SELECT pos FROM kiqside_events WHERE ns=$1 ORDER BY pos DESC OFFSET $2 LIMIT 1)",
+        [Config.get(:history_limit, 1000)]
+      )
+
+      reply
     end
 
     defp finish(id, _, {:schedule, j}, _),

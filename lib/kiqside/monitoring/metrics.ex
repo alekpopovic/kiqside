@@ -3,10 +3,19 @@ defmodule Kiqside.Metrics do
   alias Kiqside.Config
   alias Kiqside.Storage.Adapter
 
+  defp counts do
+    case Kiqside.Storage.backend() do
+      Kiqside.Storage.RedisBackend ->
+        Adapter.command(["HMGET", Config.key("counts"), "ack", "dead", "schedule"])
+
+      module ->
+        module.counts()
+    end
+  end
+
   def prometheus do
     with {:ok, stats} <- Kiqside.stats(),
-         {:ok, values} <-
-           Adapter.command(["HMGET", Config.key("counts"), "ack", "dead", "schedule"]) do
+         {:ok, values} <- counts() do
       gauges = for key <- [:active, :scheduled, :dead], do: "kiqside_#{key} #{stats[key]}\n"
 
       queues =

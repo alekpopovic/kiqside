@@ -7,6 +7,9 @@ defmodule Kiqside.Storage.ETS do
   def children, do: [__MODULE__]
   def start_link(_), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
+  def history(n), do: transaction({:history, n})
+  def counts, do: transaction({:counts})
+
   defp transaction(op),
     do: GenServer.call(__MODULE__, {Kiqside.Tenant.current(), Kiqside.Config.key(""), op})
 
