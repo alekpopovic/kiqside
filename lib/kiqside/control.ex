@@ -9,15 +9,26 @@ defmodule Kiqside.Control do
 
     Enum.reduce_while(["schedule" | queues], {:error, :not_found}, fn key, _ ->
       case find(key, id, 0) do
-        {:ok, raw} -> {:halt, remove(key, raw)}
+        {:ok, raw} -> {:halt, remove(key, raw, id)}
         {:error, :not_found} = missing -> {:cont, missing}
         error -> {:halt, error}
       end
     end)
   end
 
-  defp remove("schedule", raw), do: Adapter.command(["ZREM", Config.key("schedule"), raw])
-  defp remove(key, raw), do: Adapter.command(["LREM", Config.key(key), 1, raw])
+  @cancel """
+  local removed
+  if KEYS[1]==KEYS[3] then removed=redis.call('ZREM',KEYS[1],ARGV[1])
+  else removed=redis.call('LREM',KEYS[1],1,ARGV[1]) end
+  if removed==1 then redis.call('SET',KEYS[2],'cancelled','EX',ARGV[2]) end
+  return removed
+  """
+  defp remove(key, raw, id),
+    do:
+      Adapter.eval(@cancel, [key, "result:#{id}", "schedule"], [
+        raw,
+        Config.get(:result_ttl, 86400)
+      ])
 
   @replay """
   if not redis.call('LPOS',KEYS[1],ARGV[1]) then return 0 end
