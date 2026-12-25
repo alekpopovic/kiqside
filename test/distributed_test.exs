@@ -1,0 +1,22 @@
+defmodule DistributedTest do
+  use ExUnit.Case
+  alias Kiqside.Config
+  alias Kiqside.Storage.{Adapter, Reservations}
+
+  defp configure(opts) do
+    old = Config.get(:queues, [])
+    Application.put_env(:kiqside, :queues, old ++ [shared: opts])
+    on_exit(fn -> Application.put_env(:kiqside, :queues, old) end)
+    Adapter.command(["LPUSH", Config.key("queue:shared"), "1", "2"])
+  end
+
+  test "global concurrency is released on completion" do
+    configure(concurrency: 4, global_limit: 1)
+    assert :ok = Config.validate!()
+    {:ok, t, "1"} = Reservations.reserve(["shared"])
+    assert {:ok, nil} = Reservations.reserve(["shared"])
+    Reservations.finish(t, :ok)
+    {:ok, t, "2"} = Reservations.reserve(["shared"])
+    Reservations.finish(t, :ok)
+  end
+end

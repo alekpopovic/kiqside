@@ -13,6 +13,11 @@ for _,token in ipairs(tokens) do
     redis.call('LPUSH',queue,ref)
     redis.call('HDEL',KEYS[1],token)
   end
+  local slots=redis.call("HGET",ARGV[#ARGV].."owners",token)
+  if slots then
+    redis.call("SREM",slots,token)
+    redis.call("HDEL",ARGV[#ARGV].."owners",token)
+  end
   redis.call('ZREM',KEYS[2],token)
 end
 redis.call("LTRIM",KEYS[3],0,ARGV[2]-1)

@@ -10,7 +10,9 @@ defmodule Kiqside.Config do
         [{~w(high default low), String.to_integer(System.get_env("KIQSIDE_CONCURRENCY", "5"))}]
 
       queues ->
-        Enum.map(queues, fn {name, n} -> {[to_string(name)], n} end)
+        Enum.map(queues, fn {name, n} ->
+          {[to_string(name)], if(is_list(n), do: Keyword.fetch!(n, :concurrency), else: n)}
+        end)
     end
   end
 
@@ -35,6 +37,7 @@ defmodule Kiqside.Config do
 
   defp validate_queues! do
     names = queues()
+    for q <- names, do: count!(queue_option(q, :global_limit, 1))
     check(:queues, names != [] and names == Enum.uniq(names) and "" not in names)
     Enum.each(groups(), fn {_, n} -> count!(n) end)
 
@@ -66,4 +69,10 @@ defmodule Kiqside.Config do
 
   defp check(_, true), do: :ok
   defp check(key, false), do: raise(ArgumentError, "invalid Kiqside configuration for #{key}")
+
+  def queue_option(queue, key, default) do
+    Enum.find_value(get(:queues, []) || [], default, fn {q, opts} ->
+      if to_string(q) == queue and is_list(opts), do: Keyword.get(opts, key)
+    end)
+  end
 end

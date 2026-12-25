@@ -19,5 +19,10 @@ if ARGV[2]=='schedule' then
   redis.call('HSET',ARGV[#ARGV]..'jobs',ref,ARGV[3])
   redis.call('ZADD',KEYS[4],ARGV[4],ref)
 end
+local slots=redis.call("HGET",prefix.."owners",ARGV[1])
+if slots then
+  redis.call("SREM",slots,ARGV[1])
+  redis.call("HDEL",prefix.."owners",ARGV[1])
+end
 redis.call('ZREM',KEYS[2],ARGV[1])
 return redis.call('HDEL',KEYS[1],ARGV[1])

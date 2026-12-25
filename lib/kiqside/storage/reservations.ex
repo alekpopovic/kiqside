@@ -13,7 +13,12 @@ defmodule Kiqside.Storage.Reservations do
         {to_string(queue), Config.count!(count)}
       end)
 
-    args = [token | Enum.map(queues, &Map.get(limits, &1, 0))]
+    args = [
+      token
+      | Enum.flat_map(queues, fn q ->
+          [Map.get(limits, q, 0), Config.queue_option(q, :global_limit, 0)]
+        end)
+    ]
 
     case Adapter.eval(@reserve, @keys ++ ["paused"] ++ Enum.map(queues, &"queue:#{&1}"), args) do
       {:ok, raw} when is_binary(raw) -> {:ok, token, raw}
