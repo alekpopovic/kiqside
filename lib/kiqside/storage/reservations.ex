@@ -73,4 +73,22 @@ defmodule Kiqside.Storage.Reservations do
       seed | args
     ])
   end
+
+  @acks Adapter.script("""
+        local function ack(ARGV)
+        #{elem(@finish, 1)}
+        end
+        local rows={}
+        for i=4,#ARGV-1 do
+          rows[#rows+1]=ack({ARGV[i],'ack','',0,ARGV[1],ARGV[2],0,ARGV[3],ARGV[#ARGV]})
+        end
+        return rows
+        """)
+  def ack_many(tokens) when is_list(tokens) and length(tokens) in 1..100 do
+    Adapter.eval(@acks, @keys ++ ~w(dead schedule result:), [
+      Config.get(:result_ttl, 86400),
+      Config.get(:dead_limit, 10000),
+      Config.get(:history_limit, 1000) | tokens
+    ])
+  end
 end

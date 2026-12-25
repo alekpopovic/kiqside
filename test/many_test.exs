@@ -6,6 +6,6 @@ defmodule ManyTest do
     Adapter.command(["LPUSH", Kiqside.Config.key("queue:many"), "one", "two"])
     assert {:ok, [[a, "one"], [b, "two"]]} = Reservations.reserve_many(["many"], 5)
     assert a != b
-    for t <- [a, b], do: assert({:ok, 1} = Reservations.finish(t, :ok))
+    assert {:ok, [1, 0, 1]} = Reservations.ack_many([a, a, b])
   end
 end
