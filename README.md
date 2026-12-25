@@ -1,6 +1,6 @@
 # Kiqside
 
-[![Elixir CI](https://github.com/alekpopovic/kiqside/actions/workflows/elixir.yml/badge.svg)](https://github.com/alekpopovic/kiqside/actions/workflows/elixir.yml)
+[![Elixir CI](https://github.com/alekpopovic/kiqside/actions/workflows/ci.yml/badge.svg)](https://github.com/alekpopovic/kiqside/actions/workflows/ci.yml)
 
 Kiqside executes background jobs on Elixir 1.18+ and Redis 7.
 Read the [2.0 operations and migration guide](OPERATIONS.md) before upgrading.
