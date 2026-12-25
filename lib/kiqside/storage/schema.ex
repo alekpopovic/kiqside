@@ -22,6 +22,14 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
         CREATE TABLE IF NOT EXISTS kiqside_events(
           ns text,pos bigserial PRIMARY KEY,entry jsonb NOT NULL);
         CREATE TABLE IF NOT EXISTS kiqside_counts(ns text,status text,n bigint NOT NULL,PRIMARY KEY(ns,status));
+      CREATE INDEX IF NOT EXISTS kiq_ready ON kiqside_jobs(ns,queue,pos) WHERE state='ready';
+      CREATE INDEX IF NOT EXISTS kiq_due ON kiqside_jobs(ns,available) WHERE state='scheduled';
+      CREATE INDEX IF NOT EXISTS kiq_active ON kiqside_jobs(ns,expires) WHERE state='active';
+      CREATE UNIQUE INDEX IF NOT EXISTS kiq_lease ON kiqside_jobs(ns,lease) WHERE lease IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS kiq_dead ON kiqside_jobs(ns,pos DESC) WHERE state='dead';
+      CREATE INDEX IF NOT EXISTS kiq_wait ON kiqside_jobs USING gin(waiting);
+      CREATE INDEX IF NOT EXISTS kiq_expired ON kiqside_results(ns,expires);
+      CREATE INDEX IF NOT EXISTS kiq_history ON kiqside_events(ns,pos DESC);
       END $ks$
       """
     end
