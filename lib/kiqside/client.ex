@@ -1,7 +1,7 @@
 defmodule Kiqside.Client do
   @moduledoc false
   alias Kiqside.Job
-  alias Kiqside.Storage.Redis
+  alias Kiqside.Storage.Adapter
 
   def enqueue(worker, args, opts \\ []), do: submit(worker, args, opts, nil)
 
@@ -34,7 +34,7 @@ defmodule Kiqside.Client do
          job = %{job | scheduled_at: at},
          {:ok, json} <- Jason.encode(job),
          {:ok, 1} <-
-           Redis.eval(@insert, ["queue:#{job.queue}", "schedule", slot || unique(job)], [
+           Adapter.eval(@insert, ["queue:#{job.queue}", "schedule", slot || unique(job)], [
              json,
              at || "",
              job.unique_for
@@ -75,7 +75,7 @@ defmodule Kiqside.Client do
          {:ok, all} <- append_callback(pairs, callback),
          keys = Enum.flat_map(all, fn {job, _} -> ["queue:#{job.queue}", unique(job)] end),
          args = Enum.flat_map(all, fn {job, json} -> [job.unique_for, json] end),
-         {:ok, 1} <- Redis.eval(@bulk, keys, args) do
+         {:ok, 1} <- Adapter.eval(@bulk, keys, args) do
       jobs = Enum.map(all, &elem(&1, 0))
       Enum.each(jobs, &Kiqside.Telemetry.emit(:enqueue, &1))
       {:ok, jobs}

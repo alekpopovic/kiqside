@@ -1,14 +1,14 @@
 defmodule Kiqside.Executor do
   @moduledoc false
   alias Kiqside.Config
-  alias Kiqside.Storage.Redis
+  alias Kiqside.Storage.Adapter
 
   def run(%{depends_on: []} = job), do: perform(job)
 
   def run(job) do
     keys = Enum.map(job.depends_on, &Config.key("result:#{&1}"))
 
-    case Redis.command(["MGET" | keys]) do
+    case Adapter.command(["MGET" | keys]) do
       {:ok, results} -> check(job, results)
       {:error, _} -> {:snooze, 5}
     end

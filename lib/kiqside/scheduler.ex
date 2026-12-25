@@ -2,7 +2,7 @@ defmodule Kiqside.Scheduler do
   @moduledoc false
   use GenServer
   alias Kiqside.Config
-  alias Kiqside.Storage.Redis
+  alias Kiqside.Storage.Adapter
   def start_link(_), do: GenServer.start_link(__MODULE__, nil)
   @impl true
   def init(nil), do: {:ok, nil, 0}
@@ -23,5 +23,5 @@ defmodule Kiqside.Scheduler do
   end
   return #jobs
   """
-  def promote, do: Redis.eval(@promote, ~w(schedule dead), [Config.key("queue:")])
+  def promote, do: Adapter.eval(@promote, ~w(schedule dead), [Config.key("queue:")])
 end

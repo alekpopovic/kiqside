@@ -1,7 +1,7 @@
 defmodule Kiqside.Storage.Reservations do
   @moduledoc false
   alias Kiqside.Config
-  alias Kiqside.Storage.Redis
+  alias Kiqside.Storage.Adapter
   @keys ~w(active expires)
   @reserve """
   for i=4,#KEYS do
@@ -30,7 +30,7 @@ defmodule Kiqside.Storage.Reservations do
 
     args = [token | Enum.map(queues, &Map.get(limits, &1, 0))]
 
-    case Redis.eval(@reserve, @keys ++ ["paused"] ++ Enum.map(queues, &"queue:#{&1}"), args) do
+    case Adapter.eval(@reserve, @keys ++ ["paused"] ++ Enum.map(queues, &"queue:#{&1}"), args) do
       {:ok, raw} when is_binary(raw) -> {:ok, token, raw}
       other -> other
     end
@@ -56,5 +56,5 @@ defmodule Kiqside.Storage.Reservations do
     do: finish(token, "schedule", Jason.encode!(job), job.scheduled_at)
 
   defp finish(token, action, raw, at),
-    do: Redis.eval(@finish, @keys ++ ~w(dead schedule result:), [token, action, raw, at])
+    do: Adapter.eval(@finish, @keys ++ ~w(dead schedule result:), [token, action, raw, at])
 end

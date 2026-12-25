@@ -2,7 +2,7 @@ defmodule Kiqside.Control do
   @moduledoc false
   alias Kiqside.Config
   alias Kiqside.Job
-  alias Kiqside.Storage.Redis
+  alias Kiqside.Storage.Adapter
 
   def cancel(id) when is_binary(id) do
     queues = Enum.map(Config.queues(), &"queue:#{&1}")
@@ -16,8 +16,8 @@ defmodule Kiqside.Control do
     end)
   end
 
-  defp remove("schedule", raw), do: Redis.command(["ZREM", Config.key("schedule"), raw])
-  defp remove(key, raw), do: Redis.command(["LREM", Config.key(key), 1, raw])
+  defp remove("schedule", raw), do: Adapter.command(["ZREM", Config.key("schedule"), raw])
+  defp remove(key, raw), do: Adapter.command(["LREM", Config.key(key), 1, raw])
 
   @replay """
   if not redis.call('LPOS',KEYS[1],ARGV[1]) then return 0 end
@@ -36,14 +36,14 @@ defmodule Kiqside.Control do
           scheduled_at: nil
       }
 
-      Redis.eval(@replay, ["dead", "queue:#{job.queue}"], [raw, Jason.encode!(updated)])
+      Adapter.eval(@replay, ["dead", "queue:#{job.queue}"], [raw, Jason.encode!(updated)])
     end
   end
 
   defp find(key, id, offset) do
     cmd = if key == "schedule", do: "ZRANGE", else: "LRANGE"
 
-    with {:ok, rows} <- Redis.command([cmd, Config.key(key), offset, offset + 99]) do
+    with {:ok, rows} <- Adapter.command([cmd, Config.key(key), offset, offset + 99]) do
       case Enum.find(rows, &match?({:ok, %{"id" => ^id}}, Jason.decode(&1))) do
         nil when length(rows) == 100 -> find(key, id, offset + 100)
         nil -> {:error, :not_found}

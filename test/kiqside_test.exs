@@ -126,4 +126,17 @@ defmodule KiqsideTest do
     assert job.queue == "emails"
     assert {:ok, 1} = Kiqside.cancel(job.id)
   end
+
+  defmodule Offline do
+    @behaviour Kiqside.Storage.Adapter
+    def children, do: []
+    def command(_), do: {:error, :offline}
+  end
+
+  test "storage errors propagate without reporting a successful submission" do
+    Application.put_env(:kiqside, :adapter, Offline)
+    on_exit(fn -> Application.delete_env(:kiqside, :adapter) end)
+    assert {:error, :offline} = Probe.enqueue(["offline"])
+    assert {:error, :offline} = Kiqside.stats()
+  end
 end

@@ -1,13 +1,13 @@
 defmodule Kiqside.Queues do
   @moduledoc false
   alias Kiqside.Config
-  alias Kiqside.Storage.Redis
+  alias Kiqside.Storage.Adapter
   def pause(queue), do: change("SADD", to_string(queue))
   def resume(queue), do: change("SREM", to_string(queue))
 
   defp change(cmd, queue) do
     if queue in Config.queues() do
-      Redis.command([cmd, Config.key("paused"), Config.key("queue:#{queue}")])
+      Adapter.command([cmd, Config.key("paused"), Config.key("queue:#{queue}")])
     else
       {:error, :unknown_queue}
     end
@@ -24,7 +24,7 @@ defmodule Kiqside.Queues do
     names = Config.queues()
     keys = ~w(active schedule dead paused) ++ Enum.map(names, &"queue:#{&1}")
 
-    with {:ok, [active, scheduled, dead | rows]} <- Redis.eval(@stats, keys, []) do
+    with {:ok, [active, scheduled, dead | rows]} <- Adapter.eval(@stats, keys, []) do
       queues =
         Enum.zip_with(names, rows, fn name, [count, paused] ->
           %{name: name, size: count, paused: paused == 1}

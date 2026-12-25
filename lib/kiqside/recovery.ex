@@ -2,7 +2,7 @@ defmodule Kiqside.Recovery do
   @moduledoc false
   use GenServer
   alias Kiqside.Config
-  alias Kiqside.Storage.Redis
+  alias Kiqside.Storage.Adapter
   def start_link(_), do: GenServer.start_link(__MODULE__, nil)
   @impl true
   def init(nil), do: {:ok, nil, 0}
@@ -27,5 +27,5 @@ defmodule Kiqside.Recovery do
   end
   return #tokens
   """
-  def recover, do: Redis.eval(@recover, ~w(active expires dead), [Config.key("queue:")])
+  def recover, do: Adapter.eval(@recover, ~w(active expires dead), [Config.key("queue:")])
 end
