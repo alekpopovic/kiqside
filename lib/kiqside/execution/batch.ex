@@ -31,14 +31,28 @@ defmodule Kiqside.Batch do
 
   @impl true
   def handle_call({key, value}, from, state) do
-    if not Map.has_key?(state, key), do: Process.send_after(self(), {:flush, key}, 1)
-    {:noreply, Map.update(state, key, [{from, value}], &[{from, value} | &1])}
+    {timer, rows} =
+      Map.get_lazy(state, key, fn ->
+        {Process.send_after(self(), {:flush, key}, 1), []}
+      end)
+
+    entries = [{from, value} | rows]
+
+    if length(entries) >= Config.get(:batch_size, 1) and Process.cancel_timer(timer) != false do
+      flush(key, entries, Map.delete(state, key))
+    else
+      {:noreply, Map.put(state, key, {timer, entries})}
+    end
   end
 
   @impl true
-  def handle_info({:flush, {tenant, op} = key}, state) do
+  def handle_info({:flush, key}, state) do
+    {{_, rows}, next} = Map.pop!(state, key)
+    flush(key, rows, next)
+  end
+
+  defp flush({tenant, op}, rows, next) do
     Tenant.bind(tenant)
-    {rows, next} = Map.pop!(state, key)
 
     rows
     |> Enum.reverse()
