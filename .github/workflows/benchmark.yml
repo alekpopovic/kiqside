@@ -1,0 +1,29 @@
+name: Queue benchmark
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '10 3 * * 1'
+permissions:
+  contents: read
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: '1.19'
+          otp-version: '28'
+      - run: mix deps.get
+      - shell: bash
+        run: mix run --no-start bench/load.exs 5000 | tee load.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: load
+          path: load.txt
