@@ -59,19 +59,29 @@ end
 initial = info.()
 start = System.monotonic_time(:microsecond)
 
-1..count
-|> Enum.chunk_every(250)
-|> Task.async_stream(
-  fn chunk ->
-    {:ok, _} =
-      KiqsideBench.enqueue_bulk(Enum.map(chunk, &[&1, System.monotonic_time(:microsecond)]))
+pace = String.to_integer(System.get_env("RATE", "0"))
 
-    :ok
-  end,
-  timeout: 30_000,
-  max_concurrency: 4
-)
-|> Enum.each(fn {:ok, :ok} -> :ok end)
+if pace > 0 do
+  for i <- 1..count do
+    due = start + div((i - 1) * 1_000_000, pace)
+    Process.sleep(max(0, div(due - System.monotonic_time(:microsecond), 1000)))
+    {:ok, _} = KiqsideBench.enqueue([i, System.monotonic_time(:microsecond)])
+  end
+else
+  1..count
+  |> Enum.chunk_every(250)
+  |> Task.async_stream(
+    fn chunk ->
+      {:ok, _} =
+        KiqsideBench.enqueue_bulk(Enum.map(chunk, &[&1, System.monotonic_time(:microsecond)]))
+
+      :ok
+    end,
+    timeout: 30_000,
+    max_concurrency: 4
+  )
+  |> Enum.each(fn {:ok, :ok} -> :ok end)
+end
 
 submitted = System.monotonic_time(:microsecond)
 
@@ -110,6 +120,7 @@ sorted = Enum.sort(latencies)
 
 report = %{
   jobs: count,
+  rate: pace,
   queue_latency_us:
     Map.new([50, 95, 99], fn p ->
       {p, Enum.at(sorted, ceil(count * p / 100) - 1)}
@@ -132,6 +143,7 @@ if output = System.get_env("REPORT"), do: File.write!(output, Jason.encode!(repo
 
 if baseline = System.get_env("BASELINE") do
   old = Jason.decode!(File.read!(baseline))
+  true = Map.get(old, "rate", 0) == pace
   true = old["jobs"] == report.jobs
 
   if report.jobs_per_second < old["jobs_per_second"] * 0.8 or
