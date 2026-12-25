@@ -24,6 +24,18 @@ defmodule FlowTest do
     assert {:error, :not_found} = Kiqside.Tenant.run("west", fn -> Flow.get(id) end)
   end
 
+  test "failed admission leaves no definition or index entry" do
+    Kiqside.Tenant.bind("atomic")
+    Application.put_env(:kiqside, :tenant_limits, %{"atomic" => 1})
+    on_exit(fn -> Application.delete_env(:kiqside, :tenant_limits) end)
+
+    assert {:error, {:submission, id, :overloaded}} =
+             Flow.start([{"x", Work, [], []}, {"y", Work, [], []}])
+
+    assert {:error, :not_found} = Flow.get(id)
+    assert {:ok, []} = Flow.list()
+  end
+
   test "pause defers pending work across processor restarts" do
     Kiqside.pause(:emails)
     on_exit(fn -> Kiqside.resume(:emails) end)

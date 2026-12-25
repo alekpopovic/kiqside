@@ -61,9 +61,18 @@ defmodule Kiqside.Storage.RedisBackend do
     ])
   end
 
-  def enqueue(rows) do
+  def enqueue(rows), do: commit(rows, [])
+
+  def commit(rows, changes) do
     keys = Enum.flat_map(rows, fn {job, _, key, _} -> ["queue:#{job.queue}", key] end)
     args = Enum.flat_map(rows, fn {_, raw, _, ttl} -> [ttl, raw] end)
-    Adapter.eval(@bulk, keys, args ++ [Kiqside.Admission.limit()])
+
+    Adapter.eval(
+      @bulk,
+      keys,
+      args ++
+        [Kiqside.Admission.limit()] ++
+        Enum.flat_map(changes, fn {k, old, v} -> [k, old || "", v] end)
+    )
   end
 end

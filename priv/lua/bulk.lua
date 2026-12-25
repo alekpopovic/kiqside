@@ -1,3 +1,7 @@
+local meta=ARGV[#ARGV]..'meta'
+for i=#KEYS+2,#ARGV-1,3 do
+  if (redis.call('HGET',meta,ARGV[i]) or '')~=ARGV[i+1] then return -2 end
+end
 local limit=tonumber(ARGV[#KEYS+1]) or 0
 if limit>0 and redis.call('HLEN',ARGV[#ARGV]..'jobs')+redis.call('HLEN',ARGV[#ARGV]..'active')+#KEYS/2>limit then return -1 end
 -- Preflight the entire group. A Lua runtime error does not roll back previous writes.
@@ -40,5 +44,8 @@ for i=1,#KEYS,2 do
   if count>0 then redis.call('HSET',prefix..'waiting',refs[i],count)
   else redis.call('LPUSH',KEYS[i],refs[i]) end
   if tonumber(ARGV[i])>0 then redis.call('SET',KEYS[i+1],'1','EX',ARGV[i]) end
+end
+for i=#KEYS+2,#ARGV-1,3 do
+  redis.call('HSET',meta,ARGV[i],ARGV[i+2])
 end
 return 1

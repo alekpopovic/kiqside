@@ -73,12 +73,15 @@ defmodule Kiqside.Flow do
 
     default = %{"id" => id, "version" => 0, "steps" => [], "state" => "running"}
 
-    with {:ok, flow} <- Meta.update("flow:" <> id, default, &extend(&1, entries, version)),
-         {:ok, _} <-
-           Meta.update("flows", [], fn ids ->
-             {:ok, Enum.take([id | List.delete(ids, id)], 1000)}
-           end),
-         {:ok, _} <- Client.submit_group(rows) do
+    key = "flow:" <> id
+
+    with {:ok, old} <- Meta.fetch(key),
+         {:ok, flow} <- extend(if(old, do: Jason.decode!(old), else: default), entries, version),
+         {:ok, index} <- Meta.fetch("flows"),
+         ids = if(index, do: Jason.decode!(index), else: []),
+         recent = Enum.take([id | List.delete(ids, id)], 1000),
+         changes = [{key, old, Jason.encode!(flow)}, {"flows", index, Jason.encode!(recent)}],
+         {:ok, _} <- Client.submit_group(rows, changes) do
       event(id, "submitted", %{"version" => flow["version"]})
       {:ok, Map.take(flow, ~w(id version))}
     else

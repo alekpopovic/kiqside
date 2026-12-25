@@ -32,7 +32,7 @@ defmodule Kiqside.Storage.State do
       "rates" => %{}
     }
 
-  def run(state, op, now) when elem(op, 0) not in [:recover, :enqueue, :value, :results],
+  def run(state, op, now) when elem(op, 0) not in [:recover, :commit, :enqueue, :value, :results],
     do: step(state, op, now)
 
   def run(state, op, now) do
@@ -42,6 +42,21 @@ defmodule Kiqside.Storage.State do
       |> Map.update!("results", &Map.reject(&1, fn {_, [_, _, expires]} -> expires <= now end))
 
     step(s, op, now)
+  end
+
+  defp step(s, {:commit, rows, changes}, now) do
+    if Enum.all?(changes, fn {k, old, _} -> s["meta"][k] == old end) do
+      case if(rows == [], do: {{:ok, 1}, s}, else: step(s, {:enqueue, rows}, now)) do
+        {{:ok, 1}, next} ->
+          meta = Enum.reduce(changes, next["meta"], fn {k, _, v}, m -> Map.put(m, k, v) end)
+          {{:ok, 1}, %{next | "meta" => meta}}
+
+        other ->
+          other
+      end
+    else
+      {{:error, :conflict}, s}
+    end
   end
 
   defp step(s, {:enqueue, rows}, now) do

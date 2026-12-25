@@ -40,6 +40,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
     def history(n), do: transaction({:history, n})
     def counts, do: transaction({:counts})
 
+    def commit(rows, changes), do: transaction({:commit, rows, changes})
     def metadata(op), do: transaction(op)
     def active, do: transaction({:active})
     def dead, do: transaction({:dead})
@@ -59,6 +60,14 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
          List.flatten(
            rows("SELECT raw FROM kiqside_jobs WHERE ns=$1 AND state='active' LIMIT 100")
          )}
+
+    defp perform({:commit, rows, changes}) do
+      Enum.each(changes, fn {k, old, v} ->
+        if perform({:put, k, old, v}) != {:ok, 1}, do: repo().rollback(:conflict)
+      end)
+
+      if rows == [], do: {:ok, 1}, else: perform({:enqueue, rows})
+    end
 
     defp perform({:get, k}),
       do:

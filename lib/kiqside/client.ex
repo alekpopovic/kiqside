@@ -55,11 +55,11 @@ defmodule Kiqside.Client do
 
   def enqueue_batch(_, _, _, _), do: {:error, :invalid_batch}
 
-  def submit_group(all) do
+  def submit_group(all, changes \\ []) do
     rows = Enum.map(all, fn {job, json} -> {job, json, unique(job), job.unique_for} end)
     jobs = Enum.map(all, &elem(&1, 0))
 
-    case Kiqside.Testing.dispatch(jobs, fn -> Kiqside.Admission.submit(rows) end) do
+    case Kiqside.Testing.dispatch(jobs, fn -> Kiqside.Admission.submit(rows, changes) end) do
       {:ok, 1} ->
         jobs |> Enum.map(& &1.queue) |> Enum.uniq() |> Enum.each(&signal_queue/1)
         Enum.each(jobs, &Kiqside.Telemetry.emit(:enqueue, &1))

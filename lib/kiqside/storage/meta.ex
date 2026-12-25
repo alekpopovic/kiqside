@@ -28,7 +28,7 @@ defmodule Kiqside.Storage.Meta do
     end
   end
 
-  defp fetch(k) do
+  def fetch(k) do
     case Storage.backend() do
       Storage.RedisBackend -> Adapter.command(["HGET", Config.key("meta"), k])
       backend -> backend.metadata({:get, k})

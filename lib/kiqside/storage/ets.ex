@@ -7,6 +7,7 @@ defmodule Kiqside.Storage.ETS do
   def children, do: [__MODULE__]
   def start_link(_), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
+  def commit(rows, changes), do: transaction({:commit, rows, changes})
   def metadata(op), do: transaction(op)
   def active, do: transaction({:active})
   def dead, do: transaction({:dead})
