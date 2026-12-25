@@ -1,0 +1,18 @@
+services:
+  worker:
+    image: ${KIQSIDE_IMAGE:?Supply the host release image}
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 90s
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      REDIS_URL: ${REDIS_URL:?Set a managed Redis URL}
+      KIQSIDE_CONCURRENCY: "8"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "2"
