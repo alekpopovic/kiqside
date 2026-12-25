@@ -4,6 +4,21 @@ defmodule Kiqside.Insights do
   alias Kiqside.Storage.Adapter
 
   def snapshot do
+    case Kiqside.Storage.backend() do
+      Kiqside.Storage.RedisBackend ->
+        redis()
+
+      b ->
+        with {:ok, jobs} <- b.active(), {:ok, audit} <- Kiqside.Storage.Meta.read("audit", []) do
+          active = for j <- jobs, do: Map.take(Jason.decode!(j), ~w(id queue worker depends_on))
+          %{active: active, redis_bytes: nil, audit: Enum.take(audit, 50)}
+        else
+          _ -> %{active: [], redis_bytes: nil, audit: []}
+        end
+    end
+  end
+
+  defp redis do
     prefix = Config.key("")
 
     case Adapter.pipeline([
@@ -64,6 +79,16 @@ defmodule Kiqside.Insights do
         actor: actor
       })
 
+    if Kiqside.Storage.backend() == Kiqside.Storage.RedisBackend do
+      record(raw)
+    else
+      Kiqside.Storage.Meta.update("audit", [], fn old ->
+        {:ok, Enum.take([Jason.decode!(raw) | old], Config.get(:audit_limit, 1000))}
+      end)
+    end
+  end
+
+  defp record(raw) do
     Adapter.eval(
       "redis.call('LPUSH',KEYS[1],ARGV[1]);return redis.call('LTRIM',KEYS[1],0,ARGV[2]-1)",
       ["audit"],

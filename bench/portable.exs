@@ -27,3 +27,8 @@ end
 
 {:ok, %{storage: :up}} = Kiqside.health()
 IO.puts("ETS workflow complete without Redis")
+{:ok, _} = Kiqside.Insights.audit("test", "job", "ok", "probe")
+%{audit: [_]} = Kiqside.Insights.snapshot()
+{:ok, []} = Kiqside.Nodes.list()
+{:ok, _} = Kiqside.History.list()
+{:ok, _} = Kiqside.Metrics.prometheus()

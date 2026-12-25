@@ -43,7 +43,12 @@ defmodule Kiqside.Nodes do
     end
   end
 
-  def list, do: query("", "")
+  def list,
+    do:
+      if(Kiqside.Storage.backend() == Kiqside.Storage.RedisBackend,
+        do: query("", ""),
+        else: {:ok, []}
+      )
 
   defp query(id, json) do
     with {:ok, rows} <- Adapter.eval(@script, ~w(nodes node_data), [id, json]),
