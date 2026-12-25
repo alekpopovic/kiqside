@@ -18,3 +18,15 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "More than five terminal failures in ten minutes"
+      - alert: KiqsideHighWait
+        expr: kiqside_head_age_seconds > 60
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Next job on {{ $labels.queue }} is over one minute old"
+      - alert: KiqsideAvailabilityBudget
+        expr: avg_over_time(up{job="kiqside"}[24h]) < 0.999
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Collector availability is below the daily 99.9% target"
