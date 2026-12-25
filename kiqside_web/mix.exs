@@ -13,6 +13,10 @@ defmodule KiqsideWeb.MixProject do
   end
 
   defp kiqside do
-    if Mix.env() == :prod, do: {:kiqside, "~> 1.0"}, else: {:kiqside, path: ".."}
+    if Mix.env() == :prod or not File.exists?(Path.expand("../lib/kiqside.ex", __DIR__)) do
+      {:kiqside, "~> 1.0"}
+    else
+      {:kiqside, path: ".."}
+    end
   end
 end
