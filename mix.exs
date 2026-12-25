@@ -5,6 +5,12 @@ defmodule Kiqside.MixProject do
     [
       app: :kiqside,
       version: "0.4.0",
+      name: "Kiqside",
+      description:
+        "Redis-backed background jobs for Elixir with leased execution, retries and scheduling",
+      source_url: "https://github.com/alekpopovic/kiqside",
+      docs: [main: "readme", extras: ["README.md"]],
+      package: [licenses: ["MIT"], links: %{"GitHub" => "https://github.com/alekpopovic/kiqside"}],
       test_coverage: [summary: [threshold: 60]],
       elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,
@@ -23,6 +29,7 @@ defmodule Kiqside.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
+      {:ex_doc, "~> 0.38", only: :dev, runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:crontab, "~> 1.1.14"},

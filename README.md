@@ -2,64 +2,158 @@
 
 [![Elixir CI](https://github.com/alekpopovic/kiqside/actions/workflows/elixir.yml/badge.svg)](https://github.com/alekpopovic/kiqside/actions/workflows/elixir.yml)
 
-Sidekiq-like Job Processing Library for Elixir
+Kiqside executes background jobs on Elixir 1.18+ and standalone Redis 7.
+It uses supervised tasks, leased reservations and JSON payloads. Design workers
+for **at-least-once execution**. An interrupted acknowledgement can cause a replay.
 
 ## Installation
 
-If [available in Hex](https://hex.pm/docs/publish), the package can be installed
-by adding `kiqside` to your list of dependencies in `mix.exs`:
+Add the repository to your dependencies and pin the commit for deployment.
 
 ```elixir
-def deps do
-  [
-    {:kiqside, "~> 0.1.0"}
-  ]
-end
+{:kiqside, github: "alekpopovic/kiqside"}
 ```
 
-This implementation provides a complete background job processing system similar to Ruby's Sidekiq gem, built with Elixir and Redis.
+Start Redis, run `mix deps.get` and configure the application before boot.
+Kiqside starts its own supervision tree. The default Redis URL is
+`redis://localhost:6379`. By default five processors share queues in strict
+priority order (`high`, `default`, `low`). Set `KIQSIDE_CONCURRENCY` to
+change the shared count. A saturated high queue can starve lower queues.
 
-## Key Features:
-
-- Job Queuing: Enqueue jobs immediately or schedule them for future execution
-- Multiple Queues: Support for different queue priorities (default, high, low)
-- Retry Logic: Automatic retry with exponential backoff for failed jobs
-- Dead Letter Queue: Failed jobs that exceed retry limits are moved to a dead queue
-- Concurrent Processing: Configurable number of worker processes
-- Worker Behavior: Simple behavior pattern for defining job handlers
-
-## Main Components:
-
-- Kiqside.Job: Struct representing a background job with metadata
-- Kiqside.Client: Interface for enqueuing jobs
-- Kiqside.Worker: Behavior module for defining job handlers
-- Kiqside.Processor: GenServer that polls Redis and executes jobs
-- Kiqside.Supervisor: Manages multiple processor instances for concurrency
-
-## Usage Example:
+## Example
 
 ```elixir
-# Define a worker
 defmodule MyApp.EmailWorker do
-  use Kiqside.Worker
-  
-  def perform([email, subject, body]) do
-    # Send email logic here
-    :ok
+  use Kiqside.Worker, queue: :emails, max_retries: 5, timeout: 30_000
+
+  @impl true
+  def perform([user_id]) do
+    MyApp.Mailer.send_welcome_once(user_id)
   end
 end
-
-# Enqueue jobs
-Kiqside.enqueue(MyApp.EmailWorker, ["user@example.com", "Hello", "World"])
-Kiqside.enqueue_in(MyApp.EmailWorker, ["user@example.com", "Reminder", "Text"], 3600)
 ```
 
-## Configuration:
-- Set REDIS_URL environment variable (defaults to redis://localhost:6379) 
-- Set KIQSIDE_CONCURRENCY to control number of worker processes (defaults to 5)
+In the host application's `config/runtime.exs`, configure the emails queue.
+Explicit queues each have their own processor count and replace the shared list.
 
-## Redis Data Structures:
-- queue:<name>: Lists for job queues 
-- schedule: Sorted set for scheduled/delayed jobs 
-- dead: List for jobs that failed all retries
+```elixir
+import Config
 
+config :kiqside,
+  redis_url: System.get_env("REDIS_URL", "redis://localhost:6379"),
+  namespace: "myapp:jobs",
+  queues: [default: 5, emails: 2],
+  workers: [MyApp.EmailWorker],
+  pool_size: 4,
+  rate_limits: [emails: 10],
+  max_retries: 3,
+  timeout: 30_000,
+  shutdown_timeout: 15_000
+```
+
+Use the same namespace, queues and worker modules on every node. Configure
+`workers` explicitly for releases so worker module names exist after a cold
+start. Without the list, existing modules implementing Kiqside.Worker are
+accepted. Restrict access to Redis to trusted producers and consumers.
+
+```elixir
+alias MyApp.EmailWorker
+{:ok, job} = EmailWorker.enqueue([123], unique_for: 60)
+{:ok, later} = EmailWorker.enqueue_in([124], 3600)
+Kiqside.cancel(later.id)
+EmailWorker.enqueue_at([125], DateTime.add(DateTime.utc_now(), 120))
+EmailWorker.enqueue_bulk([[126], [127]])
+EmailWorker.enqueue([128], depends_on: [job.id])
+Kiqside.enqueue_batch(EmailWorker, [[129], [130]], {EmailWorker, [131]})
+```
+
+Pass lists of JSON values. Map keys and atoms become strings. Per-call options
+override worker defaults. Use `queue` to route a job. The `priority` option is a
+queue alias when no queue is set. Unknown queues are rejected. Use `tags` (list)
+and `metadata` (map) for optional context. Keep payloads and failure reasons
+free of secrets.
+
+## Execution and scheduling
+
+* Return `:ok` to acknowledge. Exceptions, timeouts, invalid returns and
+  `{:error, reason}` retry with exponential backoff starting at two seconds,
+  with jitter and a one-hour cap. Exhausted jobs enter the dead list.
+* `{:retry, seconds}` consumes a retry. `{:snooze, seconds}` defers without
+  consuming one. `{:discard, reason}` moves a job directly to the dead list.
+* Timeouts and shutdown budgets are milliseconds. The maximum timeout is one
+  day. On shutdown each processor waits up to its own remaining budget.
+  Redis reservations expire five seconds after the configured job timeout.
+  Recovery checks every second. Keep host and Redis clocks synchronized.
+* `unique_for` is a window in seconds from submission, keyed by the JSON
+  encoding of worker, queue and arguments. Duplicates return
+  `{:error, :duplicate}`. Completion and cancellation leave the window intact.
+  Bulk requests accept 1–1000 jobs and reject the entire group on duplicate.
+* Dependency IDs are scoped to the namespace. A failed prerequisite sends the
+  dependent job to the dead list. Missing results are checked again after one
+  second. Results expire after 24 hours and unresolved dependencies expire
+  after 24 hours from submission. Use this feature for short workflows.
+  Batch submission returns the success callback as the last job.
+* Rate limits count reservations in one-second fixed windows across nodes.
+  Boundary bursts are possible. Cron expressions use UTC and five fields.
+  Each matching minute is deduplicated across nodes. Missed minutes during
+  downtime are skipped. Cron uses its own uniqueness window.
+
+```elixir
+config :kiqside, cron: [{"0 9 * * 1-5", MyApp.EmailWorker, [123], []}]
+```
+
+## Operations
+
+```elixir
+Kiqside.pause(:emails)
+Kiqside.stats()
+Kiqside.resume(:emails)
+Kiqside.retry_dead(job_id)
+```
+
+Pause prevents new reservations. Cancellation and manual replay scan Redis in
+pages and are best effort under concurrent changes. Only a result of
+`{:ok, 1}` confirms removal or replay. Inspect dead entries with Redis
+`LRANGE <namespace>:dead 0 9`. Plan retention for this list. An optional
+[LiveView dashboard](https://github.com/alekpopovic/kiqside/tree/main/kiqside_web)
+displays counts without job arguments.
+
+Telemetry events use `[:kiqside, :job, event]` for `:enqueue`, `:start`,
+`:stop`, `:reschedule` and `:dead`. The first two report count, the others
+report duration in native units. Metadata includes id, worker, queue and retry_count.
+
+## Deployment and upgrade
+
+Use durable Redis persistence and a no-eviction policy. Lua scripts require a
+single Redis server with permission to run EVAL. Redis Cluster is unsupported.
+A Redis outage during submission can leave the outcome unknown. Downstream
+side effects need their own idempotency key. Monitor dead jobs and queue depth.
+
+Version 0.1 used unprefixed keys. Stop old producers and consumers before
+migration. Back up Redis, inspect the old `queue:*`, `schedule` and `dead`
+keys, and migrate only this application's keys into an empty namespace.
+The default prefix is `kiqside:`. Confirm queue names and worker modules
+before restarting. Old payloads receive the new field defaults on decode.
+
+## Development
+
+Use an isolated Redis database. Tests select a fresh namespace per run.
+
+```sh
+mix deps.get
+mix format --check-formatted
+MIX_ENV=test mix compile --warnings-as-errors
+mix test --cover
+mix credo --strict
+MIX_ENV=test mix dialyzer
+mix docs
+MIX_ENV=test mix run --no-start bench/load.exs 5000
+```
+
+The load script uses four producers and five processors. It verifies IDs,
+drained queues and duplicates for trivial jobs. Measure your own workload
+before selecting concurrency.
+
+## License
+
+MIT. See LICENSE.
