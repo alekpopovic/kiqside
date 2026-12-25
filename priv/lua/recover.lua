@@ -5,7 +5,12 @@ for _,token in ipairs(tokens) do
   if raw then
     local ok,j=pcall(cjson.decode,raw)
     local queue=ok and type(j)=='table' and type(j.queue)=='string' and ARGV[1]..j.queue or KEYS[3]
-    redis.call('LPUSH',queue,raw)
+    local ref=raw
+    if ok and type(j)=='table' and type(j.id)=='string' and queue~=KEYS[3] then
+      ref='@'..j.id
+      redis.call('HSET',ARGV[#ARGV]..'jobs',ref,raw)
+    end
+    redis.call('LPUSH',queue,ref)
     redis.call('HDEL',KEYS[1],token)
   end
   redis.call('ZREM',KEYS[2],token)

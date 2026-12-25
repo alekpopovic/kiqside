@@ -1,5 +1,12 @@
-local removed
-if KEYS[1]==KEYS[3] then removed=redis.call('ZREM',KEYS[1],ARGV[1])
-else removed=redis.call('LREM',KEYS[1],1,ARGV[1]) end
-if removed==1 then redis.call('SET',KEYS[2],'cancelled','EX',ARGV[2]) end
+local raw=redis.call('HGET',KEYS[1],ARGV[1])
+if not raw then return 0 end
+local removed=redis.call('ZREM',KEYS[2],ARGV[1])
+if removed==0 then
+  local queue=ARGV[#ARGV]..'queue:'..cjson.decode(raw).queue
+  removed=redis.call('LREM',queue,1,ARGV[1])
+end
+if removed==1 then
+  redis.call('HDEL',KEYS[1],ARGV[1])
+  redis.call('SET',KEYS[3],'cancelled','EX',ARGV[2])
+end
 return removed

@@ -4,26 +4,25 @@ defmodule Kiqside.Control do
   alias Kiqside.Job
   alias Kiqside.Storage.Adapter
 
-  def cancel(id) when is_binary(id) do
-    queues = Enum.map(Config.queues(), &"queue:#{&1}")
-
-    Enum.reduce_while(["schedule" | queues], {:error, :not_found}, fn key, _ ->
-      case find(key, id, 0) do
-        {:ok, raw} -> {:halt, remove(key, raw, id)}
-        {:error, :not_found} = missing -> {:cont, missing}
-        error -> {:halt, error}
-      end
-    end)
-  end
-
   @external_resource Path.expand("../../priv/lua/cancel.lua", __DIR__)
   @cancel File.read!(hd(@external_resource))
-  defp remove(key, raw, id),
-    do:
-      Adapter.eval(@cancel, [key, "result:#{id}", "schedule"], [
-        raw,
-        Config.get(:result_ttl, 86_400)
-      ])
+  def cancel(id) when is_binary(id) do
+    case Adapter.eval(@cancel, ["jobs", "schedule", "result:#{id}"], [
+           "@" <> id,
+           Config.get(:result_ttl, 86_400)
+         ]) do
+      {:ok, 0} -> {:error, :not_found}
+      result -> result
+    end
+  end
+
+  def pending(id) when is_binary(id) do
+    case Adapter.command(["HGET", Config.key("jobs"), "@" <> id]) do
+      {:ok, nil} -> {:error, :not_found}
+      {:ok, raw} -> Job.decode(raw)
+      error -> error
+    end
+  end
 
   @external_resource Path.expand("../../priv/lua/replay.lua", __DIR__)
   @replay File.read!(hd(@external_resource))

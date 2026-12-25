@@ -48,4 +48,5 @@ defmodule Kiqside do
   @doc "Move a dead job back to its queue and reset retries."
   @spec retry_dead(binary()) :: change()
   defdelegate retry_dead(id), to: Kiqside.Control
+  defdelegate pending(id), to: Kiqside.Control
 end

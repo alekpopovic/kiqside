@@ -23,7 +23,7 @@ defmodule Kiqside.Storage.Adapter do
 
   def eval(script, keys, args) do
     digest = Base.encode16(:crypto.hash(:sha, script), case: :lower)
-    tail = [length(keys)] ++ Enum.map(keys, &Config.key/1) ++ args
+    tail = [length(keys)] ++ Enum.map(keys, &Config.key/1) ++ args ++ [Config.key("")]
 
     case command(["EVALSHA", digest | tail]) do
       {:error, %Redix.Error{message: "NOSCRIPT" <> _}} -> command(["EVAL", script | tail])

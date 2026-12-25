@@ -6,6 +6,10 @@ if ARGV[2]~="schedule" then
   end
 end
 if ARGV[2]=='dead' then redis.call('LPUSH',KEYS[3],ARGV[3]) redis.call('LTRIM',KEYS[3],0,ARGV[6]-1) end
-if ARGV[2]=='schedule' then redis.call('ZADD',KEYS[4],ARGV[4],ARGV[3]) end
+if ARGV[2]=='schedule' then
+  local ref='@'..cjson.decode(ARGV[3]).id
+  redis.call('HSET',ARGV[#ARGV]..'jobs',ref,ARGV[3])
+  redis.call('ZADD',KEYS[4],ARGV[4],ref)
+end
 redis.call('ZREM',KEYS[2],ARGV[1])
 return redis.call('HDEL',KEYS[1],ARGV[1])

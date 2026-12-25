@@ -47,4 +47,21 @@ defmodule LifecycleTest do
     {:schedule, j} = Kiqside.Retry.outcome(Job.new(Work, []), {:error, :busy})
     assert_in_delta j.scheduled_at, System.system_time(:second) + 77, 2
   end
+
+  test "migrate legacy pending work twice and cancel by ID" do
+    Kiqside.pause(:emails)
+    on_exit(fn -> Kiqside.resume(:emails) end)
+    j = Job.new(Work, [], queue: :emails)
+
+    Kiqside.Storage.Adapter.command([
+      "LPUSH",
+      Kiqside.Config.key("queue:emails"),
+      Jason.encode!(j)
+    ])
+
+    for _ <- 1..2, do: Kiqside.Migration.run()
+    assert {:ok, ^j} = Kiqside.pending(j.id)
+    assert {:ok, 1} = Kiqside.cancel(j.id)
+    assert {:error, :not_found} = Kiqside.pending(j.id)
+  end
 end
