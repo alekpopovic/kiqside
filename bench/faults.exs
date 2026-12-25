@@ -29,9 +29,16 @@ try do
   Application.put_env(:kiqside, :redis_url, "redis://127.0.0.1:16482")
   {:ok, _} = Application.ensure_all_started(:kiqside)
   {:ok, _} = Kiqside.health()
+  {:ok, 1} = Kiqside.pause(:default)
+
+  {:ok, 1} =
+    Kiqside.Storage.Adapter.command(["LPUSH", Kiqside.Config.key("queue:probe"), "sample"])
+
+  {:ok, token, "sample"} = Kiqside.Storage.Reservations.reserve(["probe"])
   post.("/jobs", %{enabled: false})
   Process.sleep(250)
   {:error, _} = Kiqside.health()
+  {:error, _} = Kiqside.Storage.Reservations.finish(token, :ok)
   started = System.monotonic_time(:millisecond)
   post.("/jobs", %{enabled: true})
 
@@ -41,6 +48,10 @@ try do
       match?({:ok, _}, Kiqside.health())
     end)
 
+  {:ok, _} = Kiqside.Storage.Adapter.command(["ZADD", Kiqside.Config.key("expires"), 0, token])
+  Kiqside.Recovery.recover()
+  {:ok, 0} = Kiqside.Storage.Reservations.finish(token, :ok)
+  {:ok, 1} = Kiqside.resume(:default)
   IO.puts("Redis connectivity restored in #{System.monotonic_time(:millisecond) - started} ms")
 after
   Application.stop(:kiqside)
