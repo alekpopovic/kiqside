@@ -6,6 +6,17 @@ defmodule ConfigTest do
 
     for {key, value} <- [
           timeout: -1,
+          batch_size: 101,
+          tenant_limits: %{"east" => -1},
+          worker_breakers: %{String => {0, 1}},
+          adaptive: %{"missing" => {1, 5}},
+          adaptive: %{"default" => {4, 3}},
+          active_key: "missing",
+          keyring: %{"invalid" => "bad"},
+          rate_limits: [emails: {0, :minute}],
+          storage_only: 1,
+          queues: [emails: 0],
+          require_workers: true,
           dead_limit: 0,
           workers: [String],
           result_ttl: "10",
