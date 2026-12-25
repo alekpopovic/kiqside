@@ -4,7 +4,8 @@ defmodule LifecycleTest do
 
   defmodule Work do
     use Kiqside.Worker
-    def perform(_), do: :ok
+    def perform(["wrapped"]), do: :ok
+    def perform(_), do: :unwrapped
   end
 
   test "cancelled prerequisites terminate dependants immediately" do
@@ -25,5 +26,16 @@ defmodule LifecycleTest do
     assert {:ok, 1} = Kiqside.retry_dead(job.id)
     assert {:snooze, 1} = Executor.run(Job.new(Work, [], depends_on: [job.id]))
     Kiqside.cancel(job.id)
+  end
+
+  defmodule Wrapper do
+    @behaviour Kiqside.Middleware
+    def call(job, next), do: next.(%{job | args: ["wrapped"]})
+  end
+
+  test "middleware wraps execution" do
+    Application.put_env(:kiqside, :middleware, [Wrapper])
+    on_exit(fn -> Application.delete_env(:kiqside, :middleware) end)
+    assert :ok = Executor.run(Job.new(Work, []))
   end
 end

@@ -34,7 +34,7 @@ defmodule Kiqside.Executor do
   end
 
   defp perform(job) do
-    job.worker.perform(job.args)
+    Kiqside.Middleware.run(job)
   rescue
     error -> {:error, Exception.message(error)}
   catch
