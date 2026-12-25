@@ -1,0 +1,47 @@
+# MIX_ENV=test mix run --no-start bench/faults.exs
+# Requires Docker with host networking, curl and an isolated Redis on loopback.
+port = URI.parse(System.fetch_env!("REDIS_URL")).port
+api = "http://127.0.0.1:18474/proxies"
+
+{id, 0} =
+  System.cmd(
+    "docker",
+    ~w(run -d --rm --network host ghcr.io/shopify/toxiproxy:2.12.0 -host 127.0.0.1 -port 18474)
+  )
+
+post = fn path, body ->
+  {_, 0} =
+    System.cmd("curl", [
+      "-fsS",
+      "--retry",
+      "5",
+      "--retry-connrefused",
+      "-H",
+      "Content-Type: application/json",
+      "-d",
+      Jason.encode!(body),
+      api <> path
+    ])
+end
+
+try do
+  post.("", %{name: "jobs", listen: "127.0.0.1:16482", upstream: "127.0.0.1:#{port}"})
+  Application.put_env(:kiqside, :redis_url, "redis://127.0.0.1:16482")
+  {:ok, _} = Application.ensure_all_started(:kiqside)
+  {:ok, _} = Kiqside.health()
+  post.("/jobs", %{enabled: false})
+  Process.sleep(250)
+  {:error, _} = Kiqside.health()
+  post.("/jobs", %{enabled: true})
+
+  true =
+    Enum.any?(1..60, fn _ ->
+      Process.sleep(250)
+      match?({:ok, _}, Kiqside.health())
+    end)
+
+  IO.puts("Redis connectivity restored")
+after
+  Application.stop(:kiqside)
+  System.cmd("docker", ["stop", String.trim(id)])
+end
