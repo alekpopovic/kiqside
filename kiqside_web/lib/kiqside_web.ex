@@ -1,10 +1,13 @@
 defmodule Kiqside.Web do
   @moduledoc "Mount in an authenticated LiveView session. Mutations require an explicit authorization callback."
   use Phoenix.LiveView
+  alias Kiqside.Web.Panels
+  @external_resource Path.expand("../priv/dashboard.css", __DIR__)
+  @styles File.read!(hd(@external_resource))
   @impl true
   def mount(_, _, socket) do
     if connected?(socket), do: :timer.send_interval(2000, :refresh)
-    {:ok, refresh(assign(socket, q: "", detail: nil, notice: nil))}
+    {:ok, refresh(assign(socket, q: "", page: 0, detail: nil, notice: nil))}
   end
 
   @impl true
@@ -15,7 +18,8 @@ defmodule Kiqside.Web do
 
     assign(socket,
       stats: value(Kiqside.stats(), nil),
-      history: value(Kiqside.History.list(200), []),
+      snapshot: Kiqside.Insights.snapshot(),
+      history: value(Kiqside.History.list(1000), []),
       nodes: value(Kiqside.Nodes.list(), []),
       cron: cron,
       admin: allowed?(socket)
@@ -34,7 +38,10 @@ defmodule Kiqside.Web do
 
   @impl true
   def handle_event("filter", %{"q" => q}, socket),
-    do: {:noreply, assign(socket, q: String.trim(q), detail: nil, notice: nil)}
+    do: {:noreply, assign(socket, page: 0, q: String.trim(q), detail: nil, notice: nil)}
+
+  def handle_event("page", %{"n" => n}, socket),
+    do: {:noreply, assign(socket, page: min(max(String.to_integer(n), 0), 39))}
 
   def handle_event("lookup", %{"q" => query}, socket) do
     id = String.trim(query)
@@ -86,24 +93,29 @@ defmodule Kiqside.Web do
   def render(assigns) do
     assigns =
       Map.merge(
-        %{history: [], nodes: [], cron: [], admin: false, detail: nil, notice: nil, q: ""},
+        %{
+          css: @styles,
+          snapshot: %{active: [], redis_bytes: nil, audit: []},
+          page: 0,
+          history: [],
+          nodes: [],
+          cron: [],
+          admin: false,
+          detail: nil,
+          notice: nil,
+          q: ""
+        },
         assigns
       )
 
     ~H"""
     <main id="ks">
-      <style phx-no-curly-interpolation>
-        #ks{color-scheme:light dark;--bg:#f1f5f9;--ink:#152c40;--card:white;--accent:#006859;font:15px/1.6 system-ui;background:var(--bg);color:var(--ink);padding:clamp(12px,4vw,46px);border-radius:20px}
-        @media(prefers-color-scheme:dark){#ks{--bg:#102030;--ink:#edf5ff;--card:#1b3042;--accent:#57e0ca}}
-        #ks article,#ks section{background:var(--card);border-radius:14px;padding:18px;overflow:auto;margin:12px 0}
-        #ks .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
-        #ks strong,#ks h1{font-size:28px;display:block;font-weight:700}#ks h2{font-weight:650;font-size:18px;margin-bottom:10px}
-        #ks table{width:100%;text-align:left}#ks td,#ks th{padding:6px;white-space:nowrap}
-        #ks input,#ks button{border:1px solid currentColor;border-radius:7px;background:var(--card);color:var(--accent);padding:6px 12px;margin:4px}
-        #ks button{cursor:pointer}#ks input{width:min(420px,75%);color:inherit}
-        #ks .chart{height:80px;display:flex;align-items:end;gap:3px}#ks .chart i{flex:1;min-height:2px;background:var(--accent)}
+      <style>
+        {Phoenix.HTML.raw(@css)}
       </style>
+
       <h1>Kiqside</h1>
+      <Panels.overview rows={@history} snapshot={@snapshot} />
       <p :if={!@stats} role="alert">Statistics unavailable. Retrying…</p>
       <div :if={@stats}>
         <div class="grid">
@@ -160,7 +172,23 @@ defmodule Kiqside.Web do
           </div>
         </section>
         <section>
-          <h2>Job history</h2>
+          <h2>Live job history</h2>
+          <% filtered = visible(@history, @q) %>
+          <a
+            :for={fmt <- [:csv, :json]}
+            download={"history.#{fmt}"}
+            href={"data:text/plain;base64,"<>Base.encode64(Panels.export(filtered,fmt))}
+          >
+            Download {fmt}
+          </a>
+          <button phx-click="page" phx-value-n={@page - 1} disabled={@page == 0}>Previous</button>
+          <button
+            phx-click="page"
+            phx-value-n={@page + 1}
+            disabled={length(filtered) <= (@page + 1) * 25}
+          >
+            Next
+          </button>
           <form phx-change="filter" phx-submit="lookup">
             <input
               aria-label="Search"
@@ -191,11 +219,11 @@ defmodule Kiqside.Web do
               </tr>
             </thead>
             <tbody>
-              <tr :for={r <- visible(@history, @q)}>
+              <tr :for={r <- Enum.slice(filtered, @page * 25, 25)}>
                 <td>{r["id"]}</td>
                 <td>{r["worker"]}</td>
                 <td>{r["queue"]}</td>
-                <td>{r["status"]}</td>
+                <td>{r["status"]} {r["error"]}</td>
                 <td>{DateTime.from_unix!(String.to_integer(r["at"]))}</td>
                 <td>
                   <button
