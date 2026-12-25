@@ -4,7 +4,7 @@ defmodule Kiqside.MixProject do
   def project do
     [
       app: :kiqside,
-      version: "1.2.0",
+      version: "1.3.0",
       name: "Kiqside",
       description:
         "Redis-backed background jobs for Elixir with leased execution, retries and scheduling",

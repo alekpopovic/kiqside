@@ -21,4 +21,13 @@ defmodule DashboardTest do
     assert body =~ "Paused"
     assert body =~ "emails"
   end
+
+  test "forged mutation events are denied by default" do
+    assert {:noreply, socket} =
+             Kiqside.Web.handle_event("pause", %{"id" => "default"}, %Phoenix.LiveView.Socket{
+               assigns: %{__changed__: nil}
+             })
+
+    assert socket.assigns.notice == "Access denied"
+  end
 end
