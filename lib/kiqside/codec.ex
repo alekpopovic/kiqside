@@ -3,7 +3,7 @@ defmodule Kiqside.Codec do
   alias Kiqside.Config
 
   def encode(job) do
-    if Config.get(:compress_above, nil) || Config.get(:encryption_key, nil) do
+    if Config.get(:compress_above, nil) || current() do
       pack(job)
     else
       Jason.encode(job)
@@ -18,11 +18,11 @@ defmodule Kiqside.Codec do
         do: %{"z" => Base.encode64(:zlib.compress(args))},
         else: job.args
 
-    case Config.get(:encryption_key, nil) do
+    case current() do
       nil ->
         Jason.encode(%{job | args: packed})
 
-      key ->
+      {kid, key} ->
         iv = :crypto.strong_rand_bytes(12)
         aad = Jason.encode!([Config.key(""), job.id, job.worker, job.queue])
 
@@ -31,7 +31,7 @@ defmodule Kiqside.Codec do
 
         Jason.encode(%{
           job
-          | args: %{"sealed" => Base.encode64(iv <> tag <> cipher)},
+          | args: %{"sealed" => Base.encode64(iv <> tag <> cipher), "kid" => kid},
             last_error: if(job.last_error, do: "redacted")
         })
     end
@@ -49,7 +49,7 @@ defmodule Kiqside.Codec do
     plain =
       :crypto.crypto_one_time_aead(
         :aes_256_gcm,
-        Config.get(:encryption_key, nil),
+        decryption_key(data["args"]["kid"]),
         iv,
         cipher,
         aad,
@@ -61,7 +61,7 @@ defmodule Kiqside.Codec do
   end
 
   def unpack(data) do
-    if Config.get(:encryption_key, nil), do: raise(ArgumentError)
+    if current(), do: raise(ArgumentError)
     unpack_plain(data)
   end
 
@@ -88,4 +88,14 @@ defmodule Kiqside.Codec do
       do: Enum.reverse([block | acc]),
       else: inflate(z, <<>>, remaining, [block | acc])
   end
+
+  defp current do
+    case Config.get(:active_key, nil) do
+      nil -> if key = Config.get(:encryption_key, nil), do: {nil, key}
+      id -> {id, Map.fetch!(Config.get(:keyring, %{}), id)}
+    end
+  end
+
+  defp decryption_key(nil), do: Config.get(:encryption_key, nil)
+  defp decryption_key(id), do: Map.fetch!(Config.get(:keyring, %{}), id)
 end

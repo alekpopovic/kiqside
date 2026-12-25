@@ -40,4 +40,19 @@ defmodule CodecTest do
     assert {:ok, ^job} = Job.decode(Jason.encode!(Map.delete(data, "version")))
     assert {:error, :invalid_job} = Job.decode(Jason.encode!(Map.put(data, "version", 99)))
   end
+
+  test "rotation reads old key IDs and new jobs use the active key" do
+    on_exit(fn -> for k <- [:active_key, :keyring], do: Application.delete_env(:kiqside, k) end)
+    keys = %{"a" => :crypto.strong_rand_bytes(32), "b" => :crypto.strong_rand_bytes(32)}
+    Application.put_env(:kiqside, :keyring, keys)
+    Application.put_env(:kiqside, :active_key, "a")
+    j = Job.new(Work, [42])
+    raw = Codec.encode!(j)
+    Application.put_env(:kiqside, :active_key, "b")
+    assert :ok = Kiqside.Config.validate!()
+    assert {:ok, ^j} = Job.decode(raw)
+    assert Jason.decode!(Codec.encode!(j))["args"]["kid"] == "b"
+    Application.put_env(:kiqside, :keyring, Map.delete(keys, "a"))
+    assert {:error, :invalid_job} = Job.decode(raw)
+  end
 end

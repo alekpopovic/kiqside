@@ -55,9 +55,27 @@ defmodule Kiqside.Config do
     )
 
     validate_queues!()
+    validate_keys!()
     validate_modules!()
     validate_extensions!()
     :ok
+  end
+
+  defp validate_keys! do
+    keys = get(:keyring, %{})
+    active = get(:active_key, nil)
+
+    check(
+      :keyring,
+      is_map(keys) and
+        Enum.all?(keys, fn {id, k} -> is_binary(id) and is_binary(k) and byte_size(k) == 32 end)
+    )
+
+    check(
+      :active_key,
+      (is_nil(active) and (keys == %{} or not is_nil(get(:encryption_key, nil)))) or
+        Map.has_key?(keys, active)
+    )
   end
 
   defp validate_storage! do
