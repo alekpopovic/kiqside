@@ -1,6 +1,8 @@
 defmodule Kiqside.Telemetry do
   @moduledoc "Job events include ID, worker, queue and attempt. Duration uses native units."
   def emit(event, job, measurements \\ %{count: 1}) do
+    Kiqside.Logs.event(event, job, measurements)
+
     :telemetry.execute(
       [:kiqside, :job, event],
       measurements,

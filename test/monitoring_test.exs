@@ -37,4 +37,9 @@ defmodule MonitoringTest do
     {:ok, nodes} = Kiqside.Nodes.list()
     refute Enum.any?(nodes, &(&1["id"] == "test"))
   end
+
+  test "JSON log allowlist excludes private data" do
+    job = Kiqside.Job.new(__MODULE__, ["secret"], metadata: %{token: "secret"})
+    refute Jason.encode!(Kiqside.Logs.data(:start, job, %{})) =~ "secret"
+  end
 end
