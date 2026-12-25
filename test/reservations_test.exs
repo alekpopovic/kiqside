@@ -62,4 +62,14 @@ defmodule ReservationsTest do
     assert [token] = claimed
     Reservations.finish(token, :ok)
   end
+
+  test "successful result TTL follows configuration" do
+    Application.put_env(:kiqside, :result_ttl, 60)
+    on_exit(fn -> Application.delete_env(:kiqside, :result_ttl) end)
+    Redis.command(["LPUSH", Config.key("queue:ttl"), Jason.encode!(%{id: "ttl"})])
+    {:ok, t, _} = Reservations.reserve(["ttl"])
+    Reservations.finish(t, :ok)
+    {:ok, ttl} = Redis.command(["TTL", Config.key("result:ttl")])
+    assert ttl in 59..60
+  end
 end
