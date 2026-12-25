@@ -28,7 +28,7 @@ defmodule Kiqside.Heartbeat do
         request =
           Task.Supervisor.async_nolink(Kiqside.Tasks, fn ->
             Kiqside.Tenant.bind(tenant)
-            renew(token)
+            Kiqside.Storage.backend().renew(token)
           end)
 
         case Task.yield(request, 2000) || Task.shutdown(request, :brutal_kill) do

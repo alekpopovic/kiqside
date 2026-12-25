@@ -1,0 +1,222 @@
+defmodule Kiqside.Storage.State do
+  @moduledoc false
+  alias Kiqside.{Config, Job, Codec}
+
+  defmacro __using__(_) do
+    quote unquote: false do
+      @behaviour Kiqside.Storage
+      for {name, arity} <- Kiqside.Storage.behaviour_info(:callbacks), name != :children do
+        params = Macro.generate_arguments(arity, __MODULE__)
+
+        @impl Kiqside.Storage
+        def unquote(name)(unquote_splicing(params)),
+          do: transaction({unquote(name), unquote_splicing(params)})
+      end
+    end
+  end
+
+  def empty,
+    do: %{
+      "ready" => [],
+      "active" => %{},
+      "dead" => [],
+      "paused" => [],
+      "unique" => %{},
+      "results" => %{},
+      "fence" => 0,
+      "rates" => %{}
+    }
+
+  def run(state, op, now) do
+    s =
+      state
+      |> Map.update!("unique", &Map.reject(&1, fn {_, expires} -> expires <= now end))
+      |> Map.update!("results", &Map.reject(&1, fn {_, [_, _, expires]} -> expires <= now end))
+
+    step(s, op, now)
+  end
+
+  defp step(s, {:enqueue, rows}, now) do
+    keys = for {_, _, k, ttl} <- rows, ttl > 0, do: k
+
+    if Enum.uniq(keys) != keys or Enum.any?(keys, &Map.has_key?(s["unique"], &1)) do
+      {{:ok, 0}, s}
+    else
+      unique = for {_, _, k, ttl} <- rows, ttl > 0, into: s["unique"], do: {k, now + ttl * 1000}
+      ready = Enum.map(rows, fn {job, raw, _, _} -> row(job, raw) end)
+      {{:ok, 1}, %{s | "unique" => unique, "ready" => s["ready"] ++ ready}}
+    end
+  end
+
+  defp step(s, {:reserve, queues}, now) do
+    case Enum.find_value(queues, &candidate(s, &1, now)) do
+      nil ->
+        {{:ok, nil}, s}
+
+      r ->
+        fence = s["fence"] + 1
+        token = "#{fence}:" <> Base.url_encode64(:crypto.strong_rand_bytes(16))
+        active = Map.put(s["active"], token, [r, now + 15000])
+        rates = rate(s, r["q"], now)
+
+        {{:ok, token, r["raw"]},
+         %{
+           s
+           | "fence" => fence,
+             "ready" => List.delete(s["ready"], r),
+             "active" => active,
+             "rates" => rates
+         }}
+    end
+  end
+
+  defp step(s, {:finish, token, outcome, _}, now) do
+    case s["active"][token] do
+      [r, t] when t > now ->
+        {{:ok, 1}, finish(update_in(s["active"], &Map.delete(&1, token)), r, outcome, now)}
+
+      _ ->
+        {{:ok, 0}, s}
+    end
+  end
+
+  defp step(s, {:renew, token}, now) do
+    case s["active"][token] do
+      [r, t] when t > now -> {{:ok, 1}, put_in(s, ["active", token], [r, now + 15000])}
+      _ -> {{:ok, 0}, s}
+    end
+  end
+
+  defp step(s, {:recover}, now) do
+    {expired, live} = Enum.split_with(s["active"], fn {_, [_, t]} -> t <= now end)
+    replay = for {_, [r, _]} <- expired, do: r
+    {{:ok, length(replay)}, %{s | "active" => Map.new(live), "ready" => s["ready"] ++ replay}}
+  end
+
+  defp step(s, {:promote}, now) do
+    {due, rest} = Enum.split_with(s["ready"], &(&1["at"] > 0 and &1["at"] <= now))
+    {{:ok, length(due)}, %{s | "ready" => rest ++ Enum.map(due, &Map.put(&1, "at", 0))}}
+  end
+
+  defp step(s, {cmd, id}, now) when cmd in [:pending, :cancel, :retry_dead] do
+    rows = if cmd == :retry_dead, do: s["dead"], else: s["ready"]
+
+    case Enum.find(rows, &(&1["id"] == id)) do
+      nil ->
+        {{:error, :not_found}, s}
+
+      r when cmd == :pending ->
+        {Job.decode(r["raw"]), s}
+
+      r when cmd == :cancel ->
+        {{:ok, 1}, record(%{s | "ready" => List.delete(rows, r)}, id, "cancelled", nil, now)}
+
+      r ->
+        replay(s, r)
+    end
+  end
+
+  defp step(s, {cmd, q}, _) when cmd in [:pause, :resume] do
+    name = to_string(q)
+
+    if name in Config.queues() do
+      paused =
+        if cmd == :pause,
+          do: Enum.uniq([name | s["paused"]]),
+          else: List.delete(s["paused"], name)
+
+      {{:ok, abs(length(paused) - length(s["paused"]))}, %{s | "paused" => paused}}
+    else
+      {{:error, :unknown_queue}, s}
+    end
+  end
+
+  defp step(s, {:stats}, _) do
+    queues =
+      for q <- Config.queues(),
+          do: %{
+            name: q,
+            paused: q in s["paused"],
+            size: Enum.count(s["ready"], &(&1["q"] == q and &1["at"] == 0))
+          }
+
+    {{:ok,
+      %{
+        queues: queues,
+        active: map_size(s["active"]),
+        dead: length(s["dead"]),
+        scheduled: Enum.count(s["ready"], &(&1["at"] > 0))
+      }}, s}
+  end
+
+  defp step(s, {:results, ids}, _),
+    do: {{:ok, Enum.map(ids, &List.first(s["results"][&1] || []))}, s}
+
+  defp step(s, {:value, id}, _), do: {{:ok, Enum.at(s["results"][id] || [], 1)}, s}
+
+  defp row(j, raw),
+    do: %{
+      "raw" => raw,
+      "q" => j.queue,
+      "id" => j.id,
+      "at" => ceil((j.scheduled_at || 0) * 1000),
+      "deps" => j.depends_on
+    }
+
+  defp candidate(s, q, now) do
+    {limit, _} = Config.rate(q)
+    max = Config.queue_option(q, :global_limit, 0)
+    [n, t] = s["rates"][q] || [0, 0]
+    active = Enum.count(s["active"], fn {_, [r, _]} -> r["q"] == q end)
+
+    unless q in s["paused"] or (limit > 0 and t > now and n >= limit) or
+             (max > 0 and active >= max) do
+      Enum.find(s["ready"], &(&1["at"] == 0 and &1["q"] == q))
+    end
+  end
+
+  defp rate(s, q, now) do
+    {_, ms} = Config.rate(q)
+    [n, t] = s["rates"][q] || [0, 0]
+    Map.put(s["rates"], q, if(t > now, do: [n + 1, t], else: [1, now + ms]))
+  end
+
+  defp finish(s, r, :ok, now), do: record(s, r["id"], "ack", nil, now)
+  defp finish(s, r, {:value, v}, now), do: record(s, r["id"], "ack", v, now)
+
+  defp finish(s, _, {:schedule, j}, _),
+    do: %{s | "ready" => s["ready"] ++ [row(j, Codec.encode!(j))]}
+
+  defp finish(s, r, {:dead, raw}, now) do
+    dead = Enum.take([%{r | "raw" => raw} | s["dead"]], Config.get(:dead_limit, 10000))
+    record(%{s | "dead" => dead}, r["id"], "dead", nil, now)
+  end
+
+  defp record(s, id, status, value, now),
+    do: put_in(s, ["results", id], [status, value, now + Config.get(:result_ttl, 86400) * 1000])
+
+  defp replay(s, r) do
+    case Job.decode(r["raw"]) do
+      {:ok, j} ->
+        job = %{
+          j
+          | retry_count: 0,
+            failed_at: nil,
+            started_at: nil,
+            scheduled_at: nil,
+            last_error: nil
+        }
+
+        {{:ok, 1},
+         %{
+           s
+           | "ready" => s["ready"] ++ [row(job, Codec.encode!(job))],
+             "dead" => List.delete(s["dead"], r),
+             "results" => Map.delete(s["results"], j.id)
+         }}
+
+      error ->
+        {error, s}
+    end
+  end
+end
