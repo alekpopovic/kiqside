@@ -49,4 +49,5 @@ defmodule Kiqside do
   @spec retry_dead(binary()) :: change()
   defdelegate retry_dead(id), to: Kiqside.Control
   defdelegate pending(id), to: Kiqside.Control
+  defdelegate health(), to: Kiqside.Health, as: :check
 end
