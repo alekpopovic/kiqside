@@ -32,7 +32,7 @@ defmodule Kiqside.Storage.State do
       "rates" => %{}
     }
 
-  def run(state, op, now) when elem(op, 0) not in [:recover, :commit, :enqueue, :value, :results],
+  def run(state, op, now) when elem(op, 0) not in [:recover],
     do: step(state, op, now)
 
   def run(state, op, now) do
@@ -202,10 +202,17 @@ defmodule Kiqside.Storage.State do
       }}, s}
   end
 
-  defp step(s, {:results, ids}, _),
-    do: {{:ok, Enum.map(ids, &List.first(s["results"][&1] || []))}, s}
+  defp step(s, {:results, ids}, now),
+    do: {{:ok, Enum.map(ids, &result(s, &1, 0, now))}, s}
 
-  defp step(s, {:value, id}, _), do: {{:ok, Enum.at(s["results"][id] || [], 1)}, s}
+  defp step(s, {:value, id}, now), do: {{:ok, result(s, id, 1, now)}, s}
+
+  defp result(s, id, i, now) do
+    case s["results"][id] do
+      [_, _, expires] = record when expires > now -> Enum.at(record, i)
+      _ -> nil
+    end
+  end
 
   defp group_row({j, raw, _, _}, ids) do
     waits = j.depends_on |> Enum.uniq() |> Enum.filter(&MapSet.member?(ids, &1))
@@ -291,7 +298,7 @@ defmodule Kiqside.Storage.State do
   defp enqueue(s, rows, now) do
     keys = for {_, _, k, ttl} <- rows, ttl > 0, do: k
 
-    if Enum.uniq(keys) != keys or Enum.any?(keys, &Map.has_key?(s["unique"], &1)) do
+    if Enum.uniq(keys) != keys or Enum.any?(keys, &((s["unique"][&1] || 0) > now)) do
       {{:ok, 0}, s}
     else
       unique = for {_, _, k, ttl} <- rows, ttl > 0, into: s["unique"], do: {k, now + ttl * 1000}
