@@ -106,4 +106,21 @@ defmodule Kiqside.Flow do
       _ -> {:snooze, 1}
     end
   end
+
+  def append(id, version, steps) do
+    with {:ok, f} <- get(id),
+         prior = Map.new(f["steps"], fn s -> {s["name"], %{id: s["id"]}} end),
+         {:ok, rows} <- prepare(id, steps, prior) do
+      submit(id, rows, version)
+    end
+  end
+
+  def step_id(id, name) do
+    with {:ok, f} <- get(id) do
+      case Enum.find(f["steps"], &(&1["name"] == name)) do
+        nil -> {:error, :unknown_step}
+        s -> {:ok, s["id"]}
+      end
+    end
+  end
 end

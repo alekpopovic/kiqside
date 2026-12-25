@@ -73,6 +73,9 @@ defmodule Kiqside.Workflow do
          deps = Keyword.get(opts, :after, []),
          true <- is_list(deps) and Enum.all?(deps, &Map.has_key?(index, &1)),
          ids = Enum.map(deps, &Map.fetch!(index, &1).id),
+         extra = Keyword.get(opts, :requires, []),
+         true <- is_list(extra),
+         ids = ids ++ extra,
          retention =
            opts[:deadline] ||
              System.system_time(:millisecond) +

@@ -34,4 +34,17 @@ defmodule FlowTest do
     Kiqside.resume(:emails)
     assert done(id)
   end
+
+  test "append checks definition version and can join another workflow" do
+    {:ok, %{"id" => first}} = Flow.start([{"a", Work, [5], []}])
+    assert done(first)
+    {:ok, a} = Flow.step_id(first, "a")
+    {:ok, %{"id" => id}} = Flow.start([{"b", Work, [6], []}])
+    steps = [{"sum", Work, [], [after: ["b"], requires: [a], pass_results: true]}]
+    assert {:error, :conflict} = Flow.append(id, 0, steps)
+    assert {:ok, %{"version" => 2}} = Flow.append(id, 1, steps)
+    assert done(id)
+    {:ok, j} = Flow.step_id(id, "sum")
+    assert {:ok, 11} = Kiqside.result(j)
+  end
 end
