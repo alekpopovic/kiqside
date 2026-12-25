@@ -13,6 +13,14 @@ services:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/postgres
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set an admin password of at least 12 characters}
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?Set a 64-byte random secret}
+  prometheus:
+    extends: {file: deploy/compose.services.yaml, service: prometheus}
+  grafana:
+    extends: {file: deploy/compose.services.yaml, service: grafana}
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Supply a unique Grafana password}
 volumes:
+  grafana-data:
+  prom-data:
   redis-data:
   pg-data:
