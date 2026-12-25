@@ -9,8 +9,12 @@ defmodule Kiqside.MixProject do
       description:
         "Redis-backed background jobs for Elixir with leased execution, retries and scheduling",
       source_url: "https://github.com/alekpopovic/kiqside",
-      docs: [main: "readme", extras: ["README.md"]],
-      package: [licenses: ["MIT"], links: %{"GitHub" => "https://github.com/alekpopovic/kiqside"}],
+      docs: [main: "readme", extras: ["README.md", "OPERATIONS.md"]],
+      package: [
+        files: ~w(lib priv mix.exs README.md OPERATIONS.md LICENSE .formatter.exs),
+        licenses: ["MIT"],
+        links: %{"GitHub" => "https://github.com/alekpopovic/kiqside"}
+      ],
       dialyzer: [plt_add_apps: [:mix]],
       test_coverage: [summary: [threshold: 80]],
       elixir: "~> 1.18",

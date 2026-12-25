@@ -2,7 +2,8 @@
 
 [![Elixir CI](https://github.com/alekpopovic/kiqside/actions/workflows/elixir.yml/badge.svg)](https://github.com/alekpopovic/kiqside/actions/workflows/elixir.yml)
 
-Kiqside executes background jobs on Elixir 1.18+ and standalone Redis 7.
+Kiqside executes background jobs on Elixir 1.18+ and Redis 7.
+Read the [2.0 operations and migration guide](OPERATIONS.md) before upgrading.
 It uses supervised tasks, leased reservations and JSON payloads. Design workers
 for **at-least-once execution**. An interrupted acknowledgement can cause a replay.
 
@@ -82,7 +83,7 @@ free of secrets.
   consuming one. `{:discard, reason}` moves a job directly to the dead list.
 * Timeouts and shutdown budgets are milliseconds. The maximum timeout is one
   day. On shutdown each processor waits up to its own remaining budget.
-  Redis reservations expire five seconds after the configured job timeout.
+  Reservations initially last up to 15 seconds. A five-second heartbeat renews long jobs.
   Recovery checks every second. Keep host and Redis clocks synchronized.
 * `unique_for` is a window in seconds from submission, keyed by the JSON
   encoding of worker, queue and arguments. Duplicates return
@@ -90,10 +91,10 @@ free of secrets.
   Bulk requests accept 1–1000 jobs and reject the entire group on duplicate.
 * Dependency IDs are scoped to the namespace. A failed prerequisite sends the
   dependent job to the dead list. Missing results are checked again after one
-  second. Results expire after 24 hours and unresolved dependencies expire
+  second. By default results expire after 24 hours and unresolved dependencies expire
   after 24 hours from submission. Use this feature for short workflows.
   Batch submission returns the success callback as the last job.
-* Rate limits count reservations in one-second fixed windows across nodes.
+* Rate limits count reservations in configurable fixed windows across nodes.
   Boundary bursts are possible. Cron expressions use UTC and five fields.
   Each matching minute is deduplicated across nodes. Missed minutes during
   downtime are skipped. Cron uses its own uniqueness window.
@@ -111,12 +112,12 @@ Kiqside.resume(:emails)
 Kiqside.retry_dead(job_id)
 ```
 
-Pause prevents new reservations. Cancellation and manual replay scan Redis in
-pages and are best effort under concurrent changes. Only a result of
+Pause prevents new reservations. Cancellation uses indexed payloads and removes the job from its queue or schedule.
+Dead-letter replay searches a bounded list in pages. Only a result of
 `{:ok, 1}` confirms removal or replay. Inspect dead entries with Redis
-`LRANGE <namespace>:dead 0 9`. Plan retention for this list. An optional
+`LRANGE <namespace>:dead 0 9`. The default retention cap is 10,000 jobs. An optional
 [LiveView dashboard](https://github.com/alekpopovic/kiqside/tree/main/kiqside_web)
-displays counts without job arguments.
+displays job history and supports optional administrator actions.
 
 Telemetry events use `[:kiqside, :job, event]` for `:enqueue`, `:start`,
 `:stop`, `:reschedule` and `:dead`. The first two report count, the others
@@ -124,11 +125,11 @@ report duration in native units. Metadata includes id, worker, queue and retry_c
 
 ## Deployment and upgrade
 
-Use durable Redis persistence and a no-eviction policy. Lua scripts require a
-single Redis server with permission to run EVAL. Redis Cluster is unsupported.
+Use durable Redis persistence and a no-eviction policy. Allow EVALSHA and EVAL for Redis scripts. The Cluster adapter uses one hash slot per tenant.
 A Redis outage during submission can leave the outcome unknown. Downstream
 side effects need their own idempotency key. Monitor dead jobs and queue depth.
 
+Before upgrading from v1, follow the offline conversion in [OPERATIONS.md](OPERATIONS.md).
 Version 0.1 used unprefixed keys. Stop old producers and consumers before
 migration. Back up Redis, inspect the old `queue:*`, `schedule` and `dead`
 keys, and migrate only this application's keys into an empty namespace.

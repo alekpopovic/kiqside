@@ -49,7 +49,13 @@ defmodule Kiqside do
   @doc "Move a dead job back to its queue and reset retries."
   @spec retry_dead(binary()) :: change()
   defdelegate retry_dead(id), to: Kiqside.Control
+  @doc "Fetch a queued or scheduled job by ID."
+  @spec pending(binary()) :: enqueue_result()
   defdelegate pending(id), to: Kiqside.Control
+  @doc "Check local processor readiness and Redis connectivity."
+  @spec health() :: {:ok, map()} | {:error, term()}
   defdelegate health(), to: Kiqside.Health, as: :check
+  @doc "Resize a dedicated queue locally until the next restart."
+  @spec scale(queue(), non_neg_integer()) :: {:ok, non_neg_integer()} | {:error, term()}
   defdelegate scale(queue, target), to: Kiqside.Supervisor
 end
