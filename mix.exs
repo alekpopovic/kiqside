@@ -4,7 +4,7 @@ defmodule Kiqside.MixProject do
   def project do
     [
       app: :kiqside,
-      version: "1.1.0",
+      version: "1.2.0",
       name: "Kiqside",
       description:
         "Redis-backed background jobs for Elixir with leased execution, retries and scheduling",
@@ -28,6 +28,7 @@ defmodule Kiqside.MixProject do
   defp deps do
     [
       {:ex_doc, "~> 0.38", only: :dev, runtime: false},
+      {:benchee, "~> 1.3", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:crontab, "~> 1.1.14"},
