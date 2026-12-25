@@ -37,12 +37,14 @@ defmodule Kiqside.Storage.Adapter do
     if adapter() == Redis do
       Redis.pipeline(commands)
     else
-      Enum.reduce_while(commands, {:ok, []}, fn cmd, {:ok, rows} ->
-        case command(cmd) do
-          {:ok, v} -> {:cont, {:ok, rows ++ [v]}}
-          error -> {:halt, error}
-        end
-      end)
+      Enum.reduce_while(commands, {:ok, []}, &append/2)
+    end
+  end
+
+  defp append(cmd, {:ok, rows}) do
+    case command(cmd) do
+      {:ok, v} -> {:cont, {:ok, rows ++ [v]}}
+      error -> {:halt, error}
     end
   end
 end

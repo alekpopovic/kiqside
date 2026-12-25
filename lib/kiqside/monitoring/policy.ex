@@ -25,18 +25,21 @@ defmodule Kiqside.Policy do
       adapt(q, Config.get(:adaptive, %{})[q.name])
 
       if q.size >= Config.get(:alert_depth, :infinity) do
-        unless MapSet.member?(seen, q.name),
-          do:
-            :telemetry.execute([:kiqside, :alert], %{depth: q.size}, %{
-              queue: q.name,
-              tenant: Kiqside.Tenant.current()
-            })
-
+        alert(seen, q)
         MapSet.put(acc, q.name)
       else
         acc
       end
     end)
+  end
+
+  defp alert(seen, q) do
+    unless MapSet.member?(seen, q.name),
+      do:
+        :telemetry.execute([:kiqside, :alert], %{depth: q.size}, %{
+          queue: q.name,
+          tenant: Kiqside.Tenant.current()
+        })
   end
 
   defp adapt(%{paused: false, name: name, size: n}, {low, high}) do

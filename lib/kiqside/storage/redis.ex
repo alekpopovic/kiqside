@@ -17,7 +17,7 @@ defmodule Kiqside.Storage.Redis do
       name: via(id),
       timeout: Config.get(:connect_timeout, 5000),
       backoff_initial: Config.get(:backoff_initial, 250),
-      backoff_max: Config.get(:backoff_max, 10000),
+      backoff_max: Config.get(:backoff_max, 10_000),
       socket_opts: Config.get(:socket_opts, [])
     ]
 

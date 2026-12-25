@@ -89,8 +89,8 @@ defmodule Kiqside.Storage.Reservations do
         """)
   def ack_many(tokens) when is_list(tokens) and length(tokens) in 1..100 do
     Adapter.eval(@acks, @keys ++ ~w(dead schedule result:), [
-      Config.get(:result_ttl, 86400),
-      Config.get(:dead_limit, 10000),
+      Config.get(:result_ttl, 86_400),
+      Config.get(:dead_limit, 10_000),
       Config.get(:history_limit, 1000) | tokens
     ])
   end

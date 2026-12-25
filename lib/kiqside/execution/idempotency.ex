@@ -14,7 +14,7 @@ defmodule Kiqside.Idempotency do
         result = next.(job)
 
         if result == :ok,
-          do: Adapter.command(["SET", key, "ok", "EX", Config.get(:result_ttl, 86400)])
+          do: Adapter.command(["SET", key, "ok", "EX", Config.get(:result_ttl, 86_400)])
 
         result
 

@@ -122,9 +122,9 @@ defmodule Kiqside.Client do
 
   defp wake(queue) do
     if Process.whereis(Kiqside.Wakeup) do
-      Registry.dispatch(Kiqside.Wakeup, {Kiqside.Tenant.current(), queue}, fn rows ->
-        for {pid, _} <- rows, do: send(pid, :wake)
-      end)
+      Registry.dispatch(Kiqside.Wakeup, {Kiqside.Tenant.current(), queue}, &signal/1)
     end
   end
+
+  defp signal(rows), do: for({pid, _} <- rows, do: send(pid, :wake))
 end

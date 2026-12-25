@@ -30,7 +30,7 @@ defmodule Kiqside.Config do
   def count!(n) when is_integer(n) and n > 0, do: n
   def count!(_), do: raise(ArgumentError, "expected positive concurrency")
 
-  def validate! do
+  defp validate_limits! do
     for key <-
           ~w(pool_size alert_depth compress_above max_payload_bytes command_timeout connect_timeout breaker_threshold breaker_reset backoff_initial backoff_max result_ttl history_limit audit_limit dead_limit shutdown_timeout)a do
       check(key, is_integer(get(key, 1)) and get(key, 1) > 0)
@@ -41,6 +41,18 @@ defmodule Kiqside.Config do
     check(:max_depth, get(:max_depth, 64) in 1..512)
     check(:timeout, get(:timeout, 30_000) in 1..86_400_000)
     check(:max_retries, is_integer(get(:max_retries, 3)) and get(:max_retries, 3) >= 0)
+  end
+
+  def validate! do
+    validate_limits!()
+    validate_storage!()
+    validate_queues!()
+    validate_modules!()
+    validate_extensions!()
+    :ok
+  end
+
+  defp validate_storage! do
     tenants = get(:tenants, [])
 
     check(
@@ -59,18 +71,18 @@ defmodule Kiqside.Config do
         end)
     )
 
-    validate_queues!()
-
-    for {q, {lo, hi}} <- get(:adaptive, %{}),
-        do: check(:adaptive, q in queues() and lo in 1..100 and hi in lo..100)
+    adaptive = get(:adaptive, %{})
+    check(:adaptive, is_map(adaptive) and Enum.all?(adaptive, &valid_bounds?/1))
 
     key = get(:encryption_key, nil)
     check(:encryption_key, is_nil(key) or (is_binary(key) and byte_size(key) == 32))
     check(:require_workers, not get(:require_workers, false) or get(:workers, []) != [])
-    validate_modules!()
-    validate_extensions!()
-    :ok
   end
+
+  defp valid_bounds?({q, {lo, hi}}) when lo in 1..100 and hi in 1..100 and lo <= hi,
+    do: Enum.any?(groups(), fn {qs, _} -> qs == [q] end)
+
+  defp valid_bounds?(_), do: false
 
   defp validate_queues! do
     names = queues()

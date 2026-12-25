@@ -39,13 +39,14 @@ defmodule Kiqside.Workflow do
       else
         jobs
         |> Enum.zip(statuses)
-        |> Enum.filter(fn {_, status} -> status == "dead" end)
+        |> Enum.filter(&dead?/1)
         |> Enum.map(&elem(&1, 0))
         |> replay([])
       end
     end
   end
 
+  defp dead?({_, status}), do: status == "dead"
   defp replay([], done), do: {:ok, Enum.reverse(done)}
 
   defp replay(jobs, done) do

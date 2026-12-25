@@ -1,7 +1,7 @@
 defmodule PreflightTest do
   use ExUnit.Case
-  alias Kiqside.Storage.Adapter
   alias Kiqside.Config
+  alias Kiqside.Storage.Adapter
 
   defmodule Work do
     use Kiqside.Worker

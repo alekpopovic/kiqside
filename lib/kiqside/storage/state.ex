@@ -1,6 +1,6 @@
 defmodule Kiqside.Storage.State do
   @moduledoc false
-  alias Kiqside.{Config, Job, Codec}
+  alias Kiqside.{Codec, Config, Job}
 
   defmacro __using__(_) do
     quote unquote: false do
@@ -56,7 +56,7 @@ defmodule Kiqside.Storage.State do
       r ->
         fence = s["fence"] + 1
         token = "#{fence}:" <> Base.url_encode64(:crypto.strong_rand_bytes(16))
-        active = Map.put(s["active"], token, [r, now + 15000])
+        active = Map.put(s["active"], token, [r, now + 15_000])
         rates = rate(s, r["q"], now)
 
         {{:ok, token, r["raw"]},
@@ -82,7 +82,7 @@ defmodule Kiqside.Storage.State do
 
   defp step(s, {:renew, token}, now) do
     case s["active"][token] do
-      [r, t] when t > now -> {{:ok, 1}, put_in(s, ["active", token], [r, now + 15000])}
+      [r, t] when t > now -> {{:ok, 1}, put_in(s, ["active", token], [r, now + 15_000])}
       _ -> {{:ok, 0}, s}
     end
   end
@@ -188,12 +188,12 @@ defmodule Kiqside.Storage.State do
     do: %{s | "ready" => s["ready"] ++ [row(j, Codec.encode!(j))]}
 
   defp finish(s, r, {:dead, raw}, now) do
-    dead = Enum.take([%{r | "raw" => raw} | s["dead"]], Config.get(:dead_limit, 10000))
+    dead = Enum.take([%{r | "raw" => raw} | s["dead"]], Config.get(:dead_limit, 10_000))
     record(%{s | "dead" => dead}, r["id"], "dead", nil, now)
   end
 
   defp record(s, id, status, value, now),
-    do: put_in(s, ["results", id], [status, value, now + Config.get(:result_ttl, 86400) * 1000])
+    do: put_in(s, ["results", id], [status, value, now + Config.get(:result_ttl, 86_400) * 1000])
 
   defp replay(s, r) do
     case Job.decode(r["raw"]) do

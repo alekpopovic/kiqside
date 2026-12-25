@@ -6,32 +6,34 @@ defmodule Kiqside.Insights do
   def snapshot do
     prefix = Config.key("")
 
-    with {:ok, [rows, info, audit]} <-
-           Adapter.pipeline([
-             ["HSCAN", prefix <> "active", 0, "COUNT", 100],
-             ["INFO", "memory"],
-             ["LRANGE", prefix <> "audit", 0, 49]
-           ]) do
-      memory = if is_binary(info), do: Regex.run(~r/used_memory:(\d+)/, info)
+    case Adapter.pipeline([
+           ["HSCAN", prefix <> "active", 0, "COUNT", 100],
+           ["INFO", "memory"],
+           ["LRANGE", prefix <> "audit", 0, 49]
+         ]) do
+      {:ok, [rows, info, audit]} ->
+        memory = if is_binary(info), do: Regex.run(~r/used_memory:(\d+)/, info)
 
-      active =
-        case rows do
-          [_, items] ->
-            for raw <- Enum.take_every(tl_or_empty(items), 2),
-                {:ok, %{} = j} <- [Jason.decode(raw)],
-                do: Map.take(j, ~w(id queue worker depends_on))
+        %{
+          active: active(rows),
+          redis_bytes: if(memory, do: String.to_integer(List.last(memory))),
+          audit: if(is_list(audit), do: Enum.map(audit, &Jason.decode!/1), else: [])
+        }
 
-          _ ->
-            []
-        end
+      _ ->
+        %{active: [], redis_bytes: nil, audit: []}
+    end
+  end
 
-      %{
-        active: active,
-        redis_bytes: if(memory, do: String.to_integer(List.last(memory))),
-        audit: if(is_list(audit), do: Enum.map(audit, &Jason.decode!/1), else: [])
-      }
-    else
-      _ -> %{active: [], redis_bytes: nil, audit: []}
+  defp active(rows) do
+    case rows do
+      [_, items] ->
+        for raw <- Enum.take_every(tl_or_empty(items), 2),
+            {:ok, %{} = j} <- [Jason.decode(raw)],
+            do: Map.take(j, ~w(id queue worker depends_on))
+
+      _ ->
+        []
     end
   end
 

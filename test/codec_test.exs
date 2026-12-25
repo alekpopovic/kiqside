@@ -1,6 +1,6 @@
 defmodule CodecTest do
   use ExUnit.Case
-  alias Kiqside.{Job, Codec}
+  alias Kiqside.{Codec, Job}
 
   defmodule Work do
     use Kiqside.Worker

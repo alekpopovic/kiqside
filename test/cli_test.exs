@@ -1,11 +1,13 @@
 defmodule CLITest do
   use ExUnit.Case
   alias Kiqside.CLI
+  alias Mix.Tasks.Kiqside.Gen.Workflow
+  alias Mix.Tasks.Kiqside.Install
   @tag :tmp_dir
   test "setup generators", %{tmp_dir: dir} do
     File.cd!(dir, fn ->
-      Mix.Tasks.Kiqside.Install.run([])
-      Mix.Tasks.Kiqside.Gen.Workflow.run(["Demo.Flow"])
+      Install.run([])
+      Workflow.run(["Demo.Flow"])
       for p <- ~w(config/kiqside.exs lib/demo/flow.ex), do: Code.string_to_quoted!(File.read!(p))
     end)
   end
