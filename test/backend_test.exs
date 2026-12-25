@@ -36,4 +36,30 @@ defmodule BackendTest do
     assert {:ok, 0} = b.recover()
     assert {:ok, %{active: 0, dead: 0}} = b.stats()
   end
+
+  defmodule Repo do
+    use Ecto.Repo, otp_app: :kiqside, adapter: Ecto.Adapters.Postgres
+  end
+
+  if System.get_env("KIQ_TEST_PG") do
+    test "PostgreSQL lifecycle and competing reservations" do
+      alias Kiqside.Storage.Postgres
+      start_supervised!({Repo, url: System.fetch_env!("KIQ_TEST_PG"), pool_size: 4, log: false})
+      Application.put_env(:kiqside, :repo, Repo)
+      on_exit(fn -> Application.delete_env(:kiqside, :repo) end)
+      Repo.query!(Postgres.ddl())
+      lifecycle(Postgres)
+      job = Kiqside.Job.new(Work, [])
+      assert {:ok, 1} = Postgres.enqueue([{job, Kiqside.Codec.encode!(job), "unused", 0}])
+
+      claims =
+        1..10
+        |> Task.async_stream(fn _ -> Postgres.reserve(["default"]) end)
+        |> Enum.filter(&match?({:ok, {:ok, _, _}}, &1))
+
+      assert [{:ok, {:ok, t, _}}] = claims
+      assert {:ok, 1} = Postgres.finish(t, :ok, 0)
+      assert {:ok, ["ack"]} = Postgres.results([job.id])
+    end
+  end
 end
