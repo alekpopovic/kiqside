@@ -56,7 +56,7 @@ defmodule Kiqside.Job do
           else: []
 
       job = new(worker, args, Keyword.merge(defaults, opts))
-      validate(job)
+      with {:ok, valid} <- validate(job), do: Kiqside.Payload.validate(valid)
     else
       {:error, :invalid_worker_or_options}
     end

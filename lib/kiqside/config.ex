@@ -32,12 +32,13 @@ defmodule Kiqside.Config do
 
   def validate! do
     for key <-
-          ~w(pool_size command_timeout connect_timeout breaker_threshold breaker_reset backoff_initial backoff_max result_ttl history_limit dead_limit shutdown_timeout)a do
+          ~w(pool_size max_payload_bytes command_timeout connect_timeout breaker_threshold breaker_reset backoff_initial backoff_max result_ttl history_limit dead_limit shutdown_timeout)a do
       check(key, is_integer(get(key, 1)) and get(key, 1) > 0)
     end
 
     check(:backoff_max, get(:backoff_max, 10_000) >= get(:backoff_initial, 250))
     check(:namespace, is_binary(get(:namespace, "kiqside")) and get(:namespace, "kiqside") != "")
+    check(:max_depth, get(:max_depth, 64) in 1..512)
     check(:timeout, get(:timeout, 30_000) in 1..86_400_000)
     check(:max_retries, is_integer(get(:max_retries, 3)) and get(:max_retries, 3) >= 0)
     tenants = get(:tenants, [])

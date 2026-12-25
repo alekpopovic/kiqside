@@ -31,4 +31,11 @@ defmodule PreflightTest do
 
     assert {:ok, 0} = Adapter.command(["LLEN", Config.key("queue:probe")])
   end
+
+  test "size and depth limits reject before submission" do
+    assert {:error, :payload_too_large} = Work.enqueue([String.duplicate("x", 1_048_576)])
+
+    assert {:error, :payload_too_deep} =
+             Work.enqueue([Enum.reduce(1..80, nil, fn _, x -> [x] end)])
+  end
 end
