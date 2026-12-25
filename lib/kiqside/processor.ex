@@ -4,6 +4,7 @@ defmodule Kiqside.Processor do
   require Logger
   alias Kiqside.Config
   alias Kiqside.Job
+  alias Kiqside.Storage.Redis
 
   def start_link(opts) do
     GenServer.start_link(__MODULE__, opts)
@@ -35,7 +36,7 @@ defmodule Kiqside.Processor do
   defp process_scheduled_jobs do
     now = DateTime.utc_now() |> DateTime.to_unix()
 
-    case Redix.command(:redix, [
+    case Redis.command([
            "ZRANGEBYSCORE",
            Config.key("schedule"),
            "-inf",
@@ -45,7 +46,7 @@ defmodule Kiqside.Processor do
            "1"
          ]) do
       {:ok, [job_json]} ->
-        case Redix.command(:redix, ["ZREM", Config.key("schedule"), job_json]) do
+        case Redis.command(["ZREM", Config.key("schedule"), job_json]) do
           {:ok, 1} ->
             promote(job_json)
 
@@ -62,17 +63,17 @@ defmodule Kiqside.Processor do
     case Job.decode(job_json) do
       {:ok, job} ->
         queue_key = Config.key("queue:#{job.queue}")
-        Redix.command(:redix, ["LPUSH", queue_key, job_json])
+        Redis.command(["LPUSH", queue_key, job_json])
 
       {:error, _} ->
         Logger.error("Failed to decode scheduled job")
     end
   end
 
-  defp process_queue(queues) do
+  defp process_queue({queues, _} = id) do
     keys = Enum.map(queues, &Config.key("queue:#{&1}"))
 
-    case Redix.command(:redix, ["BRPOP"] ++ keys ++ ["1"]) do
+    case Redis.command(["BRPOP"] ++ keys ++ ["1"], id) do
       {:ok, [_queue, job_json]} ->
         case Job.decode(job_json) do
           {:ok, job} ->
@@ -118,13 +119,13 @@ defmodule Kiqside.Processor do
       retry_at = DateTime.utc_now() |> DateTime.add(retry_delay, :second) |> DateTime.to_unix()
 
       retry_json = Jason.encode!(retry_job)
-      Redix.command(:redix, ["ZADD", Config.key("schedule"), retry_at, retry_json])
+      Redis.command(["ZADD", Config.key("schedule"), retry_at, retry_json])
 
       Logger.info(
         "Job #{job.id} scheduled for retry #{retry_job.retry_count}/#{job.max_retries} in #{retry_delay} seconds"
       )
     else
-      Redix.command(:redix, ["LPUSH", Config.key("dead"), job_json])
+      Redis.command(["LPUSH", Config.key("dead"), job_json])
       Logger.error("Job #{job.id} moved to dead letter queue after #{job.max_retries} retries")
     end
   end

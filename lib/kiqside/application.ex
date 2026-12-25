@@ -4,12 +4,13 @@ defmodule Kiqside.Application do
 
   @impl true
   def start(_type, _args) do
-    children = [
-      {Redix, {Kiqside.Config.url(), [name: :redix]}},
-      {Kiqside.Supervisor, []}
-    ]
+    children =
+      Kiqside.Storage.Redis.children() ++
+        [
+          {Kiqside.Supervisor, []}
+        ]
 
-    opts = [strategy: :one_for_one, name: Kiqside.ApplicationSupervisor]
+    opts = [strategy: :rest_for_one, name: Kiqside.ApplicationSupervisor]
     Supervisor.start_link(children, opts)
   end
 end

@@ -2,6 +2,7 @@ defmodule Kiqside.Client do
   @moduledoc false
   alias Kiqside.Config
   alias Kiqside.Job
+  alias Kiqside.Storage.Redis
 
   def enqueue(worker, args, opts \\ []), do: submit(worker, args, opts, nil)
   def enqueue_in(worker, args, seconds, opts \\ [])
@@ -20,7 +21,7 @@ defmodule Kiqside.Client do
              do: ["ZADD", Config.key("schedule"), at, json],
              else: ["LPUSH", Config.key("queue:#{job.queue}"), json]
            ),
-         {:ok, _} <- Redix.command(:redix, cmd),
+         {:ok, _} <- Redis.command(cmd),
          do: {:ok, job}
   end
 end
