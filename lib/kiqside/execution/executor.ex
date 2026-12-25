@@ -9,12 +9,12 @@ defmodule Kiqside.Executor do
     keys = Enum.map(job.depends_on, &Config.key("result:#{&1}"))
 
     case Adapter.command(["MGET" | keys]) do
-      {:ok, results} -> check(job, results)
+      {:ok, results} -> resolve(job, results)
       {:error, _} -> {:snooze, 5}
     end
   end
 
-  defp check(%{condition: mode} = job, results) when mode in ["failure", "complete"] do
+  def resolve(%{condition: mode} = job, results) when mode in ["failure", "complete"] do
     cond do
       nil in results -> wait_for_results(job)
       mode == "complete" or Enum.any?(results, &(&1 in ["dead", "cancelled"])) -> perform(job)
@@ -22,7 +22,7 @@ defmodule Kiqside.Executor do
     end
   end
 
-  defp check(job, results) do
+  def resolve(job, results) do
     cond do
       "cancelled" in results ->
         {:discard, :dependency_cancelled}

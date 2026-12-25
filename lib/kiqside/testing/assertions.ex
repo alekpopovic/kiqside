@@ -17,7 +17,26 @@ defmodule Kiqside.Testing do
     do: Process.put({__MODULE__, :mode}, mode)
 
   def all_enqueued, do: Process.get(__MODULE__, [])
-  def clear_all, do: Process.delete(__MODULE__)
+
+  def clear_all do
+    Process.delete({__MODULE__, :results})
+    Process.delete(__MODULE__)
+  end
+
+  def results, do: Process.get({__MODULE__, :results}, %{})
+
+  defp execute(job) do
+    {:ok, decoded} = Kiqside.Job.decode(Jason.encode!(job))
+    statuses = Enum.map(job.depends_on, &Map.get(results(), &1))
+    result = Executor.resolve(decoded, statuses)
+    status = if result == :ok, do: "ack", else: "dead"
+
+    unless match?({:snooze, _}, result),
+      do: Process.put({__MODULE__, :results}, Map.put(results(), job.id, status))
+
+    result
+  end
+
   def enqueued?(opts), do: Enum.any?(all_enqueued(), &matches?(&1, opts))
   defp matches?(job, opts), do: Enum.all?(opts, fn {k, v} -> Map.fetch!(job, k) == v end)
   defmacro assert_enqueued(opts), do: quote(do: assert(Kiqside.Testing.enqueued?(unquote(opts))))
@@ -31,7 +50,9 @@ defmodule Kiqside.Testing do
 
       job ->
         Process.put(__MODULE__, List.delete(all_enqueued(), job))
-        Executor.run(job)
+        result = execute(job)
+        if match?({:snooze, _}, result), do: Process.put(__MODULE__, all_enqueued() ++ [job])
+        result
     end
   end
 

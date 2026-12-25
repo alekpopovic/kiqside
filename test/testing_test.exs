@@ -35,4 +35,10 @@ defmodule TestingTest do
     assert_received {:seen, %{"id" => 3}}
     assert [] == all_enqueued()
   end
+
+  test "manual dependencies use only case-local results" do
+    {:ok, _} = Kiqside.enqueue_batch(Sample, [[1]], {Sample, [2]})
+    assert [:ok, :ok] = drain_queue(:default)
+    assert_received {:seen, 2}
+  end
 end
