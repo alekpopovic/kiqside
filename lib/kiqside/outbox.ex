@@ -92,3 +92,33 @@ if Code.ensure_loaded?(Ecto.Multi) do
     end
   end
 end
+
+if Code.ensure_loaded?(Ecto.Multi) do
+  defmodule Kiqside.Outbox.Publisher do
+    @moduledoc "Start under the host supervisor after its Repo. Use one publisher per tenant."
+    use GenServer
+    def start_link(opts), do: GenServer.start_link(__MODULE__, opts)
+    @impl true
+    def init(opts) do
+      tenant = opts[:tenant]
+      if tenant && tenant not in Kiqside.Config.get(:tenants, []), do: raise(ArgumentError)
+      Kiqside.Tenant.bind(tenant)
+      {:ok, {Keyword.fetch!(opts, :repo), Keyword.get(opts, :interval, 1000)}, 0}
+    end
+
+    @impl true
+    def handle_info(:timeout, {repo, interval} = state) do
+      count = publish(repo)
+      {:noreply, state, if(count == 100, do: 0, else: interval)}
+    end
+
+    defp publish(repo) do
+      case Kiqside.Outbox.flush(repo) do
+        {:ok, n} -> n
+        _ -> 0
+      end
+    rescue
+      _ -> :telemetry.execute([:kiqside, :outbox, :error], %{count: 1}, %{})
+    end
+  end
+end

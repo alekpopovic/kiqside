@@ -43,4 +43,20 @@ defmodule OutboxTest do
     assert {:ok, 1} = Kiqside.cancel(job.id)
     assert {:ok, 0} = Outbox.flush(Repo)
   end
+
+  test "supervised publisher flushes committed jobs" do
+    start_supervised!({Repo, url: System.fetch_env!("KIQ_TEST_PG"), pool_size: 2, log: false})
+    Outbox.upgrade(Repo)
+    Kiqside.pause(:emails)
+    on_exit(fn -> Kiqside.resume(:emails) end)
+    {:ok, %{job: job}} = Repo.transaction(Outbox.add(Multi.new(), :job, Work, [], queue: :emails))
+    start_supervised!({Outbox.Publisher, repo: Repo, interval: 20})
+
+    assert Enum.any?(1..50, fn _ ->
+             Process.sleep(20)
+             match?({:ok, _}, Kiqside.pending(job.id))
+           end)
+
+    assert {:ok, 1} = Kiqside.cancel(job.id)
+  end
 end
