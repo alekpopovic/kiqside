@@ -30,9 +30,17 @@ defmodule Kiqside.Executor do
 
   defp resolve_status(%{condition: "compensate"} = job, results) do
     cond do
-      nil in results -> wait_for_results(job)
-      match?(["ack", status | _] when status in ["dead", "cancelled"], results) -> perform(job)
-      true -> :ok
+      nil in results ->
+        wait_for_results(job)
+
+      List.last(results) in ["dead", "cancelled"] and length(results) > 2 ->
+        {:discard, :compensation_blocked}
+
+      match?(["ack", status | _] when status in ["dead", "cancelled"], results) ->
+        perform(job)
+
+      true ->
+        :ok
     end
   end
 

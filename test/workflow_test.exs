@@ -97,4 +97,11 @@ defmodule WorkflowTest do
 
     refute_received -3
   end
+
+  test "failed reverse step blocks earlier compensations until repaired" do
+    job = Kiqside.Job.new(Step, [], condition: "compensate")
+
+    assert {:discard, :compensation_blocked} =
+             Kiqside.Executor.resolve(job, ["ack", "dead", "dead"])
+  end
 end
