@@ -1,6 +1,5 @@
 # Kiqside
 
-
 Kiqside executes background jobs on Elixir 1.18+ with Redis 7 or 8, ETS or PostgreSQL.
 Read the [4.0 operations and migration guide](OPERATIONS.md) before upgrading.
 It uses supervised tasks, leased reservations and JSON payloads. Design workers
@@ -90,8 +89,9 @@ free of secrets.
   Bulk requests accept 1–1000 jobs and reject the entire group on duplicate.
 * Dependency IDs are scoped to the namespace. A failed prerequisite sends the
   dependent job to the dead list. Missing results are checked again after one
-  second. By default results expire after 24 hours and unresolved dependencies expire
-  after 24 hours from submission. Use this feature for short workflows.
+  second. Ordinary results expire after 24 hours by default. Workflow jobs
+  extend retention through the shared deadline or a default seven-day window
+  plus the result TTL. See [workflow recovery](OPERATIONS.md#managed-workflows).
   Batch submission returns the success callback as the last job.
 * Rate limits count reservations in configurable fixed windows across nodes.
   Boundary bursts are possible. Cron expressions use UTC and five fields.
@@ -182,10 +182,18 @@ Workers can require one map argument with `args_schema: [user_id: :integer, emai
 
 ## Mix tasks
 
-Run `mix kiqside.install` and follow the printed config import. Generate modules with `mix kiqside.gen.worker MyApp.Work` and `mix kiqside.gen.workflow MyApp.Flow`. With Redis configured, run these commands from the host project. Set `KIQSIDE_TENANT` to select a configured tenant.
+Run `mix kiqside.install` and follow the printed config import. Generate modules with `mix kiqside.gen.worker MyApp.Work` and `mix kiqside.gen.workflow MyApp.Flow`. With your storage configured, run these commands from the host project. Set `KIQSIDE_TENANT` to select a configured tenant.
 
 ```sh
 mix kiqside.doctor
+mix kiqside.config
+mix kiqside.health
+mix kiqside.workers
+mix kiqside.workflows
+mix kiqside.workflows FLOW_ID
+mix kiqside.metrics
+mix kiqside.profile
+mix kiqside.outbox
 mix kiqside.stats
 mix kiqside.queues
 mix kiqside.jobs
@@ -197,4 +205,4 @@ mix kiqside.cancel JOB_ID
 mix kiqside.benchmark
 ```
 
-The benchmark reports percentiles of configuration validation and PING time in microseconds. The jobs command lists recent outcomes. Run `mix kiqside.migrate` only during offline maintenance.
+The benchmark reports percentiles of configuration validation and a storage probe in microseconds. The jobs command lists recent outcomes. Run `mix kiqside.migrate` only during offline maintenance.
