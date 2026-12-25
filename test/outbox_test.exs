@@ -46,6 +46,9 @@ defmodule OutboxTest do
                [seq]
              ).rows
 
+    assert {:ok, [[^seq, 1, "invalid_job", true]]} = Outbox.list(Repo)
+    assert {:ok, 0} = Kiqside.Tenant.run("east", fn -> Outbox.retry(Repo, seq) end)
+    assert {:ok, 1} = Outbox.retry(Repo, seq)
     assert :ok = Kiqside.Client.publish_outbox(job)
     assert {:ok, 1} = Kiqside.cancel(job.id)
     assert {:ok, 0} = Outbox.flush(Repo)

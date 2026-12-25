@@ -38,6 +38,7 @@ defmodule Kiqside.Web do
     cron = Kiqside.Runtime.entries()
 
     assign(socket,
+      outbox: outbox(socket),
       stats: value(Kiqside.stats(), nil),
       snapshot: Kiqside.Insights.snapshot(),
       history: value(Kiqside.History.list(1000), []),
@@ -46,10 +47,20 @@ defmodule Kiqside.Web do
       tenants: Enum.filter(Kiqside.Config.get(:tenants, []), &allowed?(socket, "tenant", &1)),
       admin:
         Enum.any?(
-          ~w(pause resume retry cancel scale rate cron_on cron_off drain restart),
+          ~w(pause resume retry cancel scale rate cron_on cron_off drain restart outbox_retry),
           &allowed?(socket, &1, socket.assigns.tenant)
         )
     )
+  end
+
+  defp outbox(socket) do
+    if allowed?(socket, "outbox", socket.assigns.tenant) && Kiqside.Config.get(:outbox_repo, nil) do
+      value(apply(Kiqside.Outbox, :list, [Application.fetch_env!(:kiqside, :outbox_repo)]), [])
+    else
+      []
+    end
+  rescue
+    _ -> []
   end
 
   defp value({:ok, v}, _), do: v
@@ -128,7 +139,7 @@ defmodule Kiqside.Web do
     do: mutate(socket, "scale", [q], target)
 
   def handle_event(action, %{"id" => id} = params, socket)
-      when action in ~w(pause resume retry cancel scale rate cron_on cron_off drain restart) and
+      when action in ~w(pause resume retry cancel scale rate cron_on cron_off drain restart outbox_retry) and
              is_binary(id) do
     mutate(socket, action, [id], params["target"])
   end
@@ -166,6 +177,16 @@ defmodule Kiqside.Web do
   defp operation("cron_off", id, _), do: Kiqside.Runtime.set_cron(id, false)
   defp operation("drain", _, _), do: Kiqside.Runtime.suspend(true)
   defp operation("restart", _, _), do: Kiqside.Runtime.suspend(false)
+
+  defp operation("outbox_retry", id, _) do
+    with {n, ""} <- Integer.parse(id),
+         {:ok, repo} <- Application.fetch_env(:kiqside, :outbox_repo) do
+      apply(Kiqside.Outbox, :retry, [repo, n])
+    else
+      _ -> {:error, :invalid_outbox}
+    end
+  end
+
   defp operation("pause", id, _), do: Kiqside.pause(id)
   defp operation("resume", id, _), do: Kiqside.resume(id)
   defp operation("cancel", id, _), do: Kiqside.cancel(id)
@@ -183,6 +204,7 @@ defmodule Kiqside.Web do
     assigns =
       Map.merge(
         %{
+          outbox: [],
           css: @styles,
           theme: "system",
           tenant: nil,
@@ -248,7 +270,8 @@ defmodule Kiqside.Web do
           <select name="queue">
             <option :for={q <- Kiqside.Config.queues()}>{q}</option>
           </select>
-          <input type="number" name="target" min="0" max="1000000" required /><button>
+          <input type="number" name="target" min="0" max="1000000" required />
+          <button>
             Set jobs per second
           </button>
         </form>
@@ -266,6 +289,20 @@ defmodule Kiqside.Web do
             {row["at"]} · {row["actor"]} · {row["action"]} · {row["target"]} · {row["status"]}
           </p>
         </details>
+      </section>
+      <section :if={@outbox != []}>
+        <h2>Pending outbox deliveries</h2>
+        <p :for={[seq, attempts, error, failed] <- @outbox}>
+          #{seq} · {attempts} attempts · {error}
+          <button
+            :if={failed}
+            phx-click="outbox_retry"
+            phx-value-id={seq}
+            data-confirm="Retry delivery?"
+          >
+            Retry
+          </button>
+        </p>
       </section>
       <Panels.overview rows={@history} snapshot={@snapshot} />
       <p :if={!@stats} role="alert">Statistics unavailable. Retrying…</p>

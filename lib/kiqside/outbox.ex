@@ -80,6 +80,26 @@ if Code.ensure_loaded?(Ecto.Multi) do
            do: {:ok, r.num_rows}
     end
 
+    def list(repo) do
+      with {:ok, r} <-
+             SQL.query(
+               repo,
+               "SELECT seq,attempts,last_error,failed_at IS NOT NULL FROM kiqside_outbox WHERE namespace=$1 AND published_at IS NULL ORDER BY seq LIMIT 100",
+               [Kiqside.Config.key("")]
+             ),
+           do: {:ok, r.rows}
+    end
+
+    def retry(repo, seq) when is_integer(seq) do
+      with {:ok, r} <-
+             SQL.query(
+               repo,
+               "UPDATE kiqside_outbox SET failed_at=NULL,available_at=now(),attempts=0,last_error=NULL WHERE namespace=$1 AND seq=$2 AND published_at IS NULL AND failed_at IS NOT NULL",
+               [Kiqside.Config.key(""), seq]
+             ),
+           do: {:ok, r.num_rows}
+    end
+
     defp deliver(repo, [seq, payload]) do
       with {:ok, job} <- Job.decode(payload), :ok <- Kiqside.Client.publish_outbox(job) do
         SQL.query!(
