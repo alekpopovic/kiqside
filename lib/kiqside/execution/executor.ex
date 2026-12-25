@@ -2,16 +2,27 @@ defmodule Kiqside.Executor do
   @moduledoc false
   alias Kiqside.Config
 
-  def run(%{depends_on: []} = job), do: perform(job)
+  def resolve(job, results) do
+    if expired?(job), do: {:discard, :workflow_timeout}, else: resolve_status(job, results)
+  end
+
+  defp expired?(job),
+    do: is_integer(job.deadline) and job.deadline <= System.system_time(:millisecond)
+
+  def run(%{depends_on: []} = job), do: resolve(job, [])
 
   def run(job) do
+    if expired?(job), do: {:discard, :workflow_timeout}, else: dependencies(job)
+  end
+
+  defp dependencies(job) do
     case Kiqside.Storage.backend().results(job.depends_on) do
       {:ok, results} -> resolve(job, results)
       {:error, _} -> {:snooze, 5}
     end
   end
 
-  def resolve(%{condition: "compensate"} = job, results) do
+  defp resolve_status(%{condition: "compensate"} = job, results) do
     cond do
       nil in results -> wait_for_results(job)
       match?(["ack", status | _] when status in ["dead", "cancelled"], results) -> perform(job)
@@ -19,7 +30,7 @@ defmodule Kiqside.Executor do
     end
   end
 
-  def resolve(%{condition: mode} = job, results) when mode in ["failure", "complete"] do
+  defp resolve_status(%{condition: mode} = job, results) when mode in ["failure", "complete"] do
     cond do
       nil in results -> wait_for_results(job)
       mode == "complete" or Enum.any?(results, &(&1 in ["dead", "cancelled"])) -> perform(job)
@@ -27,7 +38,7 @@ defmodule Kiqside.Executor do
     end
   end
 
-  def resolve(job, results) do
+  defp resolve_status(job, results) do
     cond do
       "cancelled" in results ->
         {:discard, :dependency_cancelled}
