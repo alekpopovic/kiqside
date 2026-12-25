@@ -1,10 +1,19 @@
+name: kiqside-local
 services:
   redis:
-    image: redis:8-alpine
-    ports: ["127.0.0.1:6379:6379"]
-    command: redis-server --appendonly yes
+    extends: {file: deploy/compose.services.yaml, service: redis}
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
   postgres:
-    image: postgres:17-alpine
+    extends: {file: deploy/compose.services.yaml, service: postgres}
     environment:
       POSTGRES_PASSWORD: local_example
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
+  worker:
+    extends: {file: deploy/compose.services.yaml, service: worker}
+    build: .
+    environment:
+      DATABASE_URL: postgres://postgres:local_example@postgres:5432/postgres
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-local-example-only}
+volumes:
+  redis-data:
+  pg-data:

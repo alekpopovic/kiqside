@@ -1,18 +1,18 @@
+name: kiqside-production
 services:
-  worker:
-    image: ${KIQSIDE_IMAGE:?Supply the host release image}
-    restart: unless-stopped
-    init: true
-    stop_grace_period: 90s
-    read_only: true
-    tmpfs: [/tmp]
+  redis:
+    extends: {file: deploy/compose.services.yaml, service: redis}
+  postgres:
+    extends: {file: deploy/compose.services.yaml, service: postgres}
     environment:
-      REDIS_URL: ${REDIS_URL:?Set a managed Redis URL}
-      KIQSIDE_CONCURRENCY: "8"
-    security_opt: ["no-new-privileges:true"]
-    cap_drop: [ALL]
-    deploy:
-      resources:
-        limits:
-          memory: 1G
-          cpus: "2"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Supply a random URL-safe database password}
+  worker:
+    extends: {file: deploy/compose.services.yaml, service: worker}
+    build: .
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/postgres
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set an admin password of at least 12 characters}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?Set a 64-byte random secret}
+volumes:
+  redis-data:
+  pg-data:

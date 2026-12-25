@@ -1,0 +1,49 @@
+services:
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    restart: unless-stopped
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  worker:
+    image: ${KIQSIDE_IMAGE:-kiqside-host:local}
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 90s
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      redis: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    environment:
+      KIQSIDE_STORAGE: ${KIQSIDE_STORAGE:-redis}
+      KIQSIDE_CONCURRENCY: "${KIQSIDE_CONCURRENCY:-8}"
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:4000,http://127.0.0.1:4000}
+      REDIS_URL: redis://redis:6379
+    ports: ["127.0.0.1:${KIQSIDE_PORT:-4000}:4000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/health"]
+      interval: 5s
+      start_period: 20s
+      timeout: 4s
+      retries: 10
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "2"
