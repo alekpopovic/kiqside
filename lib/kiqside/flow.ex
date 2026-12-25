@@ -123,4 +123,38 @@ defmodule Kiqside.Flow do
       end
     end
   end
+
+  @doc "Fork the selected step and its descendants with fresh IDs, preserving edges to prior completed steps."
+  def replay(id, name) do
+    with {:ok, f} <- get(id),
+         {:ok, root} <- step_id(id, name),
+         {:ok, steps, _} <- Enum.reduce_while(f["steps"], {:ok, [], %{}}, &fork(root, &1, &2)) do
+      start(Enum.reverse(steps))
+    end
+  end
+
+  defp fork(root, s, {:ok, steps, names} = acc) do
+    if s["id"] == root or Enum.any?(s["depends_on"], &Map.has_key?(names, &1)) do
+      case Kiqside.Job.decode(s["raw"]) do
+        {:ok, j} ->
+          {parents, external} = Enum.split_with(j.depends_on, &Map.has_key?(names, &1))
+
+          opts =
+            j
+            |> Map.take(
+              ~w(queue tags metadata max_retries timeout condition pass_results match_result unique_for)a
+            )
+            |> Map.to_list()
+            |> Keyword.merge(after: Enum.map(parents, &names[&1]), requires: external)
+
+          step = {s["name"], j.worker, j.args, opts}
+          {:cont, {:ok, [step | steps], Map.put(names, j.id, s["name"])}}
+
+        error ->
+          {:halt, error}
+      end
+    else
+      {:cont, acc}
+    end
+  end
 end

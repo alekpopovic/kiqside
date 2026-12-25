@@ -62,4 +62,20 @@ defmodule FlowTest do
     assert {:ok, 4} = Kiqside.result(y)
     assert {:error, :not_found} = Kiqside.result(n)
   end
+
+  test "replay forks only downstream steps" do
+    {:ok, %{"id" => id}} =
+      Flow.start([
+        {"a", Work, [3], []},
+        {"b", Work, [4], [after: ["a"], pass_results: true]},
+        {"c", Work, [2], [after: ["b"], pass_results: true]}
+      ])
+
+    assert done(id)
+    {:ok, %{"id" => fork}} = Flow.replay(id, "b")
+    assert done(fork)
+    assert {:error, :unknown_step} = Flow.step_id(fork, "a")
+    {:ok, c} = Flow.step_id(fork, "c")
+    assert {:ok, 9} = Kiqside.result(c)
+  end
 end
