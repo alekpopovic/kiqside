@@ -13,6 +13,7 @@ defmodule Kiqside.Job do
     :deadline,
     :retain_until,
     :last_error,
+    version: 1,
     pass_results: false,
     condition: "success",
     depends_on: [],
@@ -70,6 +71,7 @@ defmodule Kiqside.Job do
 
   def decode(json) do
     with {:ok, %{"worker" => name} = data} when is_binary(name) <- Jason.decode(json),
+         true <- Map.get(data, "version", 0) in [0, 1],
          data = Kiqside.Codec.unpack(data),
          worker = String.to_existing_atom(name),
          true <- allowed?(worker) do

@@ -33,4 +33,11 @@ defmodule CodecTest do
     assert {:error, :invalid_job} = Kiqside.Tenant.run("east", fn -> Job.decode(raw) end)
     assert {:error, :invalid_job} = Job.decode(Jason.encode!(job))
   end
+
+  test "accept versionless jobs and reject unknown future schemas" do
+    job = Job.new(Work, [])
+    data = Codec.encode!(job) |> Jason.decode!()
+    assert {:ok, ^job} = Job.decode(Jason.encode!(Map.delete(data, "version")))
+    assert {:error, :invalid_job} = Job.decode(Jason.encode!(Map.put(data, "version", 99)))
+  end
 end
