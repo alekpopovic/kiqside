@@ -1,25 +1,32 @@
 if Code.ensure_loaded?(Ecto.Adapters.SQL) do
   defmodule Kiqside.Storage.Postgres do
-    @moduledoc """
-    Durable storage for small queues. Execute ddl/0 in a migration and set :repo to a running PostgreSQL Ecto repo.
-    Each transition locks one namespace row and writes its JSON snapshot only on changes.
-    """
+    @moduledoc "PostgreSQL backend. Run Kiqside.Storage.Schema.migrate/1 before enabling consumers."
     use Kiqside.Storage.State
     alias Ecto.Adapters.SQL
-    alias Kiqside.Storage.State
+    alias Kiqside.{Codec, Config, Job}
     @impl true
     def children, do: []
+    defdelegate ddl(), to: Kiqside.Storage.Schema
+    defp repo, do: Application.fetch_env!(:kiqside, :repo)
+    defp query(sql, args \\ []), do: SQL.query!(repo(), sql, [Config.key("") | args])
+    defp rows(sql, args \\ []), do: query(sql, args).rows
 
-    def ddl,
+    defp now,
       do:
-        "CREATE TABLE IF NOT EXISTS kiqside_state (namespace text PRIMARY KEY, state jsonb NOT NULL)"
+        hd(
+          hd(
+            SQL.query!(
+              repo(),
+              "SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint",
+              []
+            ).rows
+          )
+        )
 
     defp transaction(op) do
-      repo = Application.fetch_env!(:kiqside, :repo)
-      key = Kiqside.Config.key("")
-
-      case repo.transaction(fn -> transition(repo, key, op) end) do
+      case repo().transaction(fn -> perform(op) end) do
         {:ok, result} -> result
+        {:error, :duplicate} -> {:ok, 0}
         error -> error
       end
     rescue
@@ -30,25 +37,292 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
       :exit, _ -> {:error, :postgres_unavailable}
     end
 
-    defp transition(repo, key, op) do
-      SQL.query!(repo, "INSERT INTO kiqside_state VALUES ($1,$2) ON CONFLICT DO NOTHING", [
-        key,
-        State.empty()
+    defp perform({:enqueue, batch}) do
+      ids = MapSet.new(batch, &elem(&1, 0).id)
+      time = now()
+
+      batch
+      |> Enum.filter(&(elem(&1, 3) > 0))
+      |> Enum.sort_by(&elem(&1, 2))
+      |> Enum.each(&unique(&1, time))
+
+      Enum.each(batch, fn {j, raw, _, _} ->
+        waits = j.depends_on |> Enum.uniq() |> Enum.filter(&MapSet.member?(ids, &1))
+
+        state =
+          cond do
+            waits != [] -> "waiting"
+            j.scheduled_at -> "scheduled"
+            true -> "ready"
+          end
+
+        query(
+          "INSERT INTO kiqside_jobs(ns,id,queue,raw,state,available,waiting) VALUES($1,$2,$3,$4,$5,$6,$7)",
+          [j.id, j.queue, raw, state, ceil((j.scheduled_at || 0) * 1000), waits]
+        )
+      end)
+
+      notify()
+      {:ok, 1}
+    end
+
+    defp perform({:reserve, queues}), do: Enum.find_value(queues, {:ok, nil}, &claim/1)
+
+    defp perform({:renew, lease}) do
+      r =
+        query(
+          "UPDATE kiqside_jobs SET expires=$3::bigint+15000 WHERE ns=$1 AND lease=$2 AND expires>$3::bigint",
+          [lease, now()]
+        )
+
+      {:ok, r.num_rows}
+    end
+
+    defp perform({:finish, token, outcome, us}) do
+      case rows("SELECT id,raw,expires FROM kiqside_jobs WHERE ns=$1 AND lease=$2 FOR UPDATE", [
+             token
+           ]) do
+        [[id, raw, t]] -> if t > now(), do: finish(id, raw, outcome, us), else: {:ok, 0}
+        [] -> {:ok, 0}
+      end
+    end
+
+    defp perform({:pending, id}) do
+      case rows(
+             "SELECT raw FROM kiqside_jobs WHERE ns=$1 AND id=$2 AND state IN ('ready','waiting','scheduled')",
+             [id]
+           ) do
+        [[raw]] -> Job.decode(raw)
+        [] -> {:error, :not_found}
+      end
+    end
+
+    defp perform({:cancel, id}) do
+      case rows(
+             "DELETE FROM kiqside_jobs WHERE ns=$1 AND id=$2 AND state IN ('ready','waiting','scheduled') RETURNING raw",
+             [id]
+           ) do
+        [[raw]] -> terminal(id, raw, "cancelled", nil)
+        [] -> {:error, :not_found}
+      end
+    end
+
+    defp perform({:retry_dead, id}) do
+      case rows(
+             "SELECT raw FROM kiqside_jobs WHERE ns=$1 AND id=$2 AND state='dead' FOR UPDATE",
+             [id]
+           ) do
+        [[raw]] ->
+          with {:ok, j} <- Job.decode(raw) do
+            next = %{
+              j
+              | retry_count: 0,
+                failed_at: nil,
+                last_error: nil,
+                started_at: nil,
+                scheduled_at: nil
+            }
+
+            query("DELETE FROM kiqside_results WHERE ns=$1 AND id=$2", [id])
+            update(id, "ready", Codec.encode!(next), 0)
+          end
+
+        [] ->
+          {:error, :not_found}
+      end
+    end
+
+    defp perform({:results, ids}) do
+      statuses =
+        rows("SELECT id,status FROM kiqside_results WHERE ns=$1 AND id=ANY($2) AND expires>$3", [
+          ids,
+          now()
+        ])
+        |> Map.new(fn [id, s] -> {id, s} end)
+
+      {:ok, Enum.map(ids, &statuses[&1])}
+    end
+
+    defp perform({:value, id}) do
+      case rows("SELECT output FROM kiqside_results WHERE ns=$1 AND id=$2 AND expires>$3", [
+             id,
+             now()
+           ]) do
+        [[raw]] -> {:ok, raw}
+        [] -> {:ok, nil}
+      end
+    end
+
+    defp perform({cmd, q}) when cmd in [:pause, :resume] do
+      name = to_string(q)
+
+      if name in Config.queues() do
+        sql =
+          if cmd == :pause,
+            do:
+              "INSERT INTO kiqside_windows(ns,name,expires) VALUES ($1,$2,0) ON CONFLICT DO NOTHING",
+            else: "DELETE FROM kiqside_windows WHERE ns=$1 AND name=$2"
+
+        {:ok, query(sql, ["pause:" <> name]).num_rows}
+      else
+        {:error, :unknown_queue}
+      end
+    end
+
+    defp perform({:stats}) do
+      [[active, scheduled, dead]] =
+        rows(
+          "SELECT count(*) FILTER(WHERE state='active'),count(*) FILTER(WHERE state='scheduled'),count(*) FILTER(WHERE state='dead') FROM kiqside_jobs WHERE ns=$1"
+        )
+
+      queues =
+        for q <- Config.queues() do
+          [[size]] =
+            rows("SELECT count(*) FROM kiqside_jobs WHERE ns=$1 AND queue=$2 AND state='ready'", [
+              q
+            ])
+
+          %{name: q, size: size, paused: paused?(q)}
+        end
+
+      {:ok, %{queues: queues, active: active, scheduled: scheduled, dead: dead}}
+    end
+
+    defp perform({:recover}) do
+      time = now()
+      query("DELETE FROM kiqside_results WHERE ns=$1 AND expires<=$2", [time])
+      query("DELETE FROM kiqside_windows WHERE ns=$1 AND expires>0 AND expires<=$2", [time])
+      release("state='active' AND expires<=$2", time)
+    end
+
+    defp perform({:promote}), do: release("state='scheduled' AND available<=$2", now())
+
+    defp release(filter, time) do
+      r =
+        query(
+          "UPDATE kiqside_jobs SET state='ready',pos=nextval('kiqside_order'),lease=NULL,expires=NULL WHERE ns=$1 AND id IN (SELECT id FROM kiqside_jobs WHERE ns=$1 AND #{filter} ORDER BY available,pos LIMIT 100 FOR UPDATE SKIP LOCKED)",
+          [time]
+        )
+
+      if r.num_rows > 0, do: notify()
+      {:ok, r.num_rows}
+    end
+
+    defp unique({_, _, k, ttl}, time) do
+      r =
+        query(
+          "INSERT INTO kiqside_windows(ns,name,expires) VALUES ($1,$2,$3) ON CONFLICT(ns,name) DO UPDATE SET expires=excluded.expires WHERE kiqside_windows.expires<=$4",
+          ["unique:" <> k, time + ttl * 1000, time]
+        )
+
+      if r.num_rows == 0, do: repo().rollback(:duplicate)
+    end
+
+    defp paused?(q),
+      do: rows("SELECT 1 FROM kiqside_windows WHERE ns=$1 AND name=$2", ["pause:" <> q]) != []
+
+    defp claim(q) do
+      {limit, ms} = Config.rate(q)
+      cap = Config.queue_option(q, :global_limit, 0)
+
+      if cap > 0 or limit > 0,
+        do: query("SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))", [q])
+
+      with false <- paused?(q),
+           true <- capacity?(q, cap),
+           [[id, raw, n]] <-
+             rows(
+               "SELECT id,raw,nextval('kiqside_order') FROM kiqside_jobs WHERE ns=$1 AND queue=$2 AND state='ready' ORDER BY pos LIMIT 1 FOR UPDATE SKIP LOCKED",
+               [q]
+             ),
+           true <- rate?(q, limit, ms) do
+        token = "#{n}:" <> Base.url_encode64(:crypto.strong_rand_bytes(16))
+
+        query(
+          "UPDATE kiqside_jobs SET state='active',lease=$3,expires=$4 WHERE ns=$1 AND id=$2",
+          [id, token, now() + 15_000]
+        )
+
+        {:ok, token, raw}
+      else
+        _ -> nil
+      end
+    end
+
+    defp capacity?(_, 0), do: true
+
+    defp capacity?(q, cap) do
+      [[n]] =
+        rows("SELECT count(*) FROM kiqside_jobs WHERE ns=$1 AND queue=$2 AND state='active'", [q])
+
+      n < cap
+    end
+
+    defp rate?(_, 0, _), do: true
+
+    defp rate?(q, limit, ms) do
+      t = now()
+
+      query(
+        """
+        INSERT INTO kiqside_windows AS w(ns,name,expires,n) VALUES($1,$2,$3,1)
+        ON CONFLICT(ns,name) DO UPDATE SET n=CASE WHEN w.expires<=$4 THEN 1 ELSE w.n+1 END,
+          expires=CASE WHEN w.expires<=$4 THEN excluded.expires ELSE w.expires END
+          WHERE w.expires<=$4 OR w.n<$5
+        """,
+        ["rate:" <> q, t + ms, t, limit]
+      ).num_rows == 1
+    end
+
+    defp update(id, state, raw, at) do
+      query(
+        "UPDATE kiqside_jobs SET state=$3,raw=$4,available=$5,lease=NULL,expires=NULL,pos=nextval('kiqside_order') WHERE ns=$1 AND id=$2",
+        [id, state, raw, at]
+      )
+
+      {:ok, 1}
+    end
+
+    defp finish(id, _, {:schedule, j}, _),
+      do: update(id, "scheduled", Codec.encode!(j), ceil(j.scheduled_at * 1000))
+
+    defp finish(id, raw, {:dead, bad}, _) do
+      update(id, "dead", bad, 0)
+
+      query(
+        "DELETE FROM kiqside_jobs WHERE ns=$1 AND id IN (SELECT id FROM kiqside_jobs WHERE ns=$1 AND state='dead' ORDER BY pos DESC OFFSET $2)",
+        [Config.get(:dead_limit, 10_000)]
+      )
+
+      terminal(id, raw, "dead", nil)
+    end
+
+    defp finish(id, raw, outcome, _) do
+      query("DELETE FROM kiqside_jobs WHERE ns=$1 AND id=$2", [id])
+      terminal(id, raw, "ack", if(outcome == :ok, do: nil, else: elem(outcome, 1)))
+    end
+
+    defp terminal(id, raw, status, output) do
+      expires =
+        max(now(), Jason.decode!(raw)["retain_until"] || 0) +
+          Config.get(:result_ttl, 86_400) * 1000
+
+      query("INSERT INTO kiqside_results(ns,id,status,output,expires) VALUES ($1,$2,$3,$4,$5)", [
+        id,
+        status,
+        output,
+        expires
       ])
 
-      [[state, now]] =
-        SQL.query!(
-          repo,
-          "SELECT state,(extract(epoch FROM clock_timestamp())*1000)::bigint FROM kiqside_state WHERE namespace=$1 FOR UPDATE",
-          [key]
-        ).rows
+      query(
+        "UPDATE kiqside_jobs SET waiting=array_remove(waiting,$2),state=CASE WHEN cardinality(waiting)=1 THEN 'ready' ELSE 'waiting' END WHERE ns=$1 AND waiting @> ARRAY[$2] AND state='waiting'",
+        [id]
+      )
 
-      {reply, next} = State.run(state, op, now)
-
-      if next != state,
-        do: SQL.query!(repo, "UPDATE kiqside_state SET state=$2 WHERE namespace=$1", [key, next])
-
-      reply
+      notify()
+      {:ok, 1}
     end
+
+    defp notify, do: query("SELECT pg_notify('kiqside_ready',md5($1::text))")
   end
 end
