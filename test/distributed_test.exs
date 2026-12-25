@@ -34,4 +34,13 @@ defmodule DistributedTest do
     {:ok, t, "2"} = Reservations.reserve(["shared"])
     Reservations.finish(t, :ok)
   end
+
+  test "local resizing drains dedicated processors" do
+    on_exit(fn -> Kiqside.scale(:emails, 1) end)
+    assert {:ok, 3} = Kiqside.scale(:emails, 3)
+    assert {:ok, %{processors: 5}} = Kiqside.health()
+    assert {:ok, 0} = Kiqside.scale(:emails, 0)
+    assert {:ok, %{processors: 2}} = Kiqside.health()
+    assert {:error, _} = Kiqside.scale(:missing, 2)
+  end
 end

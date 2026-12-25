@@ -50,4 +50,5 @@ defmodule Kiqside do
   defdelegate retry_dead(id), to: Kiqside.Control
   defdelegate pending(id), to: Kiqside.Control
   defdelegate health(), to: Kiqside.Health, as: :check
+  defdelegate scale(queue, target), to: Kiqside.Supervisor
 end
