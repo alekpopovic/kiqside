@@ -18,6 +18,13 @@ defmodule BackendTest do
   end
 
   defp lifecycle(b) do
+    if b != Kiqside.Storage.RedisBackend do
+      assert {:ok, 1} = b.metadata({:put, "a", nil, "1"})
+      assert {:ok, 0} = b.metadata({:put, "a", nil, "2"})
+      assert {:ok, "1"} = b.metadata({:get, "a"})
+      assert {:ok, []} = b.active()
+    end
+
     j = Kiqside.Job.new(Work, [])
     raw = Kiqside.Codec.encode!(j)
     row = {j, raw, "test-key-" <> j.id, 1}

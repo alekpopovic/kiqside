@@ -19,6 +19,7 @@ defmodule Kiqside.Storage.State do
 
   def empty,
     do: %{
+      "meta" => %{},
       "history" => [],
       "counts" => %{},
       "ready" => Index.new(),
@@ -73,6 +74,15 @@ defmodule Kiqside.Storage.State do
          }}
     end
   end
+
+  defp step(s, {:get, k}, _), do: {{:ok, s["meta"][k]}, s}
+
+  defp step(s, {:put, k, old, v}, _) do
+    if s["meta"][k] == old, do: {{:ok, 1}, put_in(s, ["meta", k], v)}, else: {{:ok, 0}, s}
+  end
+
+  defp step(s, {:active}, _),
+    do: {{:ok, Enum.map(Enum.take(s["active"], 100), fn {_, [r, _]} -> r["raw"] end)}, s}
 
   defp step(s, {:history, n}, _), do: {{:ok, Enum.take(s["history"], n)}, s}
   defp step(s, {:counts}, _), do: {{:ok, Enum.map(~w(ack dead schedule), &s["counts"][&1])}, s}

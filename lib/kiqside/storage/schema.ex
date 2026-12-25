@@ -21,6 +21,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
           ns text,name text,expires bigint NOT NULL,n bigint NOT NULL DEFAULT 0,PRIMARY KEY(ns,name));
         CREATE TABLE IF NOT EXISTS kiqside_events(
           ns text,pos bigserial PRIMARY KEY,entry jsonb NOT NULL);
+      CREATE TABLE IF NOT EXISTS kiqside_meta(ns text,k text,v text NOT NULL,PRIMARY KEY(ns,k));
         CREATE TABLE IF NOT EXISTS kiqside_counts(ns text,status text,n bigint NOT NULL,PRIMARY KEY(ns,status));
       CREATE INDEX IF NOT EXISTS kiq_ready ON kiqside_jobs(ns,queue,pos) WHERE state='ready';
       CREATE INDEX IF NOT EXISTS kiq_due ON kiqside_jobs(ns,available) WHERE state='scheduled';

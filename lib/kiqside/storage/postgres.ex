@@ -40,6 +40,31 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
     def history(n), do: transaction({:history, n})
     def counts, do: transaction({:counts})
 
+    def metadata(op), do: transaction(op)
+    def active, do: transaction({:active})
+
+    defp perform({:active}),
+      do:
+        {:ok,
+         List.flatten(
+           rows("SELECT raw FROM kiqside_jobs WHERE ns=$1 AND state='active' LIMIT 100")
+         )}
+
+    defp perform({:get, k}),
+      do:
+        {:ok,
+         List.first(List.flatten(rows("SELECT v FROM kiqside_meta WHERE ns=$1 AND k=$2", [k])))}
+
+    defp perform({:put, k, nil, v}),
+      do:
+        {:ok,
+         query("INSERT INTO kiqside_meta VALUES($1,$2,$3) ON CONFLICT DO NOTHING", [k, v]).num_rows}
+
+    defp perform({:put, k, old, v}),
+      do:
+        {:ok,
+         query("UPDATE kiqside_meta SET v=$4 WHERE ns=$1 AND k=$2 AND v=$3", [k, old, v]).num_rows}
+
     defp perform({:history, n}) do
       {:ok,
        List.flatten(
