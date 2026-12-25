@@ -1,11 +1,15 @@
 defmodule Kiqside.Storage.Reservations do
   @moduledoc false
+  alias Kiqside.Config
   alias Kiqside.Storage.Redis
   @keys ~w(active expires)
   @reserve """
   for i=4,#KEYS do
     local raw=redis.call('SISMEMBER',KEYS[3],KEYS[i])==0 and redis.call('LINDEX',KEYS[i],-1)
-    if raw then
+    local limit=tonumber(ARGV[i-2])
+    local counter=KEYS[3]..':rate:'..KEYS[i]
+    if raw and (limit==0 or tonumber(redis.call('GET',counter) or '0')<limit) then
+      if limit>0 and redis.call('INCR',counter)==1 then redis.call('PEXPIRE',counter,1000) end
       local ok,j=pcall(cjson.decode,raw)
       local timeout=ok and type(j)=='table' and tonumber(j.timeout) or 30000
       local now=redis.call('TIME')
@@ -19,7 +23,14 @@ defmodule Kiqside.Storage.Reservations do
   def reserve(queues) do
     token = Base.url_encode64(:crypto.strong_rand_bytes(18))
 
-    case Redis.eval(@reserve, @keys ++ ["paused"] ++ Enum.map(queues, &"queue:#{&1}"), [token]) do
+    limits =
+      Map.new(Config.get(:rate_limits, []), fn {queue, count} ->
+        {to_string(queue), Config.count!(count)}
+      end)
+
+    args = [token | Enum.map(queues, &Map.get(limits, &1, 0))]
+
+    case Redis.eval(@reserve, @keys ++ ["paused"] ++ Enum.map(queues, &"queue:#{&1}"), args) do
       {:ok, raw} when is_binary(raw) -> {:ok, token, raw}
       other -> other
     end

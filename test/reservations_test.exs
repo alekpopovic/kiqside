@@ -22,4 +22,16 @@ defmodule ReservationsTest do
     assert {:ok, 0} = Reservations.finish(old, :ok)
     assert {:ok, 1} = Reservations.finish(new, :ok)
   end
+
+  test "rate limit is shared across consumers and lower priority queues can progress" do
+    Application.put_env(:kiqside, :rate_limits, limited: 1)
+    on_exit(fn -> Application.delete_env(:kiqside, :rate_limits) end)
+    Redis.command(["LPUSH", Config.key("queue:limited"), "a", "b"])
+    Redis.command(["LPUSH", Config.key("queue:other"), "c"])
+    assert {:ok, t, "a"} = Reservations.reserve(["limited", "other"])
+    Reservations.finish(t, :ok)
+    assert {:ok, t, "c"} = Reservations.reserve(["limited", "other"])
+    Reservations.finish(t, :ok)
+    assert {:ok, nil} = Reservations.reserve(["limited"])
+  end
 end
