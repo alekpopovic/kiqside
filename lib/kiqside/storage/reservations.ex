@@ -1,0 +1,43 @@
+defmodule Kiqside.Storage.Reservations do
+  @moduledoc false
+  alias Kiqside.Storage.Redis
+  @keys ~w(active expires)
+  @reserve """
+  for i=3,#KEYS do
+    local raw=redis.call('LINDEX',KEYS[i],-1)
+    if raw then
+      local ok,j=pcall(cjson.decode,raw)
+      local timeout=ok and type(j)=='table' and tonumber(j.timeout) or 30000
+      local now=redis.call('TIME')
+      local deadline=now[1]*1000+math.floor(now[2]/1000)+math.min(86400000,math.max(timeout,0))+5000
+      redis.call('HSET',KEYS[1],ARGV[1],raw)
+      redis.call('ZADD',KEYS[2],deadline,ARGV[1])
+      return redis.call('RPOP',KEYS[i])
+    end
+  end
+  """
+  def reserve(queues) do
+    token = Base.url_encode64(:crypto.strong_rand_bytes(18))
+
+    case Redis.eval(@reserve, @keys ++ Enum.map(queues, &"queue:#{&1}"), [token]) do
+      {:ok, raw} when is_binary(raw) -> {:ok, token, raw}
+      other -> other
+    end
+  end
+
+  @finish """
+  if redis.call('HEXISTS',KEYS[1],ARGV[1])==0 then return 0 end
+  if ARGV[2]=='dead' then redis.call('LPUSH',KEYS[3],ARGV[3]) end
+  if ARGV[2]=='schedule' then redis.call('ZADD',KEYS[4],ARGV[4],ARGV[3]) end
+  redis.call('ZREM',KEYS[2],ARGV[1])
+  return redis.call('HDEL',KEYS[1],ARGV[1])
+  """
+  def finish(token, :ok), do: finish(token, "ack", "", 0)
+  def finish(token, {:dead, raw}), do: finish(token, "dead", raw, 0)
+
+  def finish(token, {:schedule, job}),
+    do: finish(token, "schedule", Jason.encode!(job), job.scheduled_at)
+
+  defp finish(token, action, raw, at),
+    do: Redis.eval(@finish, @keys ++ ~w(dead schedule), [token, action, raw, at])
+end

@@ -7,12 +7,9 @@ defmodule Kiqside.Supervisor do
   def init(:ok) do
     children =
       for {queues, n} <- Config.groups(), i <- 1..Config.count!(n) do
-        [
-          Kiqside.Storage.Redis.connection({queues, i}),
-          Supervisor.child_spec({Kiqside.Processor, {queues, i}}, id: {queues, i})
-        ]
+        Supervisor.child_spec({Kiqside.Processor, queues}, id: {queues, i})
       end
 
-    Supervisor.init(List.flatten(children), strategy: :one_for_one)
+    Supervisor.init(children, strategy: :one_for_one)
   end
 end

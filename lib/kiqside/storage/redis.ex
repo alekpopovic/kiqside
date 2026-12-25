@@ -19,4 +19,8 @@ defmodule Kiqside.Storage.Redis do
   catch
     :exit, _ -> {:error, :disconnected}
   end
+
+  def eval(script, keys, args) do
+    command(["EVAL", script, length(keys)] ++ Enum.map(keys, &Config.key/1) ++ args)
+  end
 end

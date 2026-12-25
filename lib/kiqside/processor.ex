@@ -6,32 +6,63 @@ defmodule Kiqside.Processor do
   alias Kiqside.Job
   alias Kiqside.Storage.Redis
 
-  def start_link(opts) do
-    GenServer.start_link(__MODULE__, opts)
-  end
-
+  alias Kiqside.Storage.Reservations
+  def start_link(queues), do: GenServer.start_link(__MODULE__, queues)
   @impl true
   def init(queues) do
-    schedule_work()
+    send(self(), :work)
     {:ok, queues}
   end
 
   @impl true
-  def handle_info(:work, state) do
-    process_jobs(state)
-    schedule_work()
-    {:noreply, state}
-  end
-
-  defp schedule_work do
-    Process.send_after(self(), :work, 1000)
-  end
-
-  defp process_jobs(queues) do
+  def handle_info(:work, queues) do
     process_scheduled_jobs()
 
-    process_queue(queues)
+    delay =
+      case Reservations.reserve(queues) do
+        {:ok, token, raw} ->
+          result = execute(raw)
+
+          case Reservations.finish(token, result) do
+            {:ok, 1} -> :ok
+            _ -> Logger.warning("Job completion could not be confirmed")
+          end
+
+          0
+
+        {:ok, nil} ->
+          100
+
+        {:error, _} ->
+          1000
+      end
+
+    Process.send_after(self(), :work, delay)
+    {:noreply, queues}
   end
+
+  defp execute(raw) do
+    case Job.decode(raw) do
+      {:ok, job} -> run(job)
+      _ -> {:dead, raw}
+    end
+  end
+
+  defp run(job) do
+    case job.worker.perform(job.args) do
+      :ok -> :ok
+      _ -> retry(job)
+    end
+  rescue
+    _ -> retry(job)
+  end
+
+  defp retry(%{retry_count: n, max_retries: max} = job) when n < max do
+    {:schedule,
+     %{job | retry_count: n + 1, scheduled_at: System.system_time(:second) + (n + 1) * (n + 1)}}
+  end
+
+  defp retry(job), do: {:dead, Jason.encode!(job)}
 
   defp process_scheduled_jobs do
     now = DateTime.utc_now() |> DateTime.to_unix()
@@ -67,66 +98,6 @@ defmodule Kiqside.Processor do
 
       {:error, _} ->
         Logger.error("Failed to decode scheduled job")
-    end
-  end
-
-  defp process_queue({queues, _} = id) do
-    keys = Enum.map(queues, &Config.key("queue:#{&1}"))
-
-    case Redis.command(["BRPOP"] ++ keys ++ ["1"], id) do
-      {:ok, [_queue, job_json]} ->
-        case Job.decode(job_json) do
-          {:ok, job} ->
-            execute_job(job, job_json)
-
-          {:error, reason} ->
-            Logger.error("Failed to decode job: #{inspect(reason)}")
-        end
-
-      {:ok, nil} ->
-        :ok
-
-      {:error, reason} ->
-        Logger.error("Redis error: #{inspect(reason)}")
-    end
-  end
-
-  defp execute_job(job, job_json) do
-    Logger.info("Processing job #{job.id} for worker #{job.worker}")
-
-    try do
-      worker_module = job.worker
-
-      case worker_module.perform(job.args) do
-        :ok ->
-          Logger.info("Job #{job.id} completed successfully")
-
-        {:error, reason} ->
-          Logger.error("Job #{job.id} failed: #{inspect(reason)}")
-          handle_job_failure(job, job_json, reason)
-      end
-    rescue
-      error ->
-        Logger.error("Job #{job.id} crashed: #{inspect(error)}")
-        handle_job_failure(job, job_json, error)
-    end
-  end
-
-  defp handle_job_failure(job, job_json, _reason) do
-    if job.retry_count < job.max_retries do
-      retry_job = %{job | retry_count: job.retry_count + 1}
-      retry_delay = :math.pow(job.retry_count + 1, 2) |> round()
-      retry_at = DateTime.utc_now() |> DateTime.add(retry_delay, :second) |> DateTime.to_unix()
-
-      retry_json = Jason.encode!(retry_job)
-      Redis.command(["ZADD", Config.key("schedule"), retry_at, retry_json])
-
-      Logger.info(
-        "Job #{job.id} scheduled for retry #{retry_job.retry_count}/#{job.max_retries} in #{retry_delay} seconds"
-      )
-    else
-      Redis.command(["LPUSH", Config.key("dead"), job_json])
-      Logger.error("Job #{job.id} moved to dead letter queue after #{job.max_retries} retries")
     end
   end
 end
