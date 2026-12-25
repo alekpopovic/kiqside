@@ -1,6 +1,7 @@
 defmodule Kiqside.Retry do
   @moduledoc false
   def outcome(_, :ok), do: :ok
+  def outcome(job, {:ok, value}), do: Kiqside.Result.encode(job, value)
   def outcome(job, {:discard, reason}), do: dead(failed(job, reason))
 
   def outcome(job, {:snooze, delay}) when is_integer(delay) and delay >= 0,

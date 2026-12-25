@@ -15,6 +15,7 @@ if ARGV[2]~="schedule" then
   local ok,j=pcall(cjson.decode,redis.call("HGET",KEYS[1],ARGV[1]))
   if ok and type(j)=="table" and type(j.id)=="string" then
     redis.call("SET",KEYS[5]..j.id,ARGV[2],"EX",ARGV[5])
+    if ARGV[2]=="ack" and ARGV[3]~="" then redis.call("SET",prefix.."value:"..j.id,ARGV[3],"EX",ARGV[5]) end
     release(prefix,j.id)
   end
 end

@@ -18,7 +18,15 @@ defmodule Kiqside.Testing do
 
   def all_enqueued, do: Process.get(__MODULE__, [])
 
+  def local?,
+    do:
+      Process.get({__MODULE__, :mode}, Application.get_env(:kiqside, :testing, :live)) in [
+        :manual,
+        :inline
+      ]
+
   def clear_all do
+    Process.delete({Kiqside.Result, :values})
     Process.delete({__MODULE__, :results})
     Process.delete(__MODULE__)
   end
@@ -29,7 +37,13 @@ defmodule Kiqside.Testing do
     {:ok, decoded} = Kiqside.Job.decode(Kiqside.Codec.encode!(job))
     statuses = Enum.map(job.depends_on, &Map.get(results(), &1))
     result = Executor.resolve(decoded, statuses)
-    status = if result == :ok, do: "ack", else: "dead"
+
+    if match?({:ok, _}, result) do
+      key = {Kiqside.Result, :values}
+      Process.put(key, Map.put(Process.get(key, %{}), job.id, elem(result, 1)))
+    end
+
+    status = if success?(result), do: "ack", else: "dead"
 
     unless match?({:snooze, _}, result),
       do: Process.put({__MODULE__, :results}, Map.put(results(), job.id, status))
@@ -92,10 +106,12 @@ defmodule Kiqside.Testing do
     end
   end
 
+  defp success?(result), do: result == :ok or match?({:ok, _}, result)
+
   defp inline(jobs) do
     outcomes = Enum.map(jobs, &execute/1)
 
-    case Enum.find(outcomes, &(&1 != :ok)) do
+    case Enum.find(outcomes, &(not success?(&1))) do
       nil -> {:ok, 1}
       result -> {:error, {:inline, result}}
     end

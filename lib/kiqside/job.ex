@@ -11,6 +11,7 @@ defmodule Kiqside.Job do
     :started_at,
     :failed_at,
     :last_error,
+    pass_results: false,
     condition: "success",
     depends_on: [],
     unique_for: 0,
@@ -37,6 +38,7 @@ defmodule Kiqside.Job do
       worker: worker,
       args: args,
       created_at: System.system_time(:second),
+      pass_results: Keyword.get(opts, :pass_results, false),
       condition: Keyword.get(opts, :condition, "success"),
       depends_on: Keyword.get(opts, :depends_on, []),
       unique_for: Keyword.get(opts, :unique_for, 0),
@@ -100,7 +102,9 @@ defmodule Kiqside.Job do
   end
 
   defp valid_dependencies?(j),
-    do: valid_ids?(j.depends_on) and j.condition in ~w(success failure complete)
+    do:
+      is_boolean(j.pass_results) and valid_ids?(j.depends_on) and
+        j.condition in ~w(success failure complete)
 
   defp valid_ids?(ids), do: is_list(ids) and length(ids) <= 1000 and Enum.all?(ids, &is_binary/1)
 

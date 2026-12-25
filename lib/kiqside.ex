@@ -58,4 +58,5 @@ defmodule Kiqside do
   @doc "Resize a dedicated queue locally until the next restart."
   @spec scale(queue(), non_neg_integer()) :: {:ok, non_neg_integer()} | {:error, term()}
   defdelegate scale(queue, target), to: Kiqside.Supervisor
+  defdelegate result(id), to: Kiqside.Result, as: :get
 end

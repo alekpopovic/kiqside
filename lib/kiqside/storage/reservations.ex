@@ -28,6 +28,7 @@ defmodule Kiqside.Storage.Reservations do
   @finish Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)) <> @body)
   def finish(token, result), do: finish(token, result, 0)
   def finish(token, :ok, us), do: finish(token, "ack", "", 0, us)
+  def finish(token, {:value, raw}, us), do: finish(token, "ack", raw, 0, us)
   def finish(token, {:dead, raw}, us), do: finish(token, "dead", raw, 0, us)
 
   def finish(token, {:schedule, job}, us),

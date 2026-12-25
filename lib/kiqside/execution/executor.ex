@@ -45,7 +45,7 @@ defmodule Kiqside.Executor do
   end
 
   defp execute(job) do
-    Kiqside.Middleware.run(job)
+    with {:ok, prepared} <- Kiqside.Result.inputs(job), do: Kiqside.Middleware.run(prepared)
   rescue
     error -> {:error, Exception.message(error)}
   catch

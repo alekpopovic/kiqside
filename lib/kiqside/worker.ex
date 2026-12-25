@@ -18,6 +18,7 @@ defmodule Kiqside.Worker do
 
   @callback perform(args :: list()) ::
               :ok
+              | {:ok, term()}
               | {:error, term()}
               | {:discard, term()}
               | {:retry, non_neg_integer()}

@@ -132,6 +132,7 @@ defmodule Kiqside.Processor do
   defp notify(_, _, _), do: :ok
 
   defp event(:ok), do: :stop
+  defp event({:value, _}), do: :stop
   defp event({:schedule, _}), do: :reschedule
   defp event({:dead, _}), do: :dead
 end
