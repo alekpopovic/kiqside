@@ -1,4 +1,4 @@
-if Code.ensure_loaded?(Postgrex.Notifications) do
+if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex.Notifications) do
   defmodule Kiqside.Storage.Listener do
     alias Kiqside.Storage.Schema
     @moduledoc false

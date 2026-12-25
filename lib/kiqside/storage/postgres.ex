@@ -1,4 +1,4 @@
-if Code.ensure_loaded?(Ecto.Adapters.SQL) do
+if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
   defmodule Kiqside.Storage.Postgres do
     @moduledoc "PostgreSQL backend. Run Kiqside.Storage.Schema.migrate/1 before enabling consumers."
     use Kiqside.Storage.State
