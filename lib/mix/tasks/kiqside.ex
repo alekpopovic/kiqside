@@ -1,0 +1,96 @@
+defmodule Kiqside.CLI do
+  @moduledoc false
+  alias Kiqside.Config
+  alias Kiqside.Storage.Adapter
+
+  def run("install", []) do
+    Mix.Generator.create_file("config/kiqside.exs", """
+    import Config
+    config :kiqside, queues: [default: 5], redis_url: System.get_env("REDIS_URL", "redis://localhost:6379")
+    """)
+
+    Mix.shell().info("Add import_config \"kiqside.exs\" to config/config.exs")
+  end
+
+  def run("gen.workflow", [name]) do
+    unless Regex.match?(~r/\A[A-Z]\w*(\.[A-Z]\w*)*\z/, name),
+      do: Mix.raise("Invalid workflow module")
+
+    Mix.Generator.create_file("lib/#{Macro.underscore(name)}.ex", """
+    defmodule #{name} do
+      def enqueue(first, last, args) do
+        Kiqside.Workflow.enqueue([
+          {:first, first, args, []},
+          {:last, last, args, [after: [:first]]}
+        ])
+      end
+    end
+    """)
+  end
+
+  def run(cmd, args) do
+    Mix.Task.run("loadpaths")
+    Mix.Task.run("app.config")
+    Application.put_env(:kiqside, :storage_only, true)
+    Application.ensure_all_started(:kiqside) |> verify()
+
+    result =
+      case System.get_env("KIQSIDE_TENANT") do
+        nil -> execute(cmd, args)
+        tenant -> Kiqside.Tenant.run(tenant, fn -> execute(cmd, args) end)
+      end
+
+    Mix.shell().info(inspect(verify(result), pretty: true, limit: :infinity))
+  end
+
+  defp verify({:error, reason}), do: Mix.raise(inspect(reason))
+  defp verify({:ok, result}), do: result
+  defp verify(result), do: result
+  def execute("stats", []), do: Kiqside.stats()
+  def execute("queues", []), do: with({:ok, s} <- Kiqside.stats(), do: {:ok, s.queues})
+  def execute("jobs", []), do: Kiqside.History.list()
+  def execute("retry", [id]), do: Kiqside.retry_dead(id)
+  def execute("cancel", [id]), do: Kiqside.cancel(id)
+  def execute("pause", [q]), do: Kiqside.pause(q)
+  def execute("resume", [q]), do: Kiqside.resume(q)
+
+  def execute("migrate", []),
+    do: Enum.map(Kiqside.Migration.run(), fn {k, v} -> {k, verify(v)} end)
+
+  def execute("doctor", []) do
+    :ok = Config.validate!()
+    Adapter.command(["PING"])
+  end
+
+  def execute("benchmark", []) do
+    times =
+      for _ <- 1..100 do
+        {us, {:ok, "PONG"}} = :timer.tc(fn -> execute("doctor", []) end)
+        us
+      end
+      |> Enum.sort()
+
+    Map.new([50, 95, 99], fn p -> {p, Enum.at(times, p - 1)} end)
+  end
+
+  def execute("dead", []) do
+    with {:ok, rows} <- Adapter.command(["LRANGE", Config.key("dead"), 0, 99]) do
+      for row <- rows,
+          {:ok, %{} = job} <- [Jason.decode(row)],
+          do: Map.take(job, ~w(id worker queue failed_at retry_count))
+    end
+  end
+
+  def execute(cmd, _), do: Mix.raise("Invalid arguments for kiqside.#{cmd}")
+end
+
+for cmd <-
+      ~w(install gen.workflow stats queues jobs retry cancel pause resume dead migrate doctor benchmark) do
+  defmodule Module.concat(Mix.Tasks, "Kiqside." <> Macro.camelize(String.replace(cmd, ".", "/"))) do
+    use Mix.Task
+    @cmd cmd
+    @shortdoc "Kiqside #{@cmd}"
+    @impl true
+    def run(args), do: Kiqside.CLI.run(@cmd, args)
+  end
+end
