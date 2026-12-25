@@ -17,4 +17,10 @@ defmodule AdmissionTest do
       assert {:ok, 1} = Kiqside.cancel(j.id)
     end)
   end
+
+  test "memory pressure blocks new work" do
+    Application.put_env(:kiqside, :memory_limit_bytes, 1)
+    on_exit(fn -> Application.delete_env(:kiqside, :memory_limit_bytes) end)
+    assert {:error, :memory_pressure} = Work.enqueue([])
+  end
 end

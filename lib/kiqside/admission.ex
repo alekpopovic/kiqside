@@ -11,6 +11,14 @@ defmodule Kiqside.Admission do
       )
 
   def submit(rows) do
+    watermark = Config.get(:memory_limit_bytes, nil)
+
+    if watermark && :erlang.memory(:total) >= watermark,
+      do: {:error, :memory_pressure},
+      else: store(rows)
+  end
+
+  defp store(rows) do
     case Kiqside.Storage.backend().enqueue(rows) do
       {:ok, -1} -> {:error, :overloaded}
       result -> result
