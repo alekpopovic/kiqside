@@ -53,6 +53,18 @@ defmodule FlowTest do
     assert {:error, :request_mismatch} = Flow.start([{"a", Work, [2], []}], "order-1")
   end
 
+  test "archival preserves terminal status and discards encoded arguments" do
+    {:ok, %{"id" => id}} = Flow.start([{"a", Work, [17], []}])
+    assert done(id)
+    assert :ok = Kiqside.Archiver.check(id)
+    assert :ok = Kiqside.Archiver.archive(id)
+    assert {:ok, %{"state" => "archived", "steps" => [s]}} = Flow.status(id)
+    refute Map.has_key?(s, "raw")
+    assert {:error, :archived} = Flow.replay(id, "a")
+    assert {:error, :archived} = Flow.resume(id)
+    assert {:ok, []} = Flow.history(id)
+  end
+
   test "pause defers pending work across processor restarts" do
     Kiqside.pause(:emails)
     on_exit(fn -> Kiqside.resume(:emails) end)

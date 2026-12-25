@@ -41,6 +41,9 @@ defmodule Kiqside.Tenant do
         do: [{Kiqside.Storage.Signals, id} | policies],
         else: policies
 
+    policies =
+      if Config.get(:archive_after, nil), do: [{Kiqside.Archiver, id} | policies], else: policies
+
     for {module, args} <-
           policies ++
             [

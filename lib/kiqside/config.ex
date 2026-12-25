@@ -32,7 +32,7 @@ defmodule Kiqside.Config do
 
   defp validate_limits! do
     for key <-
-          ~w(ets_partitions pool_size fair_every memory_limit_bytes max_pending workflow_retention outbox_retention alert_depth compress_above max_payload_bytes command_timeout connect_timeout breaker_threshold breaker_reset backoff_initial backoff_max result_ttl history_limit audit_limit dead_limit shutdown_timeout)a do
+          ~w(archive_after ets_partitions pool_size fair_every memory_limit_bytes max_pending workflow_retention outbox_retention alert_depth compress_above max_payload_bytes command_timeout connect_timeout breaker_threshold breaker_reset backoff_initial backoff_max result_ttl history_limit audit_limit dead_limit shutdown_timeout)a do
       check(key, is_integer(get(key, 1)) and get(key, 1) > 0)
     end
 

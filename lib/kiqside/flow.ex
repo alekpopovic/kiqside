@@ -60,6 +60,12 @@ defmodule Kiqside.Flow do
 
   @spec status(binary()) :: response()
   def status(id) do
+    with {:ok, f} <- get(id) do
+      if f["state"] == "archived", do: {:ok, f}, else: live_status(id)
+    end
+  end
+
+  defp live_status(id) do
     with {:ok, flow} <- get(id),
          {:ok, states} <- Storage.backend().results(Enum.map(flow["steps"], & &1["id"])) do
       steps =
@@ -95,6 +101,9 @@ defmodule Kiqside.Flow do
 
   defp attempt(id, rows, version, n, fp) do
     case commit(id, rows, version, fp) do
+      {:error, :archived} ->
+        {:error, :archived}
+
       {:error, :stale_version} ->
         {:error, :conflict}
 
@@ -147,15 +156,23 @@ defmodule Kiqside.Flow do
       event(id, "submitted", %{"version" => flow["version"]})
       {:ok, Map.take(flow, ~w(id version))}
     else
+      {:error, :archived} -> {:error, :archived}
       false -> {:error, :stale_version}
       {:error, :conflict} = error -> error
       {:error, reason} -> {:error, {:submission, id, reason}}
     end
   end
 
+  defp extend(%{"state" => "archived"}, _, _), do: {:error, :archived}
+
   defp extend(flow, entries, version) do
     if flow["version"] == version and length(flow["steps"]) + length(entries) <= 1000 do
-      {:ok, %{flow | "version" => version + 1, "steps" => flow["steps"] ++ entries}}
+      {:ok,
+       Map.merge(flow, %{
+         "version" => version + 1,
+         "steps" => flow["steps"] ++ entries,
+         "submitted_at" => System.system_time(:second)
+       })}
     else
       {:error, :conflict}
     end
@@ -170,6 +187,7 @@ defmodule Kiqside.Flow do
     with {:ok, flow} <-
            Meta.update("flow:" <> id, nil, fn
              nil -> {:error, :not_found}
+             %{"state" => "archived"} -> {:error, :archived}
              flow -> {:ok, %{flow | "state" => state}}
            end) do
       event(id, state, %{})
@@ -221,11 +239,15 @@ defmodule Kiqside.Flow do
   @spec replay(binary(), binary()) :: response()
   def replay(id, name) do
     with {:ok, f} <- get(id),
+         :ok <- replayable(f),
          {:ok, root} <- step_id(id, name),
          {:ok, steps, _} <- Enum.reduce_while(f["steps"], {:ok, [], %{}}, &fork(root, &1, &2)) do
       start(Enum.reverse(steps))
     end
   end
+
+  defp replayable(%{"state" => "archived"}), do: {:error, :archived}
+  defp replayable(_), do: :ok
 
   defp fork(root, s, {:ok, steps, names} = acc) do
     if s["id"] == root or Enum.any?(s["depends_on"], &Map.has_key?(names, &1)) do
