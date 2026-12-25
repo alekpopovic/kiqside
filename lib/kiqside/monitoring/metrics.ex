@@ -29,7 +29,14 @@ defmodule Kiqside.Metrics do
         end)
 
       {:ok,
-       IO.iodata_to_binary([gauges, queues, "# TYPE kiqside_jobs_total counter\n", counters])}
+       IO.iodata_to_binary([
+         Kiqside.Distributions.render(),
+         "kiqside_beam_bytes #{:erlang.memory(:total)}\n",
+         gauges,
+         queues,
+         "# TYPE kiqside_jobs_total counter\n",
+         counters
+       ])}
     end
   end
 end

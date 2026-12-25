@@ -141,6 +141,9 @@ defmodule Kiqside.Processor do
       {:ok, 1} ->
         notify(active.job, outcome, result)
 
+        if match?({:schedule, %{retry_count: n}} when n > active.job.retry_count, outcome),
+          do: Kiqside.Distributions.increment("retries", inspect(active.job.worker), 1)
+
         Kiqside.Flow.event(active.job.workflow_id, to_string(event(outcome)), %{
           "job" => active.job.id,
           "attempt" => active.job.retry_count

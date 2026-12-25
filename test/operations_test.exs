@@ -73,3 +73,27 @@ defmodule OperationsTest do
     assert {:error, _} = Redis.command(["PING"], 999)
   end
 end
+
+defmodule DistributionTest do
+  use ExUnit.Case
+  alias Kiqside.Distributions
+
+  test "histograms are cumulative and isolated" do
+    Kiqside.Tenant.bind("distribution")
+    j = Kiqside.Job.new(__MODULE__, [])
+    Distributions.observe(:start, j, %{})
+
+    Distributions.observe(:stop, j, %{
+      duration: System.convert_time_unit(20, :millisecond, :native)
+    })
+
+    Distributions.increment("retries", "Example", 1)
+    {:ok, body} = Kiqside.Metrics.prometheus()
+    assert body =~ ~s(kiqside_execution_seconds_bucket{queue="default",le="0.01"} 0)
+    assert body =~ ~s(kiqside_execution_seconds_bucket{queue="default",le="0.05"} 1)
+    assert body =~ ~s(kiqside_retries_total{worker="Example"} 1)
+    assert body =~ "kiqside_wait_seconds_count"
+    Kiqside.Tenant.bind("unused")
+    assert [] = Distributions.render()
+  end
+end

@@ -12,7 +12,11 @@ defmodule Kiqside.Recovery do
 
   @impl true
   def handle_info(:timeout, nil) do
-    recover()
+    case recover() do
+      {:ok, n} when n > 0 -> Kiqside.Distributions.increment("expired_leases", "all", n)
+      _ -> :ok
+    end
+
     {:noreply, nil, 1000}
   end
 

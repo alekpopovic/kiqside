@@ -22,6 +22,7 @@ defmodule Kiqside.Application do
             [
               {Registry, keys: :unique, name: Kiqside.Tenants},
               {Registry, keys: :duplicate, name: Kiqside.Wakeup},
+              Kiqside.Distributions,
               Kiqside.Batch,
               Kiqside.Circuit,
               {Task.Supervisor, name: Kiqside.Tasks}
