@@ -33,3 +33,9 @@ jobs:
       - run: mix test --cover
       - run: mix credo --strict
       - run: mix dialyzer
+      - name: Test LiveView dashboard
+        working-directory: kiqside_web
+        run: |
+          mix deps.get
+          mix format --check-formatted
+          mix test --no-start
