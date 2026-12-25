@@ -63,18 +63,20 @@ defmodule Kiqside.Client do
   def enqueue_batch(_, _, _, _), do: {:error, :invalid_batch}
 
   def submit_group(all) do
-    with keys = Enum.flat_map(all, fn {job, _} -> ["queue:#{job.queue}", unique(job)] end),
-         args = Enum.flat_map(all, fn {job, json} -> [job.unique_for, json] end),
-         {:ok, 1} <-
-           Kiqside.Testing.dispatch(Enum.map(all, &elem(&1, 0)), fn ->
-             Adapter.eval(@bulk, keys, args)
-           end) do
-      jobs = Enum.map(all, &elem(&1, 0))
-      Enum.each(jobs, &Kiqside.Telemetry.emit(:enqueue, &1))
-      {:ok, jobs}
-    else
-      {:ok, 0} -> {:error, :duplicate}
-      error -> error
+    keys = Enum.flat_map(all, fn {job, _} -> ["queue:#{job.queue}", unique(job)] end)
+    args = Enum.flat_map(all, fn {job, json} -> [job.unique_for, json] end)
+    jobs = Enum.map(all, &elem(&1, 0))
+
+    case Kiqside.Testing.dispatch(jobs, fn -> Adapter.eval(@bulk, keys, args) end) do
+      {:ok, 1} ->
+        Enum.each(jobs, &Kiqside.Telemetry.emit(:enqueue, &1))
+        {:ok, jobs}
+
+      {:ok, 0} ->
+        {:error, :duplicate}
+
+      error ->
+        error
     end
   end
 

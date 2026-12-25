@@ -3,7 +3,7 @@ defmodule Kiqside.Heartbeat do
   alias Kiqside.Storage.Adapter
   @external_resource Path.expand("../../priv/lua/renew.lua", __DIR__)
   @renew File.read!(hd(@external_resource))
-  def start(task, token, timeout) when timeout > 10000 do
+  def start(task, token, timeout) when timeout > 10_000 do
     owner = self()
     tenant = Kiqside.Tenant.current()
 

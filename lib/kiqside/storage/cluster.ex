@@ -52,12 +52,7 @@ defmodule Kiqside.Storage.Cluster do
       {:error, %Redix.Error{message: message}} = error ->
         case String.split(message, " ") do
           ["MOVED", _, target] ->
-            if target in nodes do
-              Process.put(key, target)
-              route(cmd, target, nodes, key, remaining - 1)
-            else
-              {:error, :unknown_cluster_endpoint}
-            end
+            moved(cmd, target, nodes, key, remaining)
 
           ["ASK", _, target] ->
             ask(cmd, target, nodes, opts)
@@ -68,6 +63,15 @@ defmodule Kiqside.Storage.Cluster do
 
       result ->
         result
+    end
+  end
+
+  defp moved(cmd, target, nodes, key, remaining) do
+    if target in nodes do
+      Process.put(key, target)
+      route(cmd, target, nodes, key, remaining - 1)
+    else
+      {:error, :unknown_cluster_endpoint}
     end
   end
 

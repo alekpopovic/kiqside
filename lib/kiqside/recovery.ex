@@ -24,6 +24,6 @@ defmodule Kiqside.Recovery do
     do:
       Adapter.eval(@recover, ~w(active expires dead), [
         Config.key("queue:"),
-        Config.get(:dead_limit, 10000)
+        Config.get(:dead_limit, 10_000)
       ])
 end

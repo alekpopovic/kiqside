@@ -1,6 +1,6 @@
 defmodule TransportTest do
   use ExUnit.Case
-  alias Kiqside.Storage.{Adapter, Redis}
+  alias Kiqside.Storage.{Adapter, Breaker, External, Redis}
 
   test "commands expose duration and status without payloads" do
     id = make_ref()
@@ -15,8 +15,8 @@ defmodule TransportTest do
 
   test "breaker isolates failing connections" do
     key = make_ref()
-    for _ <- 1..5, do: Kiqside.Storage.Breaker.call(key, fn -> {:error, :timeout} end)
-    assert {:error, :circuit_open} = Kiqside.Storage.Breaker.call(key, fn -> flunk() end)
+    for _ <- 1..5, do: Breaker.call(key, fn -> {:error, :timeout} end)
+    assert {:error, :circuit_open} = Breaker.call(key, fn -> flunk() end)
     assert {:ok, "PONG"} = Adapter.command(["PING"])
   end
 
@@ -29,7 +29,7 @@ defmodule TransportTest do
     pid = start_supervised!({Redix, Kiqside.Config.url()})
     Application.put_env(:kiqside, :connection, pid)
     on_exit(fn -> Application.delete_env(:kiqside, :connection) end)
-    assert [] = Kiqside.Storage.External.children()
-    assert {:ok, "PONG"} = Kiqside.Storage.External.command(["PING"])
+    assert [] = External.children()
+    assert {:ok, "PONG"} = External.command(["PING"])
   end
 end

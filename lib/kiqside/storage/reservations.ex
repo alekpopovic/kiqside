@@ -39,7 +39,7 @@ defmodule Kiqside.Storage.Reservations do
         raw,
         at,
         Config.get(:result_ttl, 86_400),
-        Config.get(:dead_limit, 10000),
+        Config.get(:dead_limit, 10_000),
         us,
         Config.get(:history_limit, 1000)
       ])

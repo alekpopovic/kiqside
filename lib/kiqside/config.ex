@@ -36,7 +36,7 @@ defmodule Kiqside.Config do
       check(key, is_integer(get(key, 1)) and get(key, 1) > 0)
     end
 
-    check(:backoff_max, get(:backoff_max, 10000) >= get(:backoff_initial, 250))
+    check(:backoff_max, get(:backoff_max, 10_000) >= get(:backoff_initial, 250))
     check(:namespace, is_binary(get(:namespace, "kiqside")) and get(:namespace, "kiqside") != "")
     check(:timeout, get(:timeout, 30_000) in 1..86_400_000)
     check(:max_retries, is_integer(get(:max_retries, 3)) and get(:max_retries, 3) >= 0)

@@ -1,6 +1,7 @@
 defmodule LifecycleTest do
   use ExUnit.Case
   alias Kiqside.{Executor, Job}
+  alias Kiqside.Storage.Adapter
 
   defmodule Work do
     use Kiqside.Worker
@@ -21,8 +22,8 @@ defmodule LifecycleTest do
     on_exit(fn -> Kiqside.resume(:emails) end)
     job = Job.new(Work, [], queue: :emails)
     raw = Jason.encode!(job)
-    Kiqside.Storage.Adapter.command(["LPUSH", Kiqside.Config.key("dead"), raw])
-    Kiqside.Storage.Adapter.command(["SET", Kiqside.Config.key("result:#{job.id}"), "dead"])
+    Adapter.command(["LPUSH", Kiqside.Config.key("dead"), raw])
+    Adapter.command(["SET", Kiqside.Config.key("result:#{job.id}"), "dead"])
     assert {:ok, 1} = Kiqside.retry_dead(job.id)
     assert {:snooze, 1} = Executor.run(Job.new(Work, [], depends_on: [job.id]))
     Kiqside.cancel(job.id)
@@ -53,7 +54,7 @@ defmodule LifecycleTest do
     on_exit(fn -> Kiqside.resume(:emails) end)
     j = Job.new(Work, [], queue: :emails)
 
-    Kiqside.Storage.Adapter.command([
+    Adapter.command([
       "LPUSH",
       Kiqside.Config.key("queue:emails"),
       Jason.encode!(j)

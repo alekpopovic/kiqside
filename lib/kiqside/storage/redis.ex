@@ -19,7 +19,7 @@ defmodule Kiqside.Storage.Redis do
             name: via(id),
             timeout: Config.get(:connect_timeout, 5000),
             backoff_initial: Config.get(:backoff_initial, 250),
-            backoff_max: Config.get(:backoff_max, 10000)
+            backoff_max: Config.get(:backoff_max, 10_000)
           ]}},
         id: {Redix, id}
       )
@@ -36,9 +36,11 @@ defmodule Kiqside.Storage.Redis do
     end
   end
 
+  defp attempt(cmd, id), do: Breaker.call(id, fn -> command(cmd, id) end)
+
   defp alternate(cmd, id) do
     Enum.reduce_while(1..size(), {:error, :circuit_open}, fn i, acc ->
-      case i == id || Breaker.call(i, fn -> command(cmd, i) end) do
+      case i == id || attempt(cmd, i) do
         true -> {:cont, acc}
         {:error, :circuit_open} -> {:cont, acc}
         result -> {:halt, result}

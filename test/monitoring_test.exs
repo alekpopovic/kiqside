@@ -1,5 +1,7 @@
 defmodule MonitoringTest do
   use ExUnit.Case
+  alias Kiqside.Storage.Adapter
+  alias Kiqside.Storage.Redis
 
   test "local readiness requires Redis and processors" do
     assert {:ok, %{processors: 3, redis: :up}} = Kiqside.health()
@@ -8,7 +10,7 @@ defmodule MonitoringTest do
   test "history omits sensitive arguments" do
     alias Kiqside.Storage.Reservations
     raw = Jason.encode!(%{id: "entry", args: ["secret"]})
-    Kiqside.Storage.Redis.command(["LPUSH", Kiqside.Config.key("queue:history"), raw])
+    Redis.command(["LPUSH", Kiqside.Config.key("queue:history"), raw])
     {:ok, t, _} = Reservations.reserve(["history"])
     Reservations.finish(t, :ok, 300)
     {:ok, rows} = Kiqside.History.list()
@@ -31,7 +33,7 @@ defmodule MonitoringTest do
     Kiqside.Nodes.publish("test")
     {:ok, nodes} = Kiqside.Nodes.list()
     assert Enum.any?(nodes, &(&1["id"] == "test" and &1["processors"] == 3))
-    Kiqside.Storage.Adapter.command(["ZADD", Kiqside.Config.key("nodes"), 0, "test"])
+    Adapter.command(["ZADD", Kiqside.Config.key("nodes"), 0, "test"])
     {:ok, nodes} = Kiqside.Nodes.list()
     refute Enum.any?(nodes, &(&1["id"] == "test"))
   end
