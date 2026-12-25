@@ -13,5 +13,13 @@ defmodule Kiqside.Middleware do
     chain.(job)
   end
 
-  defp perform(job), do: job.worker.perform(job.args)
+  defp perform(job) do
+    with :ok <- before_job(job), do: job.worker.perform(job.args)
+  end
+
+  defp before_job(job) do
+    if function_exported?(job.worker, :before_perform, 1),
+      do: job.worker.before_perform(job),
+      else: :ok
+  end
 end

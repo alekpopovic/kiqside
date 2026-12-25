@@ -42,6 +42,12 @@ defmodule Kiqside.Executor do
   end
 
   defp perform(job) do
+    result = execute(job)
+    Kiqside.Worker.notify(job, :after_perform, result)
+    result
+  end
+
+  defp execute(job) do
     Kiqside.Middleware.run(job)
   rescue
     error -> {:error, Exception.message(error)}

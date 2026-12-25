@@ -108,6 +108,8 @@ defmodule Kiqside.Processor do
            System.convert_time_unit(System.monotonic_time() - active.start, :native, :microsecond)
          ) do
       {:ok, 1} ->
+        notify(active.job, outcome, result)
+
         Kiqside.Telemetry.emit(event(outcome), active.job, %{
           duration: System.monotonic_time() - active.start
         })
@@ -116,6 +118,13 @@ defmodule Kiqside.Processor do
         Logger.warning("Unconfirmed completion for job #{active.job.id}")
     end
   end
+
+  defp notify(job, {:dead, _}, result), do: Kiqside.Worker.notify(job, :on_discard, result)
+
+  defp notify(job, {:schedule, next}, result) when next.retry_count > job.retry_count,
+    do: Kiqside.Worker.notify(job, :on_retry, result)
+
+  defp notify(_, _, _), do: :ok
 
   defp event(:ok), do: :stop
   defp event({:schedule, _}), do: :reschedule

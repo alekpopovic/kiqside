@@ -3,6 +3,19 @@ defmodule Kiqside.Worker do
   @doc "Increasing reservation number within a namespace. External stores must reject older numbers."
   def fence, do: Process.get(:kiqside_fence)
 
+  @callback before_perform(Kiqside.Job.t()) :: :ok | {:error, term()} | {:discard, term()}
+  @callback after_perform(Kiqside.Job.t(), term()) :: term()
+  @callback on_retry(Kiqside.Job.t(), term()) :: term()
+  @callback on_discard(Kiqside.Job.t(), term()) :: term()
+  @optional_callbacks before_perform: 1, after_perform: 2, on_retry: 2, on_discard: 2
+
+  def notify(job, hook, result) do
+    if function_exported?(job.worker, hook, 2), do: apply(job.worker, hook, [job, result])
+    :ok
+  catch
+    _, _ -> Kiqside.Telemetry.emit(:hook_error, job)
+  end
+
   @callback perform(args :: list()) ::
               :ok
               | {:error, term()}
