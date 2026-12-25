@@ -34,6 +34,7 @@ jobs:
             _build
           key: elixir-1.19-otp27-${{ hashFiles('**/mix.lock') }}
       - run: mix deps.get
+      - run: mix hex.audit
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
       - run: mix test --cover
