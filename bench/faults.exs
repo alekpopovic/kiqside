@@ -32,6 +32,7 @@ try do
   post.("/jobs", %{enabled: false})
   Process.sleep(250)
   {:error, _} = Kiqside.health()
+  started = System.monotonic_time(:millisecond)
   post.("/jobs", %{enabled: true})
 
   true =
@@ -40,7 +41,7 @@ try do
       match?({:ok, _}, Kiqside.health())
     end)
 
-  IO.puts("Redis connectivity restored")
+  IO.puts("Redis connectivity restored in #{System.monotonic_time(:millisecond) - started} ms")
 after
   Application.stop(:kiqside)
   System.cmd("docker", ["stop", String.trim(id)])

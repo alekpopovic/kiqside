@@ -10,7 +10,13 @@ defmodule Kiqside.Storage.Cluster do
     nodes =
       Enum.map(endpoints(), fn {id, url} ->
         Supervisor.child_spec(
-          {Redix, {url, [name: via(id), timeout: Config.get(:connect_timeout, 5000)]}},
+          {Redix,
+           {url,
+            [
+              socket_opts: Config.get(:socket_opts, []),
+              name: via(id),
+              timeout: Config.get(:connect_timeout, 5000)
+            ]}},
           id: {Redix, id}
         )
       end)
@@ -38,7 +44,22 @@ defmodule Kiqside.Storage.Cluster do
     destinations = Enum.map(endpoints(), &elem(&1, 0))
     key = {__MODULE__, Config.key("")}
     first = Process.get(key, hd(destinations))
-    route(cmd, first, destinations, key, 3)
+
+    case route(cmd, first, destinations, key, 3) do
+      {:error, %Redix.ConnectionError{}} = failure ->
+        Process.put(
+          key,
+          Enum.at(
+            destinations,
+            rem(Enum.find_index(destinations, fn n -> n == first end) + 1, length(destinations))
+          )
+        )
+
+        failure
+
+      result ->
+        result
+    end
   catch
     :exit, reason -> {:error, {:connection_exit, reason}}
   end
