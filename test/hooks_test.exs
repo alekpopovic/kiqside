@@ -18,4 +18,15 @@ defmodule HooksTest do
     assert :ok = Kiqside.Idempotency.call(job, fn _ -> :ok end)
     assert :ok = Kiqside.Idempotency.call(job, fn _ -> flunk() end)
   end
+
+  test "circuit isolation and recovery" do
+    Application.put_env(:kiqside, :worker_breakers, %{Work => {1, 200}})
+    on_exit(fn -> Application.delete_env(:kiqside, :worker_breakers) end)
+    job = Kiqside.Job.new(Work, [])
+    assert {:error, :offline} = Kiqside.Circuit.call(job, fn -> {:error, :offline} end)
+    assert {:snooze, 1} = Kiqside.Circuit.call(job, fn -> flunk() end)
+    assert :ok = Kiqside.Tenant.run("west", fn -> Kiqside.Circuit.call(job, fn -> :ok end) end)
+    Process.sleep(220)
+    assert :ok = Kiqside.Circuit.call(job, fn -> :ok end)
+  end
 end

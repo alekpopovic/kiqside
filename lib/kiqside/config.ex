@@ -56,9 +56,21 @@ defmodule Kiqside.Config do
 
     validate_queues!()
     validate_keys!()
+    check(:worker_breakers, valid_breakers?(get(:worker_breakers, %{})))
     validate_modules!()
     validate_extensions!()
     :ok
+  end
+
+  defp valid_breakers?(rules) do
+    is_map(rules) and
+      Enum.all?(rules, fn
+        {w, {n, ms}} when is_atom(w) and is_integer(n) and n > 0 and is_integer(ms) and ms > 0 ->
+          true
+
+        _ ->
+          false
+      end)
   end
 
   defp validate_keys! do

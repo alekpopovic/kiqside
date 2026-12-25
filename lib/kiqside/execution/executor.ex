@@ -64,7 +64,7 @@ defmodule Kiqside.Executor do
   end
 
   defp invoke(job) do
-    result = execute(job)
+    result = Kiqside.Circuit.call(job, fn -> execute(job) end)
     Kiqside.Worker.notify(job, :after_perform, result)
     result
   end

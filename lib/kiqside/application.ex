@@ -23,6 +23,7 @@ defmodule Kiqside.Application do
               {Registry, keys: :unique, name: Kiqside.Tenants},
               {Registry, keys: :duplicate, name: Kiqside.Wakeup},
               Kiqside.Batch,
+              Kiqside.Circuit,
               {Task.Supervisor, name: Kiqside.Tasks}
             ] ++ Enum.flat_map([nil | tenants], &Kiqside.Tenant.children/1)
       end
