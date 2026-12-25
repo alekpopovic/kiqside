@@ -56,4 +56,14 @@ defmodule Kiqside.Storage.Redis do
     :exit, {:noproc, _} -> {:error, :disconnected}
     :exit, reason -> {:error, {:connection_exit, reason}}
   end
+
+  def pipeline(commands) do
+    id = rem(:erlang.unique_integer([:positive]), size()) + 1
+
+    Breaker.call(id, fn ->
+      Redix.pipeline(via(id), commands, timeout: Config.get(:command_timeout, 5000))
+    end)
+  catch
+    :exit, reason -> {:error, {:connection_exit, reason}}
+  end
 end
