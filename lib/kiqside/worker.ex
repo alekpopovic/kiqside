@@ -1,6 +1,11 @@
 defmodule Kiqside.Worker do
   @moduledoc false
-  @callback perform(args :: list()) :: :ok | {:error, any()}
+  @callback perform(args :: list()) ::
+              :ok
+              | {:error, term()}
+              | {:discard, term()}
+              | {:retry, non_neg_integer()}
+              | {:snooze, non_neg_integer()}
 
   defmacro __using__(opts) do
     quote do

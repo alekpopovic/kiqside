@@ -30,4 +30,15 @@ defmodule ProcessorTest do
     assert_receive :started, 1000
     refute_receive :done, 300
   end
+
+  test "retry, snooze and discard retain useful failure state" do
+    job = Kiqside.Job.new(Slow, [], max_retries: 1)
+    assert {:schedule, %{retry_count: 0}} = Kiqside.Retry.outcome(job, {:snooze, 10})
+
+    assert {:schedule, %{retry_count: 1, last_error: ":timeout"} = failed} =
+             Kiqside.Retry.outcome(job, {:error, :timeout})
+
+    assert {:dead, _} = Kiqside.Retry.outcome(failed, {:retry, 1})
+    assert {:dead, _} = Kiqside.Retry.outcome(job, {:discard, :bad_data})
+  end
 end

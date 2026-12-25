@@ -1,0 +1,35 @@
+defmodule Kiqside.Retry do
+  @moduledoc false
+  def outcome(_, :ok), do: :ok
+  def outcome(job, {:discard, reason}), do: dead(failed(job, reason))
+
+  def outcome(job, {:snooze, delay}) when is_integer(delay) and delay >= 0,
+    do: schedule(job, delay)
+
+  def outcome(job, {:retry, delay}) when is_integer(delay) and delay >= 0,
+    do: retry(failed(job, :retry), delay)
+
+  def outcome(job, {:error, reason}), do: retry(failed(job, reason), backoff(job.retry_count))
+  def outcome(job, other), do: outcome(job, {:error, {:invalid_return, other}})
+
+  defp retry(%{retry_count: n, max_retries: max} = job, delay) when n < max,
+    do: schedule(%{job | retry_count: n + 1}, delay)
+
+  defp retry(job, _), do: dead(job)
+  defp dead(job), do: {:dead, Jason.encode!(job)}
+
+  defp schedule(job, delay),
+    do: {:schedule, %{job | scheduled_at: System.system_time(:millisecond) / 1000 + delay}}
+
+  defp failed(job, reason),
+    do: %{
+      job
+      | failed_at: System.system_time(:second),
+        last_error: inspect(reason, limit: 20, printable_limit: 500)
+    }
+
+  defp backoff(n) do
+    base = Integer.pow(2, min(n + 1, 12))
+    min(3600, base + :rand.uniform(div(base, 4) + 1) - 1)
+  end
+end

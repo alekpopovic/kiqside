@@ -79,18 +79,11 @@ defmodule Kiqside.Processor do
 
   defp complete(active, result) do
     Process.cancel_timer(active.timer)
-    outcome = if result == :ok, do: :ok, else: retry(active.job)
+    outcome = Kiqside.Retry.outcome(active.job, result)
 
     case Reservations.finish(active.token, outcome) do
       {:ok, 1} -> :ok
       _ -> Logger.warning("Job completion could not be confirmed")
     end
   end
-
-  defp retry(%{retry_count: n, max_retries: max} = job) when n < max do
-    {:schedule,
-     %{job | retry_count: n + 1, scheduled_at: System.system_time(:second) + (n + 1) * (n + 1)}}
-  end
-
-  defp retry(job), do: {:dead, Jason.encode!(job)}
 end
