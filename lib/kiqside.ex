@@ -13,4 +13,5 @@ defmodule Kiqside do
   defdelegate stats(), to: Kiqside.Queues
   defdelegate cancel(id), to: Kiqside.Control
   defdelegate retry_dead(id), to: Kiqside.Control
+  defdelegate enqueue_batch(worker, rows, callback, opts \\ []), to: Kiqside.Client
 end

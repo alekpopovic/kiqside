@@ -109,4 +109,13 @@ defmodule KiqsideTest do
     assert_receive {:performed, "parent"}, 2000
     assert_receive {:performed, "child"}, 2500
   end
+
+  test "batch includes a continuation waiting for every member" do
+    Process.register(self(), __MODULE__)
+    assert {:ok, [a, b, c]} = Kiqside.enqueue_batch(Probe, [[1], [2]], {Probe, ["done"]})
+    assert Enum.sort(c.depends_on) == Enum.sort([a.id, b.id])
+    assert_receive {:performed, "done"}, 2500
+    assert_received {:performed, 1}
+    assert_received {:performed, 2}
+  end
 end

@@ -51,21 +51,27 @@ defmodule Kiqside.Client do
 
   @bulk """
   local seen={}
-  for i=2,#KEYS do
-    if tonumber(ARGV[1])>0 and (seen[KEYS[i]] or redis.call('EXISTS',KEYS[i])==1) then return 0 end
-    seen[KEYS[i]]=true
+  for i=1,#KEYS,2 do
+    local key=KEYS[i+1]
+    if tonumber(ARGV[i])>0 and (seen[key] or redis.call('EXISTS',key)==1) then return 0 end
+    seen[key]=true
   end
-  redis.call('LPUSH',KEYS[1],unpack(ARGV,2))
-  if tonumber(ARGV[1])>0 then
-    for i=2,#KEYS do redis.call('SET',KEYS[i],'1','EX',ARGV[1]) end
+  for i=1,#KEYS,2 do
+    redis.call('LPUSH',KEYS[i],ARGV[i+1])
+    if tonumber(ARGV[i])>0 then redis.call('SET',KEYS[i+1],'1','EX',ARGV[i]) end
   end
   return 1
   """
-  def enqueue_bulk(worker, rows, opts) when is_list(rows) and length(rows) in 1..1000 do
+  def enqueue_bulk(worker, rows, opts), do: enqueue_batch(worker, rows, nil, opts)
+
+  def enqueue_batch(worker, rows, callback, opts)
+      when is_list(rows) and length(rows) in 1..1000 do
     with {:ok, pairs} <- prepare(worker, rows, opts),
-         {[job | _] = jobs, json} = pairs |> Enum.reverse() |> Enum.unzip(),
-         keys = ["queue:#{job.queue}" | Enum.map(jobs, &unique/1)],
-         {:ok, 1} <- Redis.eval(@bulk, keys, [job.unique_for | json]) do
+         {:ok, all} <- append_callback(pairs, callback),
+         keys = Enum.flat_map(all, fn {job, _} -> ["queue:#{job.queue}", unique(job)] end),
+         args = Enum.flat_map(all, fn {job, json} -> [job.unique_for, json] end),
+         {:ok, 1} <- Redis.eval(@bulk, keys, args) do
+      jobs = Enum.map(all, &elem(&1, 0))
       Enum.each(jobs, &Kiqside.Telemetry.emit(:enqueue, &1))
       {:ok, jobs}
     else
@@ -74,7 +80,17 @@ defmodule Kiqside.Client do
     end
   end
 
-  def enqueue_bulk(_, _, _), do: {:error, :invalid_batch}
+  def enqueue_batch(_, _, _, _), do: {:error, :invalid_batch}
+  defp append_callback(pairs, nil), do: {:ok, Enum.reverse(pairs)}
+
+  defp append_callback(pairs, {worker, args}) do
+    ids = Enum.map(pairs, fn {j, _} -> j.id end)
+
+    with {:ok, callback} <- prepare(worker, [args], depends_on: ids),
+         do: {:ok, Enum.reverse(pairs, callback)}
+  end
+
+  defp append_callback(_, _), do: {:error, :invalid_callback}
 
   defp prepare(worker, rows, opts) do
     Enum.reduce_while(rows, {:ok, []}, fn args, {:ok, acc} ->
