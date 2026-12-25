@@ -162,12 +162,6 @@ defmodule Kiqside.Web do
     end
   end
 
-  defp visible(rows, q),
-    do:
-      Enum.filter(rows, fn row ->
-        Enum.any?(~w(worker queue id status), &String.contains?(to_string(row[&1]), q))
-      end)
-
   @impl true
   def render(assigns) do
     assigns =
@@ -299,7 +293,7 @@ defmodule Kiqside.Web do
         </section>
         <section>
           <h2>Live job history</h2>
-          <% filtered = visible(@history, @q) %>
+          <% filtered = Panels.filter(@history, @q) %>
           <a
             :for={fmt <- [:csv, :json]}
             download={"history.#{fmt}"}
@@ -320,10 +314,17 @@ defmodule Kiqside.Web do
               aria-label="Search"
               name="q"
               value={@q}
-              placeholder="Filter by queue, status, worker or ID"
+              placeholder="queue:emails status:dead attempt:2"
             /><button>Look up ID</button>
           </form>
           <p role="status">{@notice}</p>
+          <ol :if={@detail}>
+            <li :for={event <- Enum.filter(@history, &(&1["id"] == (@detail[:id] || @detail["id"])))}>
+              Attempt {event["attempt"]} · {event["status"]} · {event["duration_us"]} μs · {event[
+                "error"
+              ]}
+            </li>
+          </ol>
           <pre :if={@detail}>{inspect(@detail,pretty: true)}</pre>
           <button
             :if={@admin and @detail != nil and @detail[:status] == "pending"}
@@ -346,7 +347,7 @@ defmodule Kiqside.Web do
             </thead>
             <tbody>
               <tr :for={r <- Enum.slice(filtered, @page * 25, 25)}>
-                <td>{r["id"]}</td>
+                <td><button phx-click="lookup" phx-value-q={r["id"]}>{r["id"]}</button></td>
                 <td>{r["worker"]}</td>
                 <td>{r["queue"]}</td>
                 <td>{r["status"]} {r["error"]}</td>

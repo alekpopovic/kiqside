@@ -59,11 +59,29 @@ defmodule Kiqside.Web.Panels do
       <h2>Active jobs</h2>
       <p :for={job <- @snapshot.active}>{job["queue"]} · {job["worker"]} · {job["id"]}</p>
       <h2>Workflow dependencies</h2>
-      <p :for={job <- Enum.take(Enum.filter(@rows, &is_list(&1["depends_on"])), 10)}>
-        {Enum.join(job["depends_on"], " + ")} → {job["id"]} · {job["status"]}
-      </p>
+      <details :for={job <- Enum.take(Enum.filter(@rows, &(&1["depends_on"] not in [nil, []])), 30)}>
+        <summary>{job["worker"]} · {job["id"]} · {job["status"]}</summary>
+        <div :for={id <- job["depends_on"]}>
+          <button phx-click="lookup" phx-value-q={id}>{id}</button>
+          → <button phx-click="lookup" phx-value-q={job["id"]}>{job["id"]}</button>
+        </div>
+      </details>
     </section>
     """
+  end
+
+  def filter(rows, q) do
+    terms = String.split(String.downcase(q))
+    Enum.filter(rows, fn row -> Enum.all?(terms, &matches?(row, &1)) end)
+  end
+
+  defp matches?(row, term) do
+    fields = ~w(id queue worker status attempt workflow_id)
+
+    case String.split(term, ":", parts: 2) do
+      [k, v] -> k in fields and String.downcase(to_string(row[k])) == v
+      _ -> Enum.any?(fields, &String.contains?(String.downcase(to_string(row[&1])), term))
+    end
   end
 
   def export(rows, :json), do: Jason.encode!(rows)
