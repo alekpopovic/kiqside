@@ -12,4 +12,11 @@ defmodule TransportTest do
   end
 
   def event(_, m, meta, pid), do: send(pid, {m, meta})
+
+  test "breaker isolates failing connections" do
+    key = make_ref()
+    for _ <- 1..5, do: Kiqside.Storage.Breaker.call(key, fn -> {:error, :timeout} end)
+    assert {:error, :circuit_open} = Kiqside.Storage.Breaker.call(key, fn -> flunk() end)
+    assert {:ok, "PONG"} = Adapter.command(["PING"])
+  end
 end

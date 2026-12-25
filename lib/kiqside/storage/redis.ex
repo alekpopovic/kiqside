@@ -1,12 +1,13 @@
 defmodule Kiqside.Storage.Redis do
   @moduledoc false
   alias Kiqside.Config
+  alias Kiqside.Storage.Breaker
   @behaviour Kiqside.Storage.Adapter
 
   @impl true
   def children do
     pool = for i <- 1..size(), do: connection(i)
-    [{Registry, keys: :unique, name: Kiqside.Connections} | pool]
+    [Breaker, {Registry, keys: :unique, name: Kiqside.Connections} | pool]
   end
 
   def connection(id),
@@ -26,7 +27,10 @@ defmodule Kiqside.Storage.Redis do
   defp size, do: Config.count!(Config.get(:pool_size, 4))
   defp via(id), do: {:via, Registry, {Kiqside.Connections, id}}
   @impl true
-  def command(cmd), do: command(cmd, :rand.uniform(size()))
+  def command(cmd) do
+    id = :rand.uniform(size())
+    Breaker.call(id, fn -> command(cmd, id) end)
+  end
 
   def command(cmd, id) do
     Redix.command(via(id), cmd, timeout: Config.get(:command_timeout, 5000))
