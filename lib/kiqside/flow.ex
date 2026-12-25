@@ -17,6 +17,36 @@ defmodule Kiqside.Flow do
     end
   end
 
+  @doc "Start once per tenant and request key. Reusing a key for different steps is rejected."
+  @spec start([step()], binary()) :: response()
+  def start(steps, key) when is_binary(key) and byte_size(key) in 1..256 do
+    id = "req-" <> digest(key)
+    fingerprint = digest(:erlang.term_to_binary(steps, [:deterministic]))
+
+    case get(id) do
+      {:error, :not_found} ->
+        with {:ok, rows} <- prepare(id, steps, %{}) do
+          case attempt(id, rows, 0, 10, fingerprint) do
+            {:error, :conflict} -> existing(get(id), fingerprint)
+            result -> result
+          end
+        end
+
+      result ->
+        existing(result, fingerprint)
+    end
+  end
+
+  def start(_, _), do: {:error, :invalid_request_key}
+
+  defp digest(value), do: Base.url_encode64(:crypto.hash(:sha256, value), padding: false)
+
+  defp existing({:ok, %{"request" => fp, "id" => id}}, fp),
+    do: {:ok, %{"id" => id, "version" => 1}}
+
+  defp existing({:ok, _}, _), do: {:error, :request_mismatch}
+  defp existing(error, _), do: error
+
   @spec list() :: {:ok, [binary()]} | {:error, term()}
   def list, do: Meta.read("flows", [])
 
@@ -61,16 +91,16 @@ defmodule Kiqside.Flow do
 
   defp build(_, _, _), do: {:halt, {:error, :invalid_step}}
 
-  defp submit(id, rows, version), do: attempt(id, rows, version, 10)
+  defp submit(id, rows, version), do: attempt(id, rows, version, 10, nil)
 
-  defp attempt(id, rows, version, n) do
-    case commit(id, rows, version) do
+  defp attempt(id, rows, version, n, fp) do
+    case commit(id, rows, version, fp) do
       {:error, :stale_version} ->
         {:error, :conflict}
 
       {:error, :conflict} when n > 0 ->
         Process.sleep(:rand.uniform(10))
-        attempt(id, rows, version, n - 1)
+        attempt(id, rows, version, n - 1, fp)
 
       {:error, {:submission, _, _}} = error ->
         recover_commit(id, rows, version, error)
@@ -91,7 +121,7 @@ defmodule Kiqside.Flow do
     end
   end
 
-  defp commit(id, rows, version) do
+  defp commit(id, rows, version, fp) do
     entries =
       for {j, raw} <- rows,
           do: %{
@@ -101,7 +131,7 @@ defmodule Kiqside.Flow do
             "depends_on" => j.depends_on
           }
 
-    default = %{"id" => id, "version" => 0, "steps" => [], "state" => "running"}
+    default = %{"request" => fp, "id" => id, "version" => 0, "steps" => [], "state" => "running"}
 
     key = "flow:" <> id
 

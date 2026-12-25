@@ -46,6 +46,13 @@ defmodule FlowTest do
     assert ids -- all == []
   end
 
+  test "repeating a request returns the same workflow" do
+    steps = [{"a", Work, [1], []}]
+    {:ok, ref} = Flow.start(steps, "order-1")
+    assert {:ok, ^ref} = Flow.start(steps, "order-1")
+    assert {:error, :request_mismatch} = Flow.start([{"a", Work, [2], []}], "order-1")
+  end
+
   test "pause defers pending work across processor restarts" do
     Kiqside.pause(:emails)
     on_exit(fn -> Kiqside.resume(:emails) end)
