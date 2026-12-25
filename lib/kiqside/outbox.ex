@@ -8,9 +8,34 @@ if Code.ensure_loaded?(Ecto.Multi) do
     alias Ecto.Multi
     alias Kiqside.Job
 
+    @columns [
+      "attempts integer NOT NULL DEFAULT 0",
+      "last_error text",
+      "available_at timestamptz NOT NULL DEFAULT now()",
+      "inserted_at timestamptz NOT NULL DEFAULT now()",
+      "failed_at timestamptz",
+      "published_at timestamptz"
+    ]
+    def upgrade(repo) do
+      SQL.query!(repo, ddl())
+
+      SQL.query!(
+        repo,
+        "ALTER TABLE kiqside_outbox " <>
+          Enum.map_join(@columns, ", ", &("ADD COLUMN IF NOT EXISTS " <> &1))
+      )
+
+      SQL.query!(
+        repo,
+        "CREATE INDEX IF NOT EXISTS kiqside_ready ON kiqside_outbox(namespace,available_at,seq) WHERE published_at IS NULL AND failed_at IS NULL"
+      )
+
+      :ok
+    end
+
     def ddl,
       do:
-        "CREATE TABLE IF NOT EXISTS kiqside_outbox (seq bigserial PRIMARY KEY, namespace text NOT NULL, payload text NOT NULL)"
+        "CREATE TABLE IF NOT EXISTS kiqside_outbox (seq bigserial PRIMARY KEY, namespace text NOT NULL, payload text NOT NULL, #{Enum.join(@columns, ", ")})"
 
     def add(multi, name, worker, args, opts \\ []) do
       Multi.run(multi, name, fn repo, _ ->
@@ -31,20 +56,38 @@ if Code.ensure_loaded?(Ecto.Multi) do
         rows =
           SQL.query!(
             repo,
-            "SELECT seq,payload FROM kiqside_outbox WHERE namespace=$1 ORDER BY seq LIMIT $2 FOR UPDATE SKIP LOCKED",
+            "SELECT seq,payload FROM kiqside_outbox WHERE namespace=$1 AND available_at<=now() AND failed_at IS NULL AND published_at IS NULL ORDER BY seq LIMIT $2 FOR UPDATE SKIP LOCKED",
             [Kiqside.Config.key(""), limit]
           ).rows
 
-        Enum.each(rows, &deliver(repo, &1))
-        length(rows)
+        Enum.count(rows, &deliver(repo, &1))
       end)
     end
 
     defp deliver(repo, [seq, payload]) do
       with {:ok, job} <- Job.decode(payload), :ok <- Kiqside.Client.publish_outbox(job) do
-        SQL.query!(repo, "DELETE FROM kiqside_outbox WHERE seq=$1", [seq])
+        SQL.query!(
+          repo,
+          "UPDATE kiqside_outbox SET published_at=now(),last_error=NULL WHERE seq=$1",
+          [seq]
+        )
+
+        true
       else
-        {:error, reason} -> repo.rollback(reason)
+        {:error, reason} ->
+          error = if is_atom(reason), do: Atom.to_string(reason), else: "delivery_failed"
+
+          SQL.query!(
+            repo,
+            """
+            UPDATE kiqside_outbox SET attempts=attempts+1,last_error=$2,
+              available_at=now()+interval '1 second'*power(2,least(attempts,10)),
+              failed_at=CASE WHEN attempts>=9 OR $2='invalid_job' THEN now() END WHERE seq=$1
+            """,
+            [seq, error]
+          )
+
+          false
       end
     end
   end
