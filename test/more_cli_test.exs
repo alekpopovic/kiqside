@@ -9,4 +9,15 @@ defmodule MoreCliTest do
       Code.string_to_quoted!(File.read!(file))
     end)
   end
+
+  @tag :tmp_dir
+  test "saga generator", %{tmp_dir: dir} do
+    task = Module.concat([Mix.Tasks, Kiqside, Gen, Saga])
+
+    File.cd!(dir, fn ->
+      task.run(["Demo.Saga"])
+      Code.string_to_quoted!(File.read!("lib/demo/saga.ex"))
+      assert_raise Mix.Error, fn -> task.run(["../bad"]) end
+    end)
+  end
 end
