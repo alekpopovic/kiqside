@@ -24,4 +24,12 @@ defmodule TransportTest do
     script = "return ARGV[1] -- #{System.unique_integer()}"
     for _ <- 1..2, do: assert({:ok, "ready"} == Adapter.eval(script, [], ["ready"]))
   end
+
+  test "reuse an external connection without owning its lifecycle" do
+    pid = start_supervised!({Redix, Kiqside.Config.url()})
+    Application.put_env(:kiqside, :connection, pid)
+    on_exit(fn -> Application.delete_env(:kiqside, :connection) end)
+    assert [] = Kiqside.Storage.External.children()
+    assert {:ok, "PONG"} = Kiqside.Storage.External.command(["PING"])
+  end
 end
