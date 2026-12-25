@@ -120,7 +120,7 @@ defmodule Kiqside.Client do
     end
   end
 
-  defp wake(queue) do
+  def wake(queue) do
     if Process.whereis(Kiqside.Wakeup) do
       Registry.dispatch(Kiqside.Wakeup, {Kiqside.Tenant.current(), queue}, &signal/1)
     end

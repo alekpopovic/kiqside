@@ -60,7 +60,13 @@ defmodule BackendTest do
       on_exit(fn -> Application.delete_env(:kiqside, :repo) end)
       assert :ok = Kiqside.Storage.Schema.migrate(Repo)
       Repo.query!(Postgres.ddl())
+      Application.put_env(:kiqside, Repo, url: System.fetch_env!("KIQ_TEST_PG"))
+      on_exit(fn -> Application.delete_env(:kiqside, Repo) end)
+      start_supervised!({Kiqside.Storage.Listener, repo: Repo})
+      Registry.register(Kiqside.Wakeup, {nil, "default"}, nil)
+      Process.sleep(100)
       lifecycle(Postgres)
+      assert_receive :wake, 2000
       job = Kiqside.Job.new(Work, [])
       assert {:ok, 1} = Postgres.enqueue([{job, Kiqside.Codec.encode!(job), "unused", 0}])
 

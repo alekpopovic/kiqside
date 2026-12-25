@@ -5,7 +5,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
     alias Ecto.Adapters.SQL
     alias Kiqside.{Codec, Config, Job}
     @impl true
-    def children, do: []
+    def children, do: [{Kiqside.Storage.Listener, repo: repo()}]
     defdelegate ddl(), to: Kiqside.Storage.Schema
     defp repo, do: Application.fetch_env!(:kiqside, :repo)
     defp query(sql, args \\ []), do: SQL.query!(repo(), sql, [Config.key("") | args])
