@@ -26,4 +26,13 @@ defmodule MonitoringTest do
     job = Kiqside.Job.new(__MODULE__, [])
     assert {:error, :busy} = Kiqside.Tracing.call(job, fn _ -> {:error, :busy} end)
   end
+
+  test "node registry includes processor count and expires dead nodes" do
+    Kiqside.Nodes.publish("test")
+    {:ok, nodes} = Kiqside.Nodes.list()
+    assert Enum.any?(nodes, &(&1["id"] == "test" and &1["processors"] == 3))
+    Kiqside.Storage.Adapter.command(["ZADD", Kiqside.Config.key("nodes"), 0, "test"])
+    {:ok, nodes} = Kiqside.Nodes.list()
+    refute Enum.any?(nodes, &(&1["id"] == "test"))
+  end
 end

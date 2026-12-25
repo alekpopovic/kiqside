@@ -15,7 +15,8 @@ defmodule Kiqside.Application do
             Kiqside.Scheduler,
             {Kiqside.Cron, Kiqside.Config.get(:cron, [])},
             {Task.Supervisor, name: Kiqside.Tasks},
-            {Kiqside.Supervisor, []}
+            {Kiqside.Supervisor, []},
+            Kiqside.Nodes
           ]
       else
         []

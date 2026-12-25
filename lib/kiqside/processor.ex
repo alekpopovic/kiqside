@@ -62,6 +62,7 @@ defmodule Kiqside.Processor do
     case Job.decode(raw) do
       {:ok, job} ->
         job = %{job | started_at: System.system_time(:second)}
+        Process.put(:kiqside_job, job.id)
         Kiqside.Telemetry.emit(:start, job)
         start = System.monotonic_time()
         task = Task.Supervisor.async(Kiqside.Tasks, fn -> Kiqside.Executor.run(job) end)
@@ -78,6 +79,7 @@ defmodule Kiqside.Processor do
   end
 
   defp poll(state, delay) do
+    Process.delete(:kiqside_job)
     Process.send_after(self(), :work, delay)
     state = %{state | idle: if(delay == 0, do: 25, else: min(200, state.idle * 2))}
     {:noreply, %{state | active: nil}}
