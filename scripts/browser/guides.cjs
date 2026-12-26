@@ -46,6 +46,8 @@ const {pathToFileURL} = require("node:url");
       assert(await page.locator("#matches a").count());
       await page.selectOption("#endpoint","GET /jobs/{id}");
       await page.fill("#parameters input","demo id");
+      await page.selectOption("#response-status","404");
+      assert.match(await page.textContent("#example-response"),/Unknown ID/);
       assert.match(await page.textContent("#command"),/jobs\/demo%20id/);
     }
     for(const id of ['8.0.0-rc.2','8.0.0-rc.3','8.0.0-rc.4']){

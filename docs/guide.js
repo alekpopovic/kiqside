@@ -33,6 +33,17 @@ function render() {
   const [method, route] = endpoint.value.split(' ');
   const op = window.api.paths[route][method.toLowerCase()];
   el('summary').textContent = op.summary;
+  const status = el('response-status');
+  status.replaceChildren(...Object.entries(op.responses).map(([code,response])=>new Option(code+' · '+response.description,code)));
+  status.onchange = () => {
+    const response = op.responses[status.value];
+    const content = Object.values(response.content || {})[0];
+    const example = content?.example ?? response.description;
+    el('example-response').textContent = typeof example === 'string' ? example : JSON.stringify(example,null,2);
+    const schema = content?.schema || {};
+    el('response-schema').textContent = JSON.stringify(schema.$ref ? window.api.components.schemas[schema.$ref.split('/').pop()] : schema,null,2);
+  };
+  status.onchange();
   el('parameters').replaceChildren();
   for (const param of op.parameters || []) {
     const label = document.createElement('label');
