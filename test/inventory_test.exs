@@ -35,4 +35,14 @@ defmodule InventoryTest do
     assert {:ok, [], nil} = Inventory.dead_page("removed")
     assert {:error, :invalid_page} = Inventory.list(:dead, -1)
   end
+
+  test "tail eviction relocates the cursor without replaying the first page" do
+    Kiqside.Tenant.bind("eviction-#{System.system_time()}")
+    rows = for n <- 1..203, do: Jason.encode!(%{id: to_string(n)})
+    Redis.command(["RPUSH", Config.key("dead") | rows])
+    {:ok, _, cursor} = Inventory.dead_page(nil)
+    Redis.command(["LTRIM", Config.key("dead"), 0, -2])
+    assert {:ok, [%{"id" => "101"} | _], next} = Inventory.dead_page(cursor)
+    assert {:ok, [%{"id" => "201"}, %{"id" => "202"}], nil} = Inventory.dead_page(next)
+  end
 end
