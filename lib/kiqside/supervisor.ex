@@ -8,8 +8,10 @@ defmodule Kiqside.Supervisor do
 
   @impl true
   def init(id) do
+    Kiqside.Tenant.bind(id)
+
     children =
-      for {queues, n} <- Config.groups(), i <- 1..Config.count!(n) do
+      for {queues, n} <- Config.static_groups(), i <- 1..Config.count!(n) do
         Supervisor.child_spec({Kiqside.Processor, {id, queues}},
           id: {queues, i},
           shutdown: Config.get(:shutdown_timeout, 15_000) + 6000

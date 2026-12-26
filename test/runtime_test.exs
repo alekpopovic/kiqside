@@ -4,6 +4,7 @@ defmodule RuntimeTest do
 
   test "dynamic queue names and capacity stay tenant scoped" do
     Kiqside.Tenant.bind("dynamic")
+    assert {:error, :invalid_queue} = Runtime.create_queue("none", 0)
     assert {:error, :invalid_queue} = Runtime.create_queue("bad:name", 1)
     assert {:error, :invalid_capacity} = Runtime.set_capacity("new", 101)
     assert {:ok, 1} = Runtime.create_queue("reports", 2)
@@ -17,6 +18,8 @@ defmodule RuntimeTest do
 
   test "tenant controls isolate rates and drains" do
     Kiqside.Tenant.bind("controls")
+    assert {:ok, 1} = Runtime.set_rate("default", 0)
+    assert {0, 1000} = Config.rate("default")
     assert {:ok, 1} = Runtime.set_rate("default", 12)
     assert {12, 1000} = Config.rate("default")
     assert {:error, :unknown_queue} = Runtime.set_rate("missing", 1)

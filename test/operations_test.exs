@@ -57,6 +57,8 @@ defmodule OperationsTest do
     q = %{name: "emails", size: 5, paused: false}
 
     try do
+      assert MapSet.new() == Policy.tick([%{q | size: 1}], MapSet.new())
+      assert MapSet.new() == Policy.tick([Map.put(%{q | size: 1}, :head_age, 2)], MapSet.new())
       assert MapSet.new(["emails"]) == Policy.tick([q], MapSet.new())
       assert MapSet.new(["emails"]) == Policy.tick([%{q | paused: true}], MapSet.new(["emails"]))
       assert MapSet.new() == Policy.tick([%{q | size: 0}], MapSet.new())

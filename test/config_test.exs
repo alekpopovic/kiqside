@@ -6,6 +6,9 @@ defmodule ConfigTest do
 
     for {key, value} <- [
           timeout: -1,
+          priority_queues: %{10 => "default"},
+          priority_queues: [],
+          shared_breakers: %{String => :bad},
           tenant_limits: [],
           storage: MissingBackend,
           keyring: [],

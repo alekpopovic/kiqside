@@ -130,9 +130,15 @@ defmodule EdgeCasesTest do
   test "disconnected storage leaves archives untouched and schedules the next scan" do
     setting(:connection, MissingRedix)
     setting(:adapter, External)
+    setting(:archive_after, 3600)
     assert {:error, {:connection_exit, _}} = External.command(["PING"])
     assert {:error, _} = Kiqside.pending("lost")
     assert {:error, _} = Archiver.archive("offline")
+    assert {:error, _} = Archiver.reconcile("offline")
+    assert :busy = Archiver.audit(1)
+    assert {:noreply, _, 5000} = Kiqside.Policy.handle_info(:timeout, MapSet.new())
+    assert {:snooze, 1} = Kiqside.SharedCircuit.call(Work, {2, 100}, fn -> flunk() end)
+    assert {:error, _} = Kiqside.enqueue_in(Work, [], 10)
     assert {:error, _} = Flow.start([{"test", Work, [], []}], "offline")
     assert {:noreply, nil, 60_000} = Archiver.handle_info(:timeout, nil)
 
@@ -153,6 +159,7 @@ defmodule EdgeCasesTest do
     pid = start_supervised!({Redix, Config.url()})
     setting(:connection, pid)
     setting(:adapter, External)
+    setting(:archive_after, 3600)
     assert :ok = Config.validate!()
     assert {:ok, ["PONG", "hello"]} = Adapter.pipeline([["PING"], ["ECHO", "hello"]])
     assert {:error, %Redix.Error{}} = Adapter.pipeline([["GET"], ["PING"]])
