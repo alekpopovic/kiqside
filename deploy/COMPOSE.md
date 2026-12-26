@@ -22,7 +22,8 @@ password through Grafana. Local ports bind only to loopback. If you change
 `KIQSIDE_PORT`, set `ALLOWED_ORIGINS` to the browser origin including its port.
 
 Run `bash scripts/compose-smoke.sh` with curl and Python 3 to check access,
-assets and an end-to-end job. POST /jobs enqueues a fixed probe in a database
+assets, an end-to-end job and the Prometheus target through Grafana.
+Supply both dashboard passwords if you changed them. POST /jobs enqueues a fixed probe in a database
 transaction. GET /jobs/{id} reads the result. Both require HTTP Basic auth
 and the `X-Kiqside-Client: api` header. Register your own workers and domain
 logic in deploy/host before processing real work. Set `KIQSIDE_STORAGE=postgres`

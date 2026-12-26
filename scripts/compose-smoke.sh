@@ -24,3 +24,20 @@ done
 python3 -c 'import json,sys; assert json.loads(sys.argv[1])["probe"]==json.loads(sys.argv[2])["probe"]' "$job" "$response"
 curl -fsS "$base/metrics" | grep -q 'kiqside_jobs_total{outcome="ack"}'
 echo "Outbox job $id completed"
+
+grafana="http://127.0.0.1:${GRAFANA_PORT:-3000}"
+grafana_creds="admin:${GRAFANA_PASSWORD:-local-example-only}"
+curl -fsS -u "$grafana_creds" "$grafana/api/dashboards/uid/kiqside-queues" -o /dev/null
+# Allow two scrape intervals after the worker is recreated.
+for i in {1..35}; do
+  if curl -fsS -u "$grafana_creds" -G \
+    "$grafana/api/datasources/proxy/uid/kiqside-prometheus/api/v1/query" \
+    --data-urlencode 'query=up{job="kiqside"}' |
+    python3 -c 'import sys,json; sys.exit(not any(r["value"][1]=="1" for r in json.load(sys.stdin)["data"]["result"]))'; then
+    echo "Grafana dashboard and Prometheus target are ready"
+    exit 0
+  fi
+  sleep 1
+done
+echo "Grafana could not confirm a healthy Kiqside scrape" >&2
+exit 1
