@@ -107,6 +107,33 @@ defmodule EdgeCasesTest do
     assert {:ok, 22} = Checkpoint.read()
   end
 
+  def delay(_, _), do: :invalid
+
+  test "retry backoff stays capped when a strategy returns an invalid delay" do
+    setting(:retry_strategy, __MODULE__)
+    job = %{Job.new(Work, [], max_retries: 14) | retry_count: 12}
+    before = System.system_time(:second)
+    assert {:schedule, next} = Retry.outcome(job, {:error, :timeout})
+    assert next.scheduled_at >= before + 3600
+    assert next.scheduled_at <= System.system_time(:second) + 3601
+    assert next.retry_count == 13
+    assert :ok = Flow.gate(nil)
+    assert :ok = Kiqside.Heartbeat.start(nil, nil, 1000)
+  end
+
+  test "disconnected storage leaves archives untouched and schedules the next scan" do
+    setting(:connection, MissingRedix)
+    setting(:adapter, External)
+    assert {:error, {:connection_exit, _}} = External.command(["PING"])
+    assert {:error, _} = Kiqside.pending("lost")
+    assert {:error, _} = Archiver.archive("offline")
+    assert {:error, _} = Flow.start([{"test", Work, [], []}], "offline")
+    assert {:noreply, nil, 60_000} = Archiver.handle_info(:timeout, nil)
+
+    assert {:noreply, [repo: MissingRepo], 1000} =
+             Kiqside.Storage.Listener.handle_info(:timeout, repo: MissingRepo)
+  end
+
   test "retry and deadline errors are classified" do
     j = Job.new(Work, [], max_retries: 0, depends_on: ["absent"], match_result: 1)
     assert {:discard, :missing_result} = Executor.resolve(j, ["ack"])

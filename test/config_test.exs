@@ -6,6 +6,12 @@ defmodule ConfigTest do
 
     for {key, value} <- [
           timeout: -1,
+          tenant_limits: [],
+          storage: MissingBackend,
+          keyring: [],
+          worker_rates: %{String => :bad},
+          alert_endpoints: [email: "https://localhost"],
+          adapter: Kiqside.Storage.Cluster,
           batch_size: 101,
           tenant_limits: %{"east" => -1},
           worker_breakers: %{String => {0, 1}},
