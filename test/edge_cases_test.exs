@@ -139,10 +139,13 @@ defmodule EdgeCasesTest do
   end
 
   test "coalescing admits only the first equivalent job" do
+    # Keep reservations out of the live pool while other tests swap its adapter.
+    Kiqside.Tenant.bind("coalescing")
     payload = [System.unique_integer()]
-    assert {:ok, _} = Kiqside.enqueue_coalesced(Work, payload, 20)
+    assert {:ok, job} = Kiqside.enqueue_coalesced(Work, payload, 20)
     assert :coalesced = Kiqside.enqueue_coalesced(Work, payload, 20)
     assert {:error, :invalid_window} = Kiqside.enqueue_coalesced(Work, payload, 0)
+    assert {:ok, 1} = Kiqside.cancel(job.id)
   end
 
   def delay(_, _), do: :invalid
