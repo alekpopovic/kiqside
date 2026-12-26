@@ -1,6 +1,12 @@
 # Changelog
 
-## 6.0.0 — unreleased
+## 7.0.0 — unreleased
+
+* Share dashboard reads, manage account sessions and inspect live job inventories. Add workflow simulations and keyed submissions.
+* Add grouped priorities, runtime schedules, cooperative pause points, optional dead-letter replay and job webhooks.
+* Add replica discovery, autoscaling and backup verification.
+
+## 6.0.0 — development milestone
 
 * Reduce busy processor delays, batch PostgreSQL inserts and collect Redis queue metrics in one call. Rotate priority selection and support runtime queues, shared breakers and worker retry policies.
 * Clean up acknowledged checkpoints, retain request receipts and report unresolved workflows. Preview workflows, link children and migrate templates by appending steps.
