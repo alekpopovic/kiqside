@@ -242,3 +242,15 @@ for (const type of ['focusin','pointerover','click']) {
     if (type === 'click' && event.target.id === 'print-analytics') window.print();
   });
 }
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('/dashboard-sw.js').catch(()=>{});
+}
+function revealMobilePage() {
+  if (innerWidth > 900) return;
+  const nav = document.querySelector('#ks nav');
+  const item = nav?.querySelector('[aria-current=page]');
+  if (item) nav.scrollLeft += item.getBoundingClientRect().left - nav.getBoundingClientRect().left - 12;
+}
+window.addEventListener('phx:page-loading-stop', revealMobilePage);
+window.addEventListener('resize', revealMobilePage);

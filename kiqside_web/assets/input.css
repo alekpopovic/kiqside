@@ -132,3 +132,11 @@
 #ks .board button{position:absolute;left:0;top:0;width:164px;height:56px;cursor:grab;touch-action:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ks .board button[aria-pressed=true]{background:var(--accent);color:var(--card)}
 #ks .mini{display:block;height:80px;width:180px;max-width:100%;color:var(--accent);background:var(--bg);cursor:crosshair;margin:8px 0 0 auto}
+@media(max-width:900px){
+ #ks nav{scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+ #ks nav a{scroll-snap-align:start;min-height:44px}
+ #ks .content button{min-height:44px}
+ #ks .rail{grid-template-columns:minmax(0,1fr) auto}
+}
+#ks #job-inspector dd{overflow-wrap:anywhere;margin:0}
+#ks #job-inspector dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}

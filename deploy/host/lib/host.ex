@@ -221,6 +221,7 @@ defmodule KiqsideHost.Endpoint do
        else: conn
   end
 
+  plug(Plug.Static, at: "/", from: :kiqside_host, only: ~w(dashboard-sw.js))
   plug(Plug.Static, at: "/assets", from: {:kiqside_web, "priv"}, only: ~w(mark.svg))
   plug(Plug.Static, at: "/assets", from: :phoenix, only: ~w(phoenix.min.js))
   plug(Plug.Static, at: "/assets", from: :phoenix_live_view, only: ~w(phoenix_live_view.min.js))
