@@ -42,4 +42,9 @@ bash scripts/compose-smoke.sh
   if [[ -z "${CHROMIUM_PATH:-}" ]]; then npx playwright-core install chromium --only-shell; fi
   npm test
   node roles.cjs
+  PREVIEW_HTML=$(mktemp --suffix=.html)
+  export PREVIEW_HTML
+  trap 'rm -f "$PREVIEW_HTML"' EXIT
+  (cd ../../kiqside_web && mix run --no-start ../branding/preview.exs)
+  node quality.cjs
 )

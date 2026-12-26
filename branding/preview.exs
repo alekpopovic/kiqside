@@ -20,6 +20,8 @@ data = %{
   nodes: [1, 2, 3],
   history: rows,
   admin: true,
+  controls: ~w(pause resume audit),
+  manager: true,
   audit_actor: "demo",
   role: "admin",
   logout_form: "logout"

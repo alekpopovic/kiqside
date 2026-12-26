@@ -1,0 +1,43 @@
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+const {PNG}=require('pngjs');
+const fs=require('node:fs');
+const path=require('node:path');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+ try{
+  const page=await browser.newPage({baseURL:process.env.KIQSIDE_URL || 'http://localhost:4000',viewport:{width:1360,height:920}});
+  page.setDefaultTimeout(45000);
+  await page.goto('/login');
+  await page.getByLabel('Username').fill('admin');
+  await page.getByLabel('Password').fill(process.env.ADMIN_PASSWORD||'local-example-only');
+  await page.locator('button').click();
+  await page.waitForSelector('.phx-connected');
+  await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+  const failures=[];
+  for(const key of ['overview','queues','jobs','failed','scheduled','analytics','workers','history','workflows','nodes','logs','audit','cron','settings','alerts','users']){
+    const link='nav a[href$="view='+key+'"]';
+    await page.locator(link).click();
+    await page.locator(link+'[aria-current]').waitFor();
+    const violations=await page.evaluate(async()=> (await axe.run('#ks',{runOnly:['wcag2a','wcag2aa'],resultTypes:['violations']})).violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>[v.id,v.nodes[0].target]));
+    if(violations.length) failures.push([key,violations]);
+    await page.setViewportSize({width:360,height:800});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),key);
+    await page.setViewportSize({width:1360,height:920});
+  }
+  await page.keyboard.press('Control+k');
+  await page.locator('input[name=q]:focus').waitFor();
+  assert.deepEqual(failures,[]);
+  if(process.env.PREVIEW_HTML){
+    await page.goto('file://'+process.env.PREVIEW_HTML);
+    const png=PNG.sync.read(await page.screenshot({fullPage:true}));
+    const reference=PNG.sync.read(fs.readFileSync(path.resolve(__dirname,'../../docs/assets/dashboard.png')));
+    assert.equal(png.width,reference.width);
+    assert.equal(png.height,reference.height);
+    let changed=0;
+    for(let i=0;i<png.data.length;i++) if(Math.abs(png.data[i]-reference.data[i])>32)changed++;
+    assert(changed/png.data.length < 0.01,'Dashboard changed by more than 1%');
+  }
+  console.log('16 routes passed accessibility, responsive layout and keyboard navigation checks');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

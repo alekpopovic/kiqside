@@ -710,7 +710,7 @@ defmodule Kiqside.Web do
                   data-confirm="Apply to up to 100 jobs?"
                 >
                   <input name="ids" placeholder="Space-separated job IDs" required />
-                  <select name="op">
+                  <select name="op" aria-label="Bulk action">
                     <option :if={"retry" in @controls}>retry</option>
                     <option :if={"cancel" in @controls}>cancel</option>
                   </select>
@@ -751,6 +751,7 @@ defmodule Kiqside.Web do
                 <form :if={"scale" in @controls} phx-submit="scale">
                   <input name="queue" placeholder="Dedicated queue" required /><input
                     name="target"
+                    aria-label="Processors per node"
                     type="number"
                     min="0"
                     max="100"
@@ -758,10 +759,17 @@ defmodule Kiqside.Web do
                   /><button>Scale per node</button>
                 </form>
                 <form :if={"rate" in @controls} phx-submit="rate">
-                  <select name="queue">
+                  <select name="queue" aria-label="Rate limit queue">
                     <option :for={q <- Kiqside.Config.queues()}>{q}</option>
                   </select>
-                  <input type="number" name="target" min="0" max="1000000" required />
+                  <input
+                    type="number"
+                    name="target"
+                    aria-label="Jobs per second"
+                    min="0"
+                    max="1000000"
+                    required
+                  />
                   <button>
                     Set jobs per second
                   </button>

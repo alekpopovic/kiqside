@@ -44,7 +44,7 @@ defmodule Kiqside.Web.Panels do
         <h2>Execution time</h2>
         <small>Latest {length(@durations)} attempts · microseconds</small>
         <% peak = Enum.max([1 | Enum.map(@durations, & &1["duration_us"])]) %>
-        <div class="chart" aria-label="Execution durations">
+        <div class="chart" role="img" aria-label="Execution durations">
           <p :if={@total == 0}>Waiting for the first job</p>
           <i
             :for={r <- @durations}
