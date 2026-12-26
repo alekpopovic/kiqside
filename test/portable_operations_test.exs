@@ -1,6 +1,6 @@
 defmodule PortableOperationsTest do
   use ExUnit.Case
-  alias Kiqside.{CLI, History, Insights, Metrics, Nodes}
+  alias Kiqside.{Archiver, CLI, Flow, History, Insights, Metrics, Nodes}
   alias Kiqside.Storage.{ETS, Meta, Postgres}
 
   defmodule Worker do
@@ -57,6 +57,15 @@ defmodule PortableOperationsTest do
     assert {:ok, "PONG"} = CLI.execute("doctor", [])
     assert {:ok, %{storage: :up}} = Kiqside.health()
     assert {:ok, []} = Nodes.list()
+    assert [] = Enum.to_list(Meta.flow_keys())
+
+    assert {:ok, _} =
+             Meta.update("nodes", [], fn _ ->
+               {:ok, [%{"at" => 0}, %{"at" => System.system_time(:second), "id" => "live"}]}
+             end)
+
+    assert {:ok, [%{"id" => "live"}]} = Nodes.list()
+    assert {:ok, nil} = backend.reserve(["default"])
     assert {:ok, []} = History.list()
     assert {:ok, _} = Insights.audit("pause", "default", "ok", "test")
     assert {:ok, _} = Metrics.prometheus()
@@ -83,5 +92,15 @@ defmodule PortableOperationsTest do
     assert {:ok, nil} = backend.reserve(["default"])
     assert {:ok, 1} = Kiqside.cancel(b.id)
     assert [] = CLI.execute("dead", [])
+    Kiqside.Tenant.bind("archive-portable")
+    assert {:ok, %{"id" => id}} = Flow.start([{"portable", Worker, [], []}])
+    {:ok, j} = Flow.step_id(id, "portable")
+    assert {:ok, 0} = Kiqside.move("unknown", "default", :front)
+    assert {:ok, 1} = Kiqside.move(j, "default", :front)
+    assert {:ok, token, _} = backend.reserve(["default"])
+    assert {:ok, 1} = backend.finish(token, :ok, 0)
+    assert :ok = Archiver.archive(id)
+    assert [%{"id" => ^j}] = Enum.to_list(Archiver.search("portable"))
+    assert {:error, :conflict} = backend.commit([], [{"flow:" <> id, nil, "{}"}])
   end
 end
