@@ -41,6 +41,7 @@ services:
       redis: {condition: service_healthy}
       postgres: {condition: service_healthy}
     environment:
+      KIQSIDE_TENANTS: ${KIQSIDE_TENANTS:-}
       KIQSIDE_STORAGE: ${KIQSIDE_STORAGE:-redis}
       KIQSIDE_ROLE: worker
       KIQSIDE_CONCURRENCY: "${KIQSIDE_CONCURRENCY:-8}"
@@ -66,6 +67,7 @@ services:
     extends: {service: worker}
     environment:
       KIQSIDE_ROLE: web
+      KIQSIDE_SCOPES: ${KIQSIDE_SCOPES:-}
       KIQSIDE_USERS: ${KIQSIDE_USERS:-}
       KIQSIDE_API_KEYS: ${KIQSIDE_API_KEYS:-}
       OIDC_ISSUER: ${OIDC_ISSUER:-}

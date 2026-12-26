@@ -151,7 +151,34 @@ defmodule KiqsideHost.Access do
     end
   end
 
-  def allowed?(socket, action, nil) do
+  def scopes do
+    case Application.get_env(:kiqside_host, :scopes, %{}) do
+      rules when is_map(rules) -> rules
+      _ -> %{}
+    end
+  end
+
+  def allowed?(socket, action, tenant) do
+    scope = scopes()[socket.assigns[:audit_actor]] || %{}
+    member = is_nil(tenant) or tenant in Map.get(scope, "tenants", [])
+
+    cond do
+      not member -> false
+      action == "tenant" -> not is_nil(tenant)
+      tenant != nil and action in ~w(accounts outbox outbox_retry) -> false
+      Map.has_key?(scope, "queues") and action not in ~w(pause resume rate scale) -> false
+      true -> role_allows?(socket, action) and action in Map.get(scope, "actions", [action])
+    end
+  end
+
+  def allowed_targets?(socket, action, tenant, ids) do
+    scope = scopes()[socket.assigns[:audit_actor]] || %{}
+
+    allowed?(socket, action, tenant) and
+      Enum.all?(ids, &(&1 in Map.get(scope, "queues", ids)))
+  end
+
+  defp role_allows?(socket, action) do
     case socket.assigns[:role] do
       "admin" ->
         action in ~w(pause resume retry cancel stop_job alert_depth scale move workflow create_queue rate cron_write cron_on cron_off drain restart outbox outbox_retry audit accounts)
@@ -163,8 +190,6 @@ defmodule KiqsideHost.Access do
         false
     end
   end
-
-  def allowed?(_, _, _), do: false
 end
 
 defmodule KiqsideHost.Login do

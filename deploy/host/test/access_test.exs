@@ -86,4 +86,15 @@ defmodule OIDCRequestTest do
     end
     assert length(Enum.uniq(values))==2
   end
+  test "a queue scope narrows actions and cannot elevate the actor" do
+    alias KiqsideHost.Access
+    scoped = %{assigns: %{role: "operator",audit_actor: "ops"}}
+    Application.put_env(:kiqside_host,:scopes,%{"ops"=>%{"queues"=>["default"],"tenants"=>["east"],"actions"=>["pause","scale"]}})
+    on_exit(fn -> Application.delete_env(:kiqside_host,:scopes) end)
+    assert Access.allowed_targets?(scoped,"pause","east",["default"])
+    refute Access.allowed_targets?(scoped,"pause","east",["default","private"])
+    refute Access.allowed?(scoped,"scale","east")
+    refute Access.allowed?(scoped,"pause","west")
+    refute Access.allowed?(scoped,"retry",nil)
+  end
 end

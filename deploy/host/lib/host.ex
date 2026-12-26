@@ -165,7 +165,9 @@ defmodule KiqsideHost.Router do
 
   defp require_api_client(conn, _) do
     if get_req_header(conn, "x-kiqside-client") == ["api"] and
-         (conn.method == "GET" or conn.assigns.role != "viewer"),
+         (conn.method == "GET" or
+            (conn.assigns.role != "viewer" and
+               not Map.has_key?(KiqsideHost.Access.scopes(), conn.assigns.actor))),
        do: conn,
        else: conn |> send_resp(403, "Forbidden") |> halt()
   end
@@ -222,7 +224,10 @@ defmodule KiqsideHost.Application do
   def start(_, _) do
     services =
       if Application.get_env(:kiqside_host, :role) == "web",
-        do: [{Kiqside.Runtime, nil}],
+        do:
+          Enum.map([nil | Kiqside.Config.get(:tenants, [])], fn id ->
+            Supervisor.child_spec({Kiqside.Runtime, id}, id: {Kiqside.Runtime, id})
+          end),
         else: [{Kiqside.Outbox.Publisher, repo: Repo}]
 
     children =

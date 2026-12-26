@@ -472,8 +472,19 @@ defmodule Kiqside.Web do
 
   defp edit(_, _, socket), do: assign(socket, notice: "Invalid workflow request")
 
+  defp targets_allowed?(socket, action, ids) do
+    case Application.get_env(:kiqside_web, :authorize) do
+      {m, :allowed?} ->
+        not function_exported?(m, :allowed_targets?, 4) or
+          m.allowed_targets?(socket, action, socket.assigns[:tenant], ids) == true
+
+      _ ->
+        true
+    end
+  end
+
   defp mutate(socket, action, ids, target) do
-    if allowed?(socket, action, socket.assigns[:tenant]) do
+    if allowed?(socket, action, socket.assigns[:tenant]) and targets_allowed?(socket, action, ids) do
       actor = to_string(socket.assigns[:audit_actor] || "operator")
 
       count =

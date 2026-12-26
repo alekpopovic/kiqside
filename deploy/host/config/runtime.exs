@@ -3,6 +3,26 @@ secret = System.get_env("SECRET_KEY_BASE") || Base.encode64(:crypto.strong_rand_
 role = System.get_env("KIQSIDE_ROLE", "both")
 true = role in ~w(worker web both)
 config :kiqside_host, role: role
+tenants = String.split(System.get_env("KIQSIDE_TENANTS", ""), ",", trim: true)
+config :kiqside, tenants: tenants
+
+scopes =
+  Jason.decode!(
+    System.get_env("KIQSIDE_SCOPES")
+    |> then(&if(&1 in [nil, ""], do: "{}", else: &1))
+  )
+
+true =
+  is_map(scopes) and
+    Enum.all?(scopes, fn {_, scope} ->
+      is_map(scope) and
+        Enum.all?(scope, fn {key, values} ->
+          key in ~w(tenants queues actions) and is_list(values) and
+            Enum.all?(values, &is_binary/1)
+        end)
+    end)
+
+config :kiqside_host, scopes: scopes
 config :kiqside, storage_only: role == "web"
 
 password =
