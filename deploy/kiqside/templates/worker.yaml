@@ -19,6 +19,13 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: worker
+          {{- if .Values.hostSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.hostSecret | quote }}
+          readinessProbe:
+            httpGet: {path: /health, port: 4000}
+          {{- end }}
           image: {{ required "Set image to a non-root host release" .Values.image | quote }}
           securityContext:
             allowPrivilegeEscalation: false

@@ -19,7 +19,7 @@ RUN mix compile --warnings-as-errors && mix release
 FROM elixir:1.19-alpine
 WORKDIR /app
 COPY --from=builder /src/deploy/host/_build/prod/rel/kiqside_host ./
-USER nobody
+USER 65534:65534
 ENV HOME=/tmp RELEASE_TMP=/tmp RELEASE_DISTRIBUTION=none ERL_FLAGS="+S 4:4"
 EXPOSE 4000
 CMD ["bin/kiqside_host", "start"]
