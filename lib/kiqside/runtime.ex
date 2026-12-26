@@ -12,7 +12,11 @@ defmodule Kiqside.Runtime do
 
   @impl true
   def handle_info(:timeout, state) do
-    with {:ok, data} <- Meta.read("controls", %{}), do: cache(data)
+    with {:ok, data} <- Meta.read("controls", %{}) do
+      cache(data)
+      apply_capacity(data)
+    end
+
     {:noreply, state, 2000}
   end
 
@@ -42,6 +46,50 @@ defmodule Kiqside.Runtime do
 
   @spec suspend(boolean()) :: Kiqside.change()
   def suspend(value) when is_boolean(value), do: put("suspended", value)
+
+  @doc "Create a dedicated queue shared by processors in this tenant. Maximum 64 runtime queues."
+  def create_queue(name, n) when is_binary(name) and n in 1..100 do
+    if Regex.match?(~r/\A[a-z][a-z0-9_-]{0,47}\z/, name) and name not in Config.queues() do
+      with {:ok, data} <-
+             Meta.update("controls", %{}, fn controls ->
+               queues = Map.get(controls, "queues", %{})
+
+               if map_size(queues) < 64 and not Map.has_key?(queues, name),
+                 do: {:ok, Map.put(controls, "queues", Map.put(queues, name, n))},
+                 else: {:error, :queue_conflict}
+             end) do
+        cache(data)
+        {:ok, 1}
+      end
+    else
+      {:error, :invalid_queue}
+    end
+  end
+
+  def create_queue(_, _), do: {:error, :invalid_queue}
+
+  @doc "Set processors per node for a dedicated queue. Applied on the next control refresh."
+  def set_capacity(name, n) when is_binary(name) and n in 0..100 do
+    if Enum.any?(Config.groups(), fn {qs, _} -> qs == [name] end),
+      do: put("capacity:" <> name, n),
+      else: {:error, :dedicated_queue_required}
+  end
+
+  def set_capacity(_, _), do: {:error, :invalid_capacity}
+
+  defp apply_capacity(data) do
+    queues = Map.get(data, "queues", %{})
+    overrides = for {"capacity:" <> q, n} <- data, into: %{}, do: {q, n}
+    targets = Map.merge(queues, overrides)
+    pid = GenServer.whereis(Kiqside.Tenant.supervisor())
+
+    if is_pid(pid) and Process.get(:applied) != {pid, targets} do
+      Enum.each(targets, fn {q, n} -> Kiqside.Supervisor.scale(q, n) end)
+      Process.put(:applied, {pid, targets})
+    end
+  catch
+    :exit, _ -> :unavailable
+  end
 
   defp put(k, v) do
     with {:ok, next} <- Meta.update("controls", %{}, fn old -> {:ok, Map.put(old, k, v)} end) do

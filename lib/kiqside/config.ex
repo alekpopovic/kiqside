@@ -15,6 +15,18 @@ defmodule Kiqside.Config do
   end
 
   def groups do
+    static = static_groups()
+    names = Enum.flat_map(static, &elem(&1, 0))
+
+    extra =
+      for {name, count} <- Kiqside.Runtime.get("queues") || %{},
+          name not in names,
+          do: {[name], count}
+
+    static ++ Enum.sort(extra)
+  end
+
+  def static_groups do
     case get(:queues, nil) do
       nil ->
         [{~w(high default low), String.to_integer(System.get_env("KIQSIDE_CONCURRENCY", "5"))}]

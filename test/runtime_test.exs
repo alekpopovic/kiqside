@@ -2,6 +2,19 @@ defmodule RuntimeTest do
   use ExUnit.Case
   alias Kiqside.{Config, Runtime}
 
+  test "dynamic queue names and capacity stay tenant scoped" do
+    Kiqside.Tenant.bind("dynamic")
+    assert {:error, :invalid_queue} = Runtime.create_queue("bad:name", 1)
+    assert {:error, :invalid_capacity} = Runtime.set_capacity("new", 101)
+    assert {:ok, 1} = Runtime.create_queue("reports", 2)
+    assert "reports" in Config.queues()
+    assert {:error, :invalid_queue} = Runtime.create_queue("reports", 3)
+    assert {:ok, 1} = Runtime.set_capacity("reports", 3)
+    assert Runtime.get("capacity:reports") == 3
+    Kiqside.Tenant.bind(nil)
+    refute "reports" in Config.queues()
+  end
+
   test "tenant controls isolate rates and drains" do
     Kiqside.Tenant.bind("controls")
     assert {:ok, 1} = Runtime.set_rate("default", 12)
