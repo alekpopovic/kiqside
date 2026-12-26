@@ -1,8 +1,8 @@
 const token = document.querySelector('meta[name="csrf-token"]').content;
 const live = new LiveView.LiveSocket("/live", Phoenix.Socket, {params: () => {
-  let theme;
-  try { theme = localStorage.getItem('kiqside.theme'); } catch {}
-  return {_csrf_token: token, theme};
+  let theme, locale;
+  try { theme = localStorage.getItem('kiqside.theme'); locale = localStorage.getItem('kiqside.locale'); } catch {}
+  return {_csrf_token: token, theme, locale};
 }});
 live.connect();
 
@@ -27,6 +27,9 @@ document.addEventListener("drop", (event) => {
 });
 
 document.addEventListener('change', (event) => {
+  if (event.target.matches('#ks select[name=locale]')) {
+    try { localStorage.setItem('kiqside.locale', event.target.value); } catch {}
+  }
   if (event.target.matches('#ks select[name=theme]')) {
     try { localStorage.setItem('kiqside.theme', event.target.value); } catch {}
   }
@@ -118,3 +121,39 @@ document.addEventListener("click", event => {
 });
 window.addEventListener("phx:page-loading-stop", applyLayout);
 window.addEventListener("pageshow", applyLayout);
+
+const previousDead = new Map();
+function checkDeadJobs() {
+  const root = document.querySelector('#ks');
+  const raw = root?.querySelector('aside[data-dead]')?.dataset.dead;
+  if (raw == null) return;
+  const key = preferenceKey(root, 'notify');
+  const last = previousDead.get(key);
+  const count = Number(raw);
+  previousDead.set(key, count);
+  try {
+    const active = localStorage.getItem(key) === 'on' && window.Notification?.permission === 'granted';
+    const button = root.querySelector('#notify-dead');
+    if (button) {
+      const label = active ? 'Disable desktop alerts' : 'Enable desktop alerts';
+      if (button.textContent !== label) button.textContent = label;
+    }
+    if (active && count > last && document.hidden) {
+      new Notification('Kiqside', {body: 'Dead jobs increased to ' + count, tag: 'kiqside-dead'});
+    }
+  } catch {}
+}
+document.addEventListener('click', async event => {
+  if (event.target.id !== 'notify-dead') return;
+  const root = document.querySelector('#ks');
+  const status = root.querySelector('#notify-state');
+  const key = preferenceKey(root, 'notify');
+  try {
+    const enabled = localStorage.getItem(key) === 'on' && window.Notification?.permission === 'granted';
+    if (!enabled && await Notification.requestPermission() !== 'granted') throw new Error();
+    localStorage.setItem(key, enabled ? 'off' : 'on');
+    status.textContent = enabled ? 'Alerts off' : 'Alerts on while this tab is hidden';
+    checkDeadJobs();
+  } catch { status.textContent = 'Notifications unavailable or blocked'; }
+});
+window.setInterval(checkDeadJobs, 2000);

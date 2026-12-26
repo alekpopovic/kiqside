@@ -26,6 +26,19 @@ defmodule Kiqside.Web do
     {"alerts", "Alerts", "M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 21h4"}
   ]
 
+  @navigation %{
+    "sr" =>
+      ~w(Pregled Redovi Istorija Tokovi Analitika Infrastruktura Poslovi Neuspeli Zakazani Radnici Dnevnik Revizija Korisnici Podešavanja Raspored Upozorenja),
+    "hr" =>
+      ~w(Pregled Redovi Povijest Tijekovi Analitika Infrastruktura Poslovi Neuspjeli Zakazani Radnici Dnevnik Revizija Korisnici Postavke Raspored Upozorenja)
+  }
+  defp label("en", _, text), do: text
+
+  defp label(locale, key, text) do
+    index = Enum.find_index(@views, &(elem(&1, 0) == key))
+    Enum.at(@navigation[locale], index, text)
+  end
+
   @impl true
   def handle_params(params, uri, socket) do
     {view, title, _} = List.keyfind(@views, params["view"], 0, hd(@views))
@@ -36,6 +49,7 @@ defmodule Kiqside.Web do
         title: title,
         path: URI.parse(uri).path,
         inventory_page: 0,
+        analytics_queue: "",
         day: "",
         detail: nil,
         page_title: title <> " · Kiqside"
@@ -59,8 +73,16 @@ defmodule Kiqside.Web do
         _ -> "system"
       end
 
+    locale =
+      case get_connect_params(socket) do
+        %{"locale" => lang} when lang in ~w(sr hr) -> lang
+        _ -> "en"
+      end
+
     {:ok,
      assign(socket,
+       locale: locale,
+       analytics_queue: "",
        range: "all",
        threshold: 60,
        archive_hits: [],
@@ -245,8 +267,18 @@ defmodule Kiqside.Web do
     end
   end
 
-  def handle_event("range", %{"range" => r}, socket) when r in ~w(all 300 3600 86400),
-    do: {:noreply, assign(socket, range: r)}
+  def handle_event("navigation_language", %{"locale" => lang}, socket) when lang in ~w(en sr hr),
+    do: {:noreply, assign(socket, locale: lang)}
+
+  def handle_event("range", %{"range" => r} = params, socket) when r in ~w(all 300 3600 86400) do
+    queue = Map.get(params, "analytics_queue", "")
+
+    {:noreply,
+     assign(socket,
+       range: r,
+       analytics_queue: if(is_binary(queue), do: String.slice(queue, 0, 128), else: "")
+     )}
+  end
 
   def handle_event("selection", %{"op" => action, "ids" => ids}, socket)
       when is_list(ids) and action in ~w(cancel retry) do
@@ -585,6 +617,8 @@ defmodule Kiqside.Web do
           selected: "",
           draft: [],
           timeline: [],
+          locale: "en",
+          analytics_queue: "",
           range: "all",
           css: @styles,
           views: @views,
@@ -622,7 +656,7 @@ defmodule Kiqside.Web do
       <div class="shell">
         <div class="rail">
           <div class="brand flex items-center gap-3">{Phoenix.HTML.raw(@mark)}Kiqside</div>
-          <nav aria-label="Dashboard">
+          <nav aria-label="Dashboard" lang={@locale}>
             <.link
               :for={{key, label, icon} <- @views}
               :if={(key != "audit" or "audit" in @controls) and (key != "users" or @manager)}
@@ -643,7 +677,7 @@ defmodule Kiqside.Web do
               >
                 <path d={icon} />
               </svg>
-              {label}
+              {label(@locale, key, label)}
             </.link>
           </nav>
           <div :if={@logout_form} class="account">
@@ -658,7 +692,7 @@ defmodule Kiqside.Web do
           <header class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <small>Operations / {@tenant || "Default"}</small>
-              <h1>{@title}</h1>
+              <h1>{label(@locale, @view, @title)}</h1>
             </div>
             <div class="flex flex-wrap items-center gap-3">
               <.link id="search-jobs" patch={@path <> "?view=jobs"}>Search · Ctrl K</.link>
@@ -684,6 +718,23 @@ defmodule Kiqside.Web do
           </header>
           <Kiqside.Web.Admin.render :if={@view == "users" and @manager} data={@accounts} />
           <section :if={@view == "settings"}>
+            <h2>Dashboard preferences</h2>
+            <form phx-change="navigation_language">
+              <label>
+                Navigation language
+                <select name="locale">
+                  <option
+                    :for={{id, name} <- [{"en", "English"}, {"sr", "Srpski"}, {"hr", "Hrvatski"}]}
+                    selected={@locale == id}
+                    value={id}
+                  >
+                    {name}
+                  </option>
+                </select>
+              </label>
+            </form>
+            <button type="button" id="notify-dead">Enable desktop alerts</button>
+            <span id="notify-state" phx-update="ignore" role="status"></span>
             <h2>Runtime settings</h2>
             <p>Store · {inspect(Kiqside.Storage.backend())}</p>
             <p>Batch size · {Kiqside.Config.get(:batch_size, 1)}</p>
@@ -705,7 +756,7 @@ defmodule Kiqside.Web do
             <button type="button" data-preference="forget">Forget filter</button>
           </div>
           <span id="preference-status" aria-live="polite" phx-update="ignore"></span>
-          <aside aria-live="polite">
+          <aside aria-live="polite" data-dead={@stats && @stats.dead}>
             <p :if={@notice} role="status">{@notice}</p>
             <p :if={@stats && @stats.dead > 0}>
               {@stats.dead} dead jobs · <.link patch={@path <> "?view=history"}>Review history</.link>
@@ -782,6 +833,7 @@ defmodule Kiqside.Web do
               :if={@view == "analytics"}
               detail={@detail}
               history={@history}
+              analytics_queue={@analytics_queue}
               range={@range}
               snapshot={@snapshot}
               view={@view}

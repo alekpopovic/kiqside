@@ -30,6 +30,15 @@ const path=require('node:path');
     await link.click();
     await page.locator('nav a[href$="view=' + view + '"][aria-current]').waitFor();
   };
+  await navigate('analytics');
+  assert.equal(await page.locator('.heat td').count(), 168);
+  await page.selectOption('select[name=range]', '3600');
+  await page.getByText(/previous period/).waitFor();
+  await navigate('settings');
+  for (const [locale, title] of [['sr','Podešavanja'], ['hr','Postavke'], ['en','Settings']]) {
+    await page.selectOption('select[name=locale]', locale);
+    await page.getByRole('heading', {name:title, exact:true}).waitFor();
+  }
   await navigate('logs');
   const query = page.getByLabel('Filter logs');
   await query.fill('queue:default');

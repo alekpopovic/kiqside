@@ -28,3 +28,16 @@ defmodule PanelsTest do
     assert [] = Panels.filter([row], "min_us:1300")
   end
 end
+
+defmodule ActivityTest do
+  use ExUnit.Case
+
+  test "hourly activity spans UTC day boundaries" do
+    rows = for t <- [86399, 86400, 86400], do: %{"at" => to_string(t)}
+    days = Kiqside.Web.Pages.Analytics.activity(rows, 86400)
+    assert length(days) == 7
+    assert [{~D[1970-01-01], first}, {~D[1970-01-02], last}] = Enum.take(days, -2)
+    assert List.last(first) == {23, 1, 3}
+    assert hd(last) == {0, 2, 4}
+  end
+end
