@@ -203,9 +203,9 @@ For persistent MFA in the local stack, run `bash scripts/local-mfa.sh` once befo
 
 ### Session and network controls
 
-Set `KIQSIDE_SESSION_SECONDS` to 300–86400 seconds for new password and OIDC sessions. The default is eight hours. `KIQSIDE_ALLOWED_IPS` accepts exact comma-separated IPv4 and IPv6 peer addresses. Leave it empty to allow all peers. Only /health bypasses the list. Include monitoring peers and enforce client restrictions on a trusted reverse proxy because the application sees the direct connection and ignores forwarded headers.
+Set `KIQSIDE_SESSION_SECONDS` to 300–86400 seconds for new password and OIDC sessions. The default is eight hours. `KIQSIDE_ALLOWED_IPS` accepts comma-separated IPv4 and IPv6 addresses or CIDR networks. Leave it empty to allow all peers. Only /health bypasses the list. Include monitoring peers and enforce client restrictions on a trusted reverse proxy because the application sees the direct connection and ignores forwarded headers.
 
-For a managed account, store the output of `openssl rand -hex 16` in a password manager and enter it in the optional recovery field during MFA enrollment. Sign in with the normal password and that single-use code if the authenticator is unavailable. Enrolling again replaces the code. Leaving the field empty clears it. Static administrator credentials are managed through the environment.
+Password login locks after KIQSIDE_LOGIN_ATTEMPTS failures (default 10) within a five-minute window. For a managed account, store up to ten comma-separated values from the output of `openssl rand -hex 16` in a password manager and enter it in the optional recovery field during MFA enrollment. Sign in with the normal password and that single-use code if the authenticator is unavailable. Enrolling again replaces the code. Leaving the field empty clears it. Static administrator credentials are managed through the environment.
 
 ### Failover drills
 
@@ -214,3 +214,13 @@ Build the local worker image, then run `bash scripts/sentinel-drill.sh`. The scr
 Run `bash bench/postgres_failover.sh` with Docker and the test dependencies installed. It checks WAL replay before stopping the writer, promotes the standby and reconnects with the new URL to recover a reserved job. These single-host drills do not measure network partitions or cross-zone failover.
 
 The Helm worker Deployment waits five seconds after readiness and permits one surge pod with zero unavailable during updates. Set `hostSecret` for the bundled worker and its health probe. The disruption budget allows one voluntary eviction. Keep at least two replicas and enough spare capacity for the surge.
+
+### Make commands
+
+Run `make help` for local tasks. `make doctor` checks the resolved Compose ports, available disk space and age of the last verified local backup. `make dev` starts the local stack. `make stop` preserves volumes. `make ha` runs two isolated failover drills. `make restore SNAPSHOT=/absolute/path` expects a fresh POSTGRES_PASSWORD in the environment and restores to new volumes only.
+
+For a new production project, run `make init` once. Back up the resulting private file before deploying. Existing credentials are never replaced.
+
+```sh
+docker compose --env-file "${XDG_CONFIG_HOME:-$HOME/.config}/kiqside/production.env" -f compose.production.yaml up -d --build --wait
+```
