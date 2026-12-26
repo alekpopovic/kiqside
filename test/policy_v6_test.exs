@@ -16,4 +16,28 @@ defmodule PolicyV6Test do
     heads = for _ <- 1..60, do: hd(Processor.order(~w(high default low), 20))
     assert Enum.frequencies(heads) == %{"high" => 58, "default" => 1, "low" => 1}
   end
+
+  test "independent callers share only their tenant circuit" do
+    Application.put_env(:kiqside, :shared_breakers, %{Work => {2, 250}})
+    on_exit(fn -> Application.delete_env(:kiqside, :shared_breakers) end)
+    job = Job.new(Work, [])
+    Kiqside.Tenant.bind("shared")
+
+    for _ <- 1..2,
+        do: assert({:error, :down} = Kiqside.Circuit.call(job, fn -> {:error, :down} end))
+
+    assert {:snooze, 1} =
+             Task.async(fn ->
+               Kiqside.Tenant.bind("shared")
+               Kiqside.Circuit.call(job, fn -> flunk() end)
+             end)
+             |> Task.await()
+
+    Kiqside.Tenant.bind("other")
+    assert :ok = Kiqside.Circuit.call(job, fn -> :ok end)
+    Kiqside.Tenant.bind("shared")
+    Process.sleep(260)
+    assert :ok = Kiqside.Circuit.call(job, fn -> :ok end)
+    assert :ok = Kiqside.Circuit.call(job, fn -> :ok end)
+  end
 end

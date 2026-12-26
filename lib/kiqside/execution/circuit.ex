@@ -7,6 +7,13 @@ defmodule Kiqside.Circuit do
   def init(_), do: {:ok, :ets.new(__MODULE__, [:named_table, :public, write_concurrency: true])}
 
   def call(job, fun) do
+    case Config.get(:shared_breakers, %{})[job.worker] do
+      nil -> local(job, fun)
+      rule -> Kiqside.SharedCircuit.call(job.worker, rule, fun)
+    end
+  end
+
+  defp local(job, fun) do
     case Config.get(:worker_breakers, %{})[job.worker] do
       nil -> fun.()
       {threshold, ms} -> guarded({Kiqside.Tenant.current(), job.worker}, threshold, ms, fun)
