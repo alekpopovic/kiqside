@@ -72,3 +72,49 @@ document.addEventListener("input", event => {
   const graph = document.querySelector("#ks .dag");
   if (graph) graph.style.zoom = Number(event.target.value) / 100;
 });
+
+// Explicit local preferences only. Never persist job arguments or credentials.
+function preferenceKey(root, name) {
+  return JSON.stringify(["kiqside", root.dataset.user, root.dataset.tenant, name]);
+}
+function applyLayout() {
+  const root = document.querySelector("#ks");
+  if (!root) return;
+  try {
+    const label = localStorage.getItem(preferenceKey(root, "widget")) || "Running";
+    const picker = root.querySelector("#leading-widget");
+    if (picker) picker.value = label;
+    for (const item of root.querySelectorAll(".metrics article")) {
+      item.style.order = item.querySelector(".metric")?.dataset.label === label ? "-1" : "";
+    }
+  } catch { /* Private browsing can disable persistence. */ }
+}
+document.addEventListener("click", event => {
+  const action = event.target.closest("[data-preference]")?.dataset.preference;
+  if (!action) return;
+  const root = document.querySelector("#ks");
+  const message = root.querySelector("#preference-status");
+  const field = root.querySelector("input[name=q]");
+  const key = preferenceKey(root, "filter:" + root.dataset.view);
+  try {
+    if (action === "widget") {
+      localStorage.setItem(preferenceKey(root, "widget"), root.querySelector("#leading-widget").value);
+      message.textContent = "Layout saved on this browser";
+    } else if (action === "save") {
+      localStorage.setItem(key, field.value);
+      message.textContent = "Filter saved on this browser";
+    } else if (action === "forget") {
+      localStorage.removeItem(key);
+      message.textContent = "Saved filter removed";
+    } else if (action === "load") {
+      const saved = localStorage.getItem(key);
+      if (saved !== null) {
+        field.value = saved;
+        field.dispatchEvent(new Event("input", {bubbles:true}));
+      }
+      message.textContent = saved === null ? "No saved filter" : "Filter loaded";
+    }
+  } catch { message.textContent = "Browser storage unavailable"; }
+});
+window.addEventListener("phx:page-loading-stop", applyLayout);
+window.addEventListener("pageshow", applyLayout);

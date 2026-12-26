@@ -614,7 +614,7 @@ defmodule Kiqside.Web do
       )
 
     ~H"""
-    <main id="ks" data-theme={@theme}>
+    <main id="ks" data-theme={@theme} data-user={@audit_actor} data-tenant={@tenant} data-view={@view}>
       <style>
         <%= Phoenix.HTML.raw(@css) %>
       </style>
@@ -689,7 +689,22 @@ defmodule Kiqside.Web do
             <p>Batch size · {Kiqside.Config.get(:batch_size, 1)}</p>
             <p>Workflow result retention · {Kiqside.Config.get(:result_ttl, 86400)} seconds</p>
             <.link patch={@path <> "?view=queues"}>Configure queue capacity and limits →</.link>
+            <form id="layout-preference">
+              <label>
+                First overview metric
+                <select id="leading-widget" name="leading">
+                  <option :for={label <- ~w(Running Scheduled Dead Nodes)}>{label}</option>
+                </select>
+              </label>
+              <button type="button" data-preference="widget">Save layout</button>
+            </form>
           </section>
+          <div :if={@view in ~w(history jobs scheduled failed logs)} class="flex flex-wrap gap-3">
+            <button type="button" data-preference="save">Save filter</button>
+            <button type="button" data-preference="load">Load filter</button>
+            <button type="button" data-preference="forget">Forget filter</button>
+          </div>
+          <span id="preference-status" aria-live="polite" phx-update="ignore"></span>
           <aside aria-live="polite">
             <p :if={@notice} role="status">{@notice}</p>
             <p :if={@stats && @stats.dead > 0}>
