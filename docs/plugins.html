@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plugin catalog · Kiqside</title>
+<link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="site.css">
+<script defer src="plugins.js"></script>
+</head>
+<body>
+<header><nav aria-label="Main">
+<a href="./"><img src="assets/inverse.svg" width="153" height="41" alt="Kiqside home"></a>
+<a href="guide.html">Guides</a><a href="https://github.com/alekpopovic/kiqside/tree/main/docs/plugins">Source ↗</a>
+</nav></header>
+<main class="wrap handbook">
+<section>
+<small>Kiqside 8 · MIT</small><h1>Worker <em>plugins.</em></h1>
+<p>Each plugin runs inside your application with the same privileges as a worker. Review the source, save the file in your application’s lib directory and add the child to your existing plugin list. Restart each worker node.</p>
+<label for="query">Find a plugin</label>
+<input type="search" id="query" placeholder="Try counters or warnings">
+<p id="count" role="status"></p>
+<article>
+<img src="assets/metrics.svg" alt="" width="46"><h2>Job totals</h2>
+<p>Read node-local counters for successes, reschedules and terminal failures with <code>KiqsidePlugins.JobTotals.snapshot()</code>. Counters reset on restart.</p>
+<pre>config :kiqside, plugins: [KiqsidePlugins.JobTotals]</pre>
+<a href="plugins/job_totals.ex" download>Download job_totals.ex ↓</a>
+</article>
+<article>
+<img src="assets/worker.svg" alt="" width="46"><h2>Slow job warnings</h2>
+<p>Write one warning per worker heartbeat when at least three jobs exceed the configured slow threshold. Only the count appears in the log.</p>
+<pre>config :kiqside, plugins: [{KiqsidePlugins.SlowWarning, minimum: 3}]</pre>
+<a href="plugins/slow_warning.ex" download>Download slow_warning.ex ↓</a>
+</article>
+</section>
+<section><h2>Contribute a plugin</h2><p>Open a <a href="https://github.com/alekpopovic/kiqside/pulls">pull request</a> with source, a supervision test, an example configuration and a description of the data your plugin accesses. Catalog updates go through code review.</p></section>
+</main></body></html>
