@@ -32,7 +32,8 @@ defmodule Mix.Tasks.Kiqside.Console do
 
   defp execute(cmd, args) do
     if cmd not in ~w(retry cancel pause resume) or
-         Mix.shell().yes?("Confirm #{cmd} #{Enum.join(args)}?"), do: Kiqside.CLI.run(cmd, args)
+         Mix.shell().yes?("Confirm #{cmd} #{Enum.join(args)}?"),
+       do: Kiqside.CLI.run(cmd, args)
   rescue
     e in Mix.Error -> Mix.shell().error(e.message)
   end

@@ -31,7 +31,8 @@ defmodule Kiqside.Retry do
               :dependency_expired,
               :compensation_blocked,
               :missing_result
-            ], do: Atom.to_string(reason)
+            ],
+       do: Atom.to_string(reason)
 
   defp category({:invalid_return, _}), do: "invalid_return"
   defp category(_), do: "worker_error"
