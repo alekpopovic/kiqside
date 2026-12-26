@@ -16,7 +16,7 @@ jobs:
       KIQ_TEST_PG: postgres://postgres:local_test@127.0.0.1:5432/postgres
       REDIS_URL: redis://127.0.0.1:16481
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
         with:
           elixir-version: '1.19'
@@ -29,6 +29,8 @@ jobs:
       - run: redis-server --daemonize yes --port 16481 && mix run --no-start bench/faults.exs
       - run: mix run --no-start bench/portable.exs
       - run: mix run --no-start bench/pg_recovery.exs
+      - run: bash bench/replica_lag.sh
+      - run: bash bench/postgres_crash.sh
       - name: Compile as a consumer without optional dependencies
         run: |
           mkdir -p /tmp/minimal

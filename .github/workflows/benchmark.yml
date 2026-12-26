@@ -17,7 +17,7 @@ jobs:
       REDIS_URL: redis://127.0.0.1:6379
       REPORT_DIR: .
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: erlef/setup-beam@v1
@@ -27,9 +27,9 @@ jobs:
       - run: mix deps.get
       - shell: bash
         run: |
-          # Last v6 dashboard revision, kept fixed across v7 changes.
-          bash scripts/compare.sh 839ee09f7bb22ec720f4662f1cad0256848b4cce 10000 | tee load.txt
-      - uses: actions/upload-artifact@v4
+          # Last v7 revision, kept fixed across v8 changes.
+          bash scripts/compare.sh a5fedc61482bb39be074a59882f3f14cb05c69ba 10000 | tee load.txt
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: load
