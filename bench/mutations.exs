@@ -109,3 +109,29 @@ for {from, to, kind} <- [
 end
 
 IO.puts("Killed 4 additional retry boundary mutants")
+
+# Ensure backoff policy tests distinguish caps, linear growth and jitter bounds.
+for {source, replacement, suffix, mode, expected} <- [
+      {"min((n + 1) * base, cap)", "max((n + 1) * base, cap)", "Cap", :linear, 10},
+      {"(n + 1) * base", "n * base", "Linear", :linear, 6},
+      {"do: base", "do: base + 1", "Fixed", :fixed, 2},
+      {":rand.uniform(", "10 + :rand.uniform(", "Jitter", :full_jitter, :bounded}
+    ] do
+  module = Module.concat([PolicyMutant, suffix])
+  code = File.read!("lib/kiqside/execution/backoff.ex")
+  true = String.contains?(code, source)
+
+  code
+  |> String.replace("defmodule Kiqside.Backoff", "defmodule #{inspect(module)}")
+  |> String.replace(source, replacement)
+  |> Code.compile_string()
+
+  Application.put_env(:kiqside, :retry_delays, %{ZeroDelay => {mode, 2, 10}})
+  job = %{worker: ZeroDelay, retry_count: if(suffix == "Cap", do: 10, else: 2)}
+  correct = fn value -> if expected == :bounded, do: value in 1..10, else: value == expected end
+  true = correct.(Kiqside.Backoff.delay(job, nil))
+  false = correct.(module.delay(job, nil))
+end
+
+Application.delete_env(:kiqside, :retry_delays)
+IO.puts("Killed 4 backoff policy mutants")
