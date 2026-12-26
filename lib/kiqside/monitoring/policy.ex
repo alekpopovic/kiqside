@@ -67,7 +67,8 @@ defmodule Kiqside.Policy do
       |> max(low)
       |> min(high)
 
-    if next != current, do: Kiqside.scale(name, next)
+    if next != current and is_nil(Kiqside.Runtime.get("capacity:" <> name)),
+      do: Kiqside.scale(name, next)
   end
 
   defp adapt(_, _), do: :ok

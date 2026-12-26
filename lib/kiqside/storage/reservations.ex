@@ -9,7 +9,9 @@ defmodule Kiqside.Storage.Reservations do
   local controls=redis.call("HGET",ARGV[#ARGV].."meta","controls")
   local suspended=controls and cjson.decode(controls).suspended
   """
-  @reserve Adapter.script(@guard <> "if suspended then return nil end\n" <> @claim)
+  @reserve Adapter.script(
+             @guard <> "local batch_time=nil\n" <> "if suspended then return nil end\n" <> @claim
+           )
   def reserve(queues) do
     token = Base.url_encode64(:crypto.strong_rand_bytes(18))
 
@@ -59,7 +61,8 @@ defmodule Kiqside.Storage.Reservations do
   @many Adapter.script("""
         #{@guard}
         if suspended then return {} end
-        local function claim(ARGV)
+        local batch_time=redis.call('TIME')
+        local function claim(ARGV, batch_time)
         #{@claim}
         end
         local count=tonumber(table.remove(ARGV,1))
@@ -67,7 +70,7 @@ defmodule Kiqside.Storage.Reservations do
         local rows={}
         for i=1,count do
           ARGV[1]=seed..':'..i
-          local row=claim(ARGV)
+          local row=claim(ARGV,batch_time)
           if not row then break end
           rows[i]=row
         end

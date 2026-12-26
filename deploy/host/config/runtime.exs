@@ -58,6 +58,8 @@ config :kiqside,
   outbox_repo: KiqsideHost.Repo,
   redis_url: System.fetch_env!("REDIS_URL"),
   queues: [default: String.to_integer(System.get_env("KIQSIDE_CONCURRENCY", "8"))],
+  batch_size: String.to_integer(System.get_env("KIQSIDE_BATCH_SIZE", "1")),
+  adaptive_batch: true,
   workers: [KiqsideHost.Probe],
   require_workers: true
 
@@ -83,4 +85,15 @@ if System.get_env("KIQSIDE_OBSERVABILITY") == "true" do
   config :kiqside_host, logs: true
 else
   config :opentelemetry, traces_exporter: :none
+end
+
+if maximum = System.get_env("KIQSIDE_MAX_PROCESSORS") |> then(&if(&1 == "", do: nil, else: &1)) do
+  low = String.to_integer(System.get_env("KIQSIDE_CONCURRENCY", "8"))
+  high = String.to_integer(maximum)
+  true = low <= high and high <= 100
+
+  config :kiqside,
+    adaptive: %{"default" => {low, high}},
+    balance_nodes: true,
+    scale_wait_seconds: 5
 end
