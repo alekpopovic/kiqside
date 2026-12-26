@@ -39,7 +39,10 @@ if ARGV[2]~="schedule" then
     redis.call("SET",KEYS[5]..j.id,ARGV[2],"EX",ttl)
     if ARGV[2]=="ack" and ARGV[3]~="" then redis.call("SET",prefix.."value:"..j.id,ARGV[3],"EX",ttl) end
     if not batch and ARGV[2]=="ack" then redis.call("HDEL",prefix.."meta","cursor:"..j.id,"pause:"..j.id,"redrive:"..j.id) end
-    release(prefix,j.id)
+    if batch then
+      table.insert(batch.parents,j.id)
+      table.insert(batch.child_keys,prefix.."children:"..j.id)
+    else release(prefix,j.id) end
   end
 end
 if ARGV[2]=='dead' then

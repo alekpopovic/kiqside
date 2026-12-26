@@ -110,16 +110,20 @@ defmodule Kiqside.Storage.Reservations do
         local prefix=ARGV[#ARGV]
         local tokens={}
         for i=4,#ARGV-1,2 do table.insert(tokens,ARGV[i]) end
-        local batch={seen={}, entries={}, meta={}, done={},
+        local batch={seen={}, entries={}, meta={}, done={}, parents={}, child_keys={},
           payloads=redis.call("HMGET",KEYS[1],unpack(tokens)),
           scores=redis.call("ZMSCORE",KEYS[2],unpack(tokens)),
           slots=redis.call("HMGET",prefix.."owners",unpack(tokens))}
+        #{File.read!(hd(@external_resource))}
         local function ack(ARGV, batch_time, idx)
-        #{File.read!(hd(@external_resource)) <> @body}
+        #{@body}
         end
         local rows={}
         for i=4,#ARGV-1,2 do
           rows[#rows+1]=ack({ARGV[i],'ack','',0,ARGV[1],ARGV[2],ARGV[i+1],ARGV[3],ARGV[#ARGV]},batch_time,#rows+1)
+        end
+        if #batch.parents>0 and redis.call("EXISTS",unpack(batch.child_keys))>0 then
+          for _,id in ipairs(batch.parents) do release(prefix,id) end
         end
         if #batch.entries>0 then
           redis.call("LPUSH",prefix.."history",unpack(batch.entries))
