@@ -22,10 +22,25 @@ defmodule Kiqside.Retry do
   defp schedule(job, delay),
     do: {:schedule, %{job | scheduled_at: System.system_time(:millisecond) / 1000 + delay}}
 
+  defp category(reason)
+       when reason in [
+              :timeout,
+              :workflow_timeout,
+              :dependency_failed,
+              :dependency_cancelled,
+              :dependency_expired,
+              :compensation_blocked,
+              :missing_result
+            ], do: Atom.to_string(reason)
+
+  defp category({:invalid_return, _}), do: "invalid_return"
+  defp category(_), do: "worker_error"
+
   defp failed(job, reason),
     do: %{
       job
-      | failed_at: System.system_time(:second),
+      | error_category: category(reason),
+        failed_at: System.system_time(:second),
         last_error: inspect(reason, limit: 20, printable_limit: 500)
     }
 

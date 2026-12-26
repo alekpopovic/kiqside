@@ -20,6 +20,7 @@ defmodule Kiqside.Job do
     :match_result,
     :retain_until,
     :last_error,
+    :error_category,
     version: 1,
     pass_results: false,
     condition: "success",

@@ -23,12 +23,16 @@ defmodule Kiqside.History do
     data
     |> Map.take(~w(id worker queue depends_on workflow_id workflow_step))
     |> Map.merge(%{
+      "category" => category(outcome),
       "status" => status,
       "attempt" => data["retry_count"],
       "at" => Integer.to_string(System.system_time(:second)),
       "duration_us" => us
     })
   end
+
+  defp category({:dead, raw}), do: Jason.decode!(raw)["error_category"]
+  defp category(_), do: nil
 
   defp redis(n) do
     with {:ok, rows} <- Adapter.command(["LRANGE", Config.key("history"), 0, n - 1]),

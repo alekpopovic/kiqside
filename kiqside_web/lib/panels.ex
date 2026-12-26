@@ -12,6 +12,17 @@ defmodule Kiqside.Web.Panels do
     end)
   end
 
+  def slowest(rows) do
+    rows
+    |> Enum.group_by(& &1["worker"])
+    |> Enum.map(fn {worker, events} ->
+      {worker, Kiqside.Insights.summarize(events).percentiles[95],
+       Enum.count(events, &(&1["status"] == "dead"))}
+    end)
+    |> Enum.sort_by(&elem(&1, 1), :desc)
+    |> Enum.take(10)
+  end
+
   def overview(assigns) do
     assigns = assign(assigns, :summary, Kiqside.Insights.summarize(assigns.rows))
 
@@ -52,6 +63,33 @@ defmodule Kiqside.Web.Panels do
           </tr>
         </tbody>
       </table>
+      <h2>Slowest workers</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Worker</th>
+            <th>P95</th>
+            <th>Failed</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr :for={{w, p, d} <- slowest(@rows)}>
+            <td>{w}</td>
+            <td>{p} μs</td>
+            <td>{d}</td>
+          </tr>
+        </tbody>
+      </table>
+      <h2>Failure categories</h2>
+      <p :for={
+        {category, n} <-
+          Enum.frequencies_by(
+            Enum.filter(@rows, &(&1["status"] == "dead")),
+            &(&1["category"] || "unclassified")
+          )
+      }>
+        {category} · {n}
+      </p>
       <h2>Active workers</h2>
       <p :for={{worker, n} <- Enum.frequencies_by(@snapshot.active, & &1["worker"])}>
         {worker} · {n} running
