@@ -252,6 +252,7 @@ defmodule KiqsideHost.Application do
         )
 
         :ok = KiqsideHost.Accounts.migrate()
+        KiqsideHost.Drafts.migrate()
         :ok = Kiqside.Storage.Schema.migrate(Repo)
         :ok = Kiqside.Outbox.upgrade(Repo)
       end)

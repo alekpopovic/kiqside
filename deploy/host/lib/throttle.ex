@@ -38,6 +38,8 @@ defmodule KiqsideHost.Throttle do
   end
 
   def handle_info(:cleanup, state) do
+    KiqsideHost.Repo.query!("DELETE FROM kiqside_drafts WHERE expires<=now()")
+
     KiqsideHost.Repo.query(
       "DELETE FROM kiqside_limits WHERE minute<floor(extract(epoch from now())/60)-1"
     )

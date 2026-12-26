@@ -66,7 +66,11 @@ config :kiqside,
   require_workers: true
 
 config :kiqside_web, pubsub: KiqsideHost.PubSub, authorize: {KiqsideHost.Access, :allowed?}
-config :kiqside_web, accounts: KiqsideHost.Accounts, editor_workers: [KiqsideHost.Probe]
+
+config :kiqside_web,
+  drafts: KiqsideHost.Drafts,
+  accounts: KiqsideHost.Accounts,
+  editor_workers: [KiqsideHost.Probe]
 
 keys =
   case System.get_env("KIQSIDE_API_KEYS") do

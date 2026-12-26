@@ -73,7 +73,10 @@ defmodule Kiqside.Web.Feed do
 
   def draft(actor, value) do
     if is_binary(actor) and Process.whereis(__MODULE__) != nil do
-      GenServer.call(__MODULE__, {:draft, {Kiqside.Tenant.current(), actor}, value})
+      case Application.get_env(:kiqside_web, :drafts) do
+        nil -> GenServer.call(__MODULE__, {:draft, {Kiqside.Tenant.current(), actor}, value})
+        store -> store.draft(actor, value)
+      end
     end
   end
 
