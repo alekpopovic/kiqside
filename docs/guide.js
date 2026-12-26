@@ -61,7 +61,7 @@ function compareRuns() {
     cpu: row => row.redis_cpu_percent
   }[el('metric').value];
   const max = Math.max(...window.benchmarks.map(read));
-  const names = ['Original', 'Batched ACKs', 'Both · 1', 'Both · 2', 'Both · 3', 'Both · 4'];
+  const names = ['Original', 'Batched ACKs', 'Both · 1', 'Both · 2', 'Both · 3', 'Both · 4', 'Bulk · 1', 'Bulk · 2', 'Bulk · 3'];
   el('bars').replaceChildren(...window.benchmarks.map((row, index) => {
     const item = document.createElement('li');
     const link = document.createElement('a');

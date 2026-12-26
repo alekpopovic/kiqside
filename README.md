@@ -181,7 +181,7 @@ before restarting. Old payloads receive the new field defaults on decode.
 
 ## Performance
 
-[Compare six runs in the interactive benchmark explorer](https://www.alekpopovic.com/kiqside/guide.html#runs). In a separate burst of 15,000 jobs, batching reduced Redis commands per job from 21.21 to 5.71–5.75. The four final runs delivered 6,996–7,899 jobs/s on shared hardware.
+[Compare nine runs in the interactive benchmark explorer](https://www.alekpopovic.com/kiqside/guide.html#runs). In a separate burst of 15,000 jobs, batching reduced Redis commands per job from 21.21 to 5.71–5.75. Batching producer writes brought this to 2.77–3.01 across three further runs with competing CPU load.
 
 ![Redis queue wait for paced and bulk submissions](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/latency.svg)
 

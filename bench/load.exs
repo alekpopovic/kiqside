@@ -56,6 +56,8 @@ info = fn ->
   )
 end
 
+{initial_reductions, _} = :erlang.statistics(:reductions)
+{initial_gc, initial_words, _} = :erlang.statistics(:garbage_collection)
 initial = info.()
 start = System.monotonic_time(:microsecond)
 
@@ -116,6 +118,8 @@ Process.exit(observer, :kill)
 total = System.monotonic_time(:microsecond) - start
 
 final = info.()
+{reductions, _} = :erlang.statistics(:reductions)
+{gc, words, _} = :erlang.statistics(:garbage_collection)
 sorted = Enum.sort(latencies)
 
 report = %{
@@ -128,6 +132,10 @@ report = %{
       {p, Enum.at(sorted, ceil(count * p / 100) - 1)}
     end),
   beam_bytes: :erlang.memory(:total),
+  beam_schedulers: System.schedulers_online(),
+  reductions_per_job: (reductions - initial_reductions) / count,
+  garbage_collections: gc - initial_gc,
+  reclaimed_words: words - initial_words,
   redis_bytes: final["used_memory"],
   redis_commands_per_job:
     (final["total_commands_processed"] - initial["total_commands_processed"]) / count,

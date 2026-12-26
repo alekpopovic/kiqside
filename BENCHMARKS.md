@@ -4,10 +4,12 @@
 
 The same 15,000-job burst used 21.21 commands per job before batching, 12.49 with batched acknowledgements and 5.71–5.75 with batched reservations. The four runs of b9fa6d9 completed 6,996–7,899 jobs/s on a shared Intel i5-8265U with three BEAM schedulers. The initial run reached 8,084 jobs/s. Lower command volume did not establish higher throughput. [Raw samples](https://github.com/alekpopovic/kiqside/blob/main/docs/benchmarks.js) include P95, P99, CPU and memory.
 
-Run against an isolated Redis with 32 workers and 32 slots per batch. INFO counters include other clients. The eight-command budget only applies to unpaced bursts on an unrestricted queue.
+Batching producer writes in 4cb7e30 reduced this further to 2.77–3.01 commands/job in three runs on the same shared machine. With endurance tests competing for CPU these runs completed 4,727–5,636 jobs/s with P95 queue wait of 2.11–2.55 s. Use the [interactive comparison](https://www.alekpopovic.com/kiqside/guide.html#runs) for each sample. New JSON reports also include VM-wide reductions/job, garbage collections, reclaimed words and online schedulers.
+
+Run against an isolated Redis with 32 workers and 32 slots per batch. INFO counters include other clients. The four-command budget only applies to unpaced bursts on an unrestricted queue.
 
 ```sh
-WORKERS=32 BATCH_SIZE=32 MAX_COMMANDS_PER_JOB=8 MIX_ENV=test mix run --no-start bench/load.exs 15000
+WORKERS=32 BATCH_SIZE=32 MAX_COMMANDS_PER_JOB=4 MIX_ENV=test mix run --no-start bench/load.exs 15000
 ```
 
 For extended verification, run `bash scripts/endurance.sh week` and `bash scripts/endurance.sh stress` separately with stdout redirected to individual logs. These start disposable Redis servers for seven days and 100 million jobs respectively. Check both logs with `python3 scripts/endurance-report.py week.log stress.log`. Only a final verified count and a drained queue pass.

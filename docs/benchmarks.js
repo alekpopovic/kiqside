@@ -112,5 +112,62 @@ window.benchmarks = [
     "total_ms": 2119.597,
     "jobs_per_second": 7077,
     "revision": "b9fa6d9"
+  },
+  {
+    "workers": "32",
+    "batch_size": "32",
+    "jobs": 15000,
+    "rate": 0,
+    "queue_latency_us": {
+      "50": 1341424,
+      "95": 2108706,
+      "99": 2172360
+    },
+    "beam_bytes": 86251712,
+    "redis_bytes": 5015664.0,
+    "redis_commands_per_job": 2.768133333333333,
+    "redis_cpu_percent": 54.05326191964005,
+    "enqueue_ms": 483.78,
+    "total_ms": 2661.301,
+    "jobs_per_second": 5636,
+    "revision": "4cb7e30"
+  },
+  {
+    "workers": "32",
+    "batch_size": "32",
+    "jobs": 15000,
+    "rate": 0,
+    "queue_latency_us": {
+      "50": 1593104,
+      "95": 2551762,
+      "99": 2622976
+    },
+    "beam_bytes": 86243120,
+    "redis_bytes": 7829152.0,
+    "redis_commands_per_job": 3.0007333333333333,
+    "redis_cpu_percent": 47.92513449529877,
+    "enqueue_ms": 520.822,
+    "total_ms": 3173.531,
+    "jobs_per_second": 4727,
+    "revision": "4cb7e30"
+  },
+  {
+    "workers": "32",
+    "batch_size": "32",
+    "jobs": 15000,
+    "rate": 0,
+    "queue_latency_us": {
+      "50": 1371153,
+      "95": 2386915,
+      "99": 2447300
+    },
+    "beam_bytes": 86614272,
+    "redis_bytes": 10903504.0,
+    "redis_commands_per_job": 2.8258666666666667,
+    "redis_cpu_percent": 51.928176546498776,
+    "enqueue_ms": 493.277,
+    "total_ms": 2950.067,
+    "jobs_per_second": 5085,
+    "revision": "4cb7e30"
   }
 ];

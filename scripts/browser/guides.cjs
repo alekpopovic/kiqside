@@ -15,7 +15,7 @@ const {pathToFileURL} = require("node:url");
       }
       for (const metric of ["commands","throughput","wait","cpu"]) {
         await page.selectOption("#metric",metric);
-        assert.equal(await page.locator("#bars li").count(),6);
+        assert.equal(await page.locator("#bars li").count(),9);
         assert(!/NaN|undefined/.test(await page.textContent("#bars")));
       }
       await page.emulateMedia({colorScheme:"dark"});
