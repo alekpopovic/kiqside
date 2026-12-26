@@ -25,16 +25,28 @@ defmodule Kiqside.Queues do
   @external_resource Path.expand("../../priv/lua/stats.lua", __DIR__)
   @stats Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
   def stats do
+    with {:ok, rows} <- snapshot([]), do: {:ok, parse(rows)}
+  end
+
+  def metrics do
+    with {:ok, [rows, counts]} <- snapshot(["metrics"]), do: {:ok, parse(rows), counts}
+  end
+
+  defp snapshot(args) do
     names = Config.queues()
     keys = ~w(active schedule dead paused) ++ Enum.map(names, &"queue:#{&1}")
 
-    with {:ok, [active, scheduled, dead | rows]} <- Adapter.eval(@stats, keys, []) do
-      queues =
-        Enum.zip_with(names, rows, fn name, [count, paused, age] ->
-          %{name: name, head_age: age, size: count, paused: paused == 1}
-        end)
+    Adapter.eval(@stats, keys, args)
+  end
 
-      {:ok, %{active: active, scheduled: scheduled, dead: dead, queues: queues}}
-    end
+  defp parse([active, scheduled, dead | rows]) do
+    names = Config.queues()
+
+    queues =
+      Enum.zip_with(names, rows, fn name, [count, paused, age] ->
+        %{name: name, head_age: age, size: count, paused: paused == 1}
+      end)
+
+    %{active: active, scheduled: scheduled, dead: dead, queues: queues}
   end
 end

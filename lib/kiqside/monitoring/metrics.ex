@@ -1,21 +1,15 @@
 defmodule Kiqside.Metrics do
   @moduledoc "Prometheus text exposition for a host-managed metrics endpoint."
-  alias Kiqside.Config
-  alias Kiqside.Storage.Adapter
+  defp snapshot(Kiqside.Storage.RedisBackend), do: Kiqside.Queues.metrics()
 
-  defp counts do
-    case Kiqside.Storage.backend() do
-      Kiqside.Storage.RedisBackend ->
-        Adapter.command(["HMGET", Config.key("counts"), "ack", "dead", "schedule"])
-
-      module ->
-        module.counts()
-    end
+  defp snapshot(module) do
+    with {:ok, stats} <- module.stats(),
+         {:ok, values} <- module.counts(),
+         do: {:ok, stats, values}
   end
 
   def prometheus do
-    with {:ok, stats} <- Kiqside.stats(),
-         {:ok, values} <- counts() do
+    with {:ok, stats, values} <- snapshot(Kiqside.Storage.backend()) do
       gauges = for key <- [:active, :scheduled, :dead], do: "kiqside_#{key} #{stats[key]}\n"
 
       queues =
