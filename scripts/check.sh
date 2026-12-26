@@ -30,4 +30,5 @@ if [[ ${1:-} == --integration || ${1:-} == --host-integration ]]; then
   mix run --no-start examples/postgres.exs
   helm lint deploy/kiqside --set image=example/worker:6
   docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/rules:ro" prom/prometheus:v3.5.0 check config /rules/prometheus.yml
+  docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/rules:ro" prom/prometheus:v3.5.0 test rules /rules/rules.test.yml
 fi

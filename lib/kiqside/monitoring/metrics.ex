@@ -49,7 +49,7 @@ defmodule Kiqside.Metrics do
       queues =
         for q <- stats.queues,
             do:
-              "kiqside_pending{queue=#{Jason.encode!(q.name)}} #{q.size}\nkiqside_head_age_seconds{queue=#{Jason.encode!(q.name)}} #{q.head_age}\n"
+              "kiqside_pending{queue=#{Jason.encode!(q.name)}} #{q.size}\nkiqside_head_age_seconds{queue=#{Jason.encode!(q.name)}} #{q.head_age}\nkiqside_paused{queue=#{Jason.encode!(q.name)}} #{if q.paused, do: 1, else: 0}\n"
 
       counters =
         Enum.zip_with(~w(ack dead schedule), values, fn label, v ->

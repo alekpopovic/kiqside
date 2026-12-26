@@ -76,3 +76,20 @@ groups:
         expr: histogram_quantile(0.99, sum by (namespace, tenant, queue, le) (rate(kiqside_wait_seconds_bucket[5m])))
       - record: kiqside_wait_p999_seconds
         expr: histogram_quantile(0.999, sum by (namespace, tenant, queue, le) (rate(kiqside_wait_seconds_bucket[5m])))
+      - alert: KiqsideQueueStalled
+        expr: |
+          (kiqside_queue_depth > 0
+            and max by (namespace, tenant, queue) (kiqside_head_age_seconds) > 120
+            and max by (namespace, tenant, queue) (kiqside_paused) == 0)
+          unless sum by (namespace, tenant, queue) (increase(kiqside_execution_seconds_count[5m])) > 0
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "No completions on unpaused queue {{ $labels.queue }} with waiting jobs"}
+      - alert: KiqsideAbnormalWait
+        expr: |
+          kiqside_wait_p95_seconds > 2
+          and kiqside_wait_p95_seconds > 3 * avg_over_time(kiqside_wait_p95_seconds[1h] offset 5m)
+          and count_over_time(kiqside_wait_p95_seconds[1h] offset 5m) >= 60
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "P95 wait above three times the recent average on {{ $labels.queue }}"}
