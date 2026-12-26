@@ -36,6 +36,7 @@ bash scripts/build-release.sh
 export KIQSIDE_IMAGE=kiqside-host:$(sed -n 's/^ *version: "\([^"]*\)",$/\1/p' mix.exs)
 docker compose up --no-build --wait --wait-timeout 120 -d
 bash scripts/compose-smoke.sh
+bash scripts/restart-stack.sh
 (
   cd scripts/browser
   npm ci --ignore-scripts --no-audit
