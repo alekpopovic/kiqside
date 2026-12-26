@@ -1,0 +1,8 @@
+[Unit]
+Description=Rotate managed Kiqside API key %i
+[Service]
+Type=oneshot
+WorkingDirectory=%h/kiqside
+EnvironmentFile=-%h/.config/kiqside/rotation.env
+ExecStart=/bin/bash scripts/rotate-key.sh %i
+UMask=0077

@@ -234,3 +234,9 @@ To combine CPU and queue depth, expose the recorded `kiqside_queue_depth` throug
 ## Managed passkeys
 
 Set KIQSIDE_PASSKEY_ORIGIN to the exact external HTTPS origin (or http://localhost:4000 for local testing), without a path or trailing slash. Use a dedicated host. At /login, enter a managed account's credentials including any configured second factor and choose Register passkey. Enrollment replaces the previous credential. Sign in with a discoverable ES256 credential and device verification. Static and OIDC users continue to use their existing sign-in methods. Resetting the managed password, re-enrolling MFA or deleting the account invalidates its passkey. The original password and MFA path remains available. Leave the origin unset to disable passkeys.
+
+## Scheduled key rotation
+
+Provision a dedicated managed key with a 30-day lifetime in Users. Run `bash scripts/rotate-key.sh NAME` to replace it once. The old token stops working immediately. Consumers must reopen the private file at `~/.config/kiqside/keys/NAME` after replacement and retry a request that overlaps rotation. If interrupted, rerun the command to finish publishing the pending token.
+
+For opt-in weekly rotation, copy the two kiqside-rotate@ units from deploy/systemd to ~/.config/systemd/user, check the working directory and Compose environment, run `systemctl --user daemon-reload` and enable `systemctl --user enable --now kiqside-rotate@NAME.timer`. The script preserves the existing role and refuses to revive an expired or revoked key. The default checkout is ~/kiqside. Only configure the timer for consumers that can reload the credential.

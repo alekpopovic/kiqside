@@ -5,6 +5,21 @@ defmodule DraftsTest do
   use ExUnit.Case
   alias KiqsideHost.{Drafts, Repo}
 
+  test "rotation keeps the role and rejects the old key" do
+    start_supervised!(Repo)
+    alias KiqsideHost.Accounts
+    Accounts.migrate()
+    name="rot#{System.unique_integer([:positive])}"
+    old=Base.encode16(:crypto.strong_rand_bytes(32))
+    new=Base.encode16(:crypto.strong_rand_bytes(32))
+    assert :inactive=Accounts.rotate(name,new)
+    assert "API key saved"=Accounts.change(%{"action"=>"key","name"=>name,"token"=>old,"role"=>"viewer"})
+    assert :ok=Accounts.rotate(name,new)
+    assert nil==Accounts.key(old)
+    assert {^name,^new,"viewer"}=Accounts.key(new)
+    Accounts.change(%{"action"=>"drop","name"=>name})
+  end
+
   test "drafts survive a new client and remain scoped to the actor and tenant" do
     start_supervised!(Repo)
     Drafts.migrate()

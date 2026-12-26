@@ -43,6 +43,17 @@ defmodule KiqsideHost.Accounts do
 
   def user(_), do: nil
 
+  @doc "Replace an active managed credential while preserving its name and role."
+  def rotate(name, token) when is_binary(name) and byte_size(token) == 64 do
+    case Repo.query!(
+           "UPDATE kiqside_keys SET digest=$2,expires=now()+interval '30 days' WHERE name=$1 AND (expires IS NULL OR expires>now())",
+           [name, :crypto.hash(:sha256, token)]
+         ).num_rows do
+      1 -> :ok
+      0 -> :inactive
+    end
+  end
+
   def key(token) do
     if Process.whereis(Repo) do
       case Repo.query!(
