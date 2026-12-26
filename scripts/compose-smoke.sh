@@ -27,7 +27,12 @@ echo "Outbox job $id completed"
 
 grafana="http://127.0.0.1:${GRAFANA_PORT:-3000}"
 grafana_creds="admin:${GRAFANA_PASSWORD:-local-example-only}"
-curl -fsS -u "$grafana_creds" "$grafana/api/dashboards/uid/kiqside-queues" -o /dev/null
+# The health endpoint can be ready while provisioning is still running.
+for i in {1..45}; do
+  if curl -fs -u "$grafana_creds" "$grafana/api/dashboards/uid/kiqside-queues" -o /dev/null; then break; fi
+  if ((i == 45)); then echo "Grafana did not provision the dashboard" >&2; exit 1; fi
+  sleep 1
+done
 # Allow two scrape intervals after the worker is recreated.
 for i in {1..35}; do
   if curl -fsS -u "$grafana_creds" -G \
