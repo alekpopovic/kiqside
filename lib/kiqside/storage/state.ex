@@ -337,14 +337,7 @@ defmodule Kiqside.Storage.State do
   defp replay(s, r) do
     case Job.decode(r["raw"]) do
       {:ok, j} ->
-        job = %{
-          j
-          | retry_count: 0,
-            failed_at: nil,
-            started_at: nil,
-            scheduled_at: nil,
-            last_error: nil
-        }
+        job = Kiqside.Queues.replay(j)
 
         {{:ok, 1},
          %{

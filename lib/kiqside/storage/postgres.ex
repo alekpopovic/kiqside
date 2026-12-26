@@ -290,14 +290,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
            ) do
         [[raw]] ->
           with {:ok, j} <- Job.decode(raw) do
-            next = %{
-              j
-              | retry_count: 0,
-                failed_at: nil,
-                last_error: nil,
-                started_at: nil,
-                scheduled_at: nil
-            }
+            next = Kiqside.Queues.replay(j)
 
             query("DELETE FROM kiqside_results WHERE ns=$1 AND id=$2", [id])
             update(id, "ready", Codec.encode!(next), 0)

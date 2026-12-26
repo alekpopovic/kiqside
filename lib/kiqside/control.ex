@@ -31,14 +31,7 @@ defmodule Kiqside.Control do
   def retry_dead(id) when is_binary(id) do
     with {:ok, raw} <- indexed(id),
          {:ok, job} <- Job.decode(raw) do
-      updated = %{
-        job
-        | retry_count: 0,
-          last_error: nil,
-          failed_at: nil,
-          started_at: nil,
-          scheduled_at: nil
-      }
+      updated = Kiqside.Queues.replay(job)
 
       Adapter.eval(@replay, ["dead", "queue:#{job.queue}", "result:#{id}"], [
         raw,

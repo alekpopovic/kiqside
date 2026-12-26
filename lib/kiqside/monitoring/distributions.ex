@@ -15,7 +15,11 @@ defmodule Kiqside.Distributions do
         sample(
           "wait",
           j.queue,
-          max(0, System.system_time(:millisecond) - (j.enqueued_ms || j.created_at * 1000))
+          max(
+            0,
+            System.system_time(:millisecond) -
+              Kiqside.Queues.ready_ms(j.created_at, j.enqueued_ms, j.scheduled_at)
+          )
         )
 
       e when e in [:stop, :dead, :reschedule] ->
