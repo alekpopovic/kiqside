@@ -144,3 +144,7 @@ Run `bash bench/concurrency.sh` with Docker and Mix. Each burst starts a fresh R
 | 2000 | 5,400 | 1,927 ms | 1,962 ms | 2.77 |
 
 [Raw samples](https://www.alekpopovic.com/kiqside/concurrency.json) for the RC5 development cycle used a shared i5-8265U, three online BEAM schedulers, batch size 32 and 15,000 jobs containing a sequence number and submission timestamp. Each row is one burst with ongoing soak tests on the same host. Repeat with the target production payload and sustained arrival rate before choosing a pool size.
+
+## Single consumer storage comparison
+
+With disposable REDIS_URL and KIQ_TEST_PG databases, run `MIX_ENV=test mix run --no-start bench/stores.exs`. The [sample](https://www.alekpopovic.com/kiqside/stores.json) measures one batch of 1,000 identical empty jobs followed by sequential reservations and acknowledgements. Each adapter must preserve FIFO order and drain fully. Memory deltas and collections cover the entire VM. ETS is volatile and database durability settings affect these figures.

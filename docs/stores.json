@@ -1,0 +1,29 @@
+[
+  {
+    "backend": "RedisBackend",
+    "jobs": 1000,
+    "elapsed_us": 411906,
+    "jobs_per_second": 2428,
+    "beam_delta_bytes": 3422472,
+    "collections": 1232,
+    "reclaimed_words": 2401877
+  },
+  {
+    "backend": "ETS",
+    "jobs": 1000,
+    "elapsed_us": 104319,
+    "jobs_per_second": 9586,
+    "beam_delta_bytes": 4666904,
+    "collections": 183,
+    "reclaimed_words": 3111972
+  },
+  {
+    "backend": "Postgres",
+    "jobs": 1000,
+    "elapsed_us": 9606413,
+    "jobs_per_second": 104,
+    "beam_delta_bytes": -24653280,
+    "collections": 1011,
+    "reclaimed_words": 27947483
+  }
+]
