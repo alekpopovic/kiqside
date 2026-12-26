@@ -6,6 +6,15 @@ defmodule Kiqside.Flow do
   alias Kiqside.{Client, Storage, Workflow}
   alias Kiqside.Storage.Meta
 
+  @compile {:no_warn_undefined, Kiqside.Tracing}
+  defp traced(id, operation, previous, fun) do
+    if Kiqside.Tracing in Kiqside.Config.get(:middleware, []) do
+      Kiqside.Tracing.workflow(id, operation, previous, fun)
+    else
+      fun.()
+    end
+  end
+
   @type step :: {String.t(), module(), list(), keyword()}
   @type response :: {:ok, map()} | {:error, term()}
   @doc "Validate the full definition without submitting jobs or invoking workers."
@@ -85,8 +94,12 @@ defmodule Kiqside.Flow do
          {:ok, _} <- preview(steps) do
       nested = Enum.map(steps, &attach_parent(&1, job))
 
-      with {:ok, %{"id" => child}} = reply <-
-             start(nested, digest(:erlang.term_to_binary({id, parent, key}))) do
+      result =
+        traced(id, "child", flow["steps"], fn ->
+          start(nested, digest(:erlang.term_to_binary({id, parent, key})))
+        end)
+
+      with {:ok, %{"id" => child}} = reply <- result do
         event(id, "child", %{"name" => parent, "child_id" => child})
         reply
       end
@@ -106,9 +119,11 @@ defmodule Kiqside.Flow do
   def start(steps) do
     id = Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
 
-    with {:ok, rows} <- prepare(id, steps, %{}) do
-      submit(id, rows, 0)
-    end
+    traced(id, "start", [], fn ->
+      with {:ok, rows} <- prepare(id, steps, %{}) do
+        submit(id, rows, 0)
+      end
+    end)
   end
 
   @doc "Start once per tenant and request key. Reusing a key for different steps is rejected."
@@ -119,7 +134,7 @@ defmodule Kiqside.Flow do
 
     case get(id) do
       {:error, :not_found} ->
-        start_request(id, steps, fingerprint)
+        traced(id, "start", [], fn -> start_request(id, steps, fingerprint) end)
 
       result ->
         existing(result, fingerprint)
@@ -341,11 +356,14 @@ defmodule Kiqside.Flow do
 
   @spec append(binary(), pos_integer(), [step()]) :: response()
   def append(id, version, steps) do
-    with {:ok, f} <- get(id),
-         prior = Map.new(f["steps"], fn s -> {s["name"], %{id: s["id"]}} end),
-         {:ok, rows} <- prepare(id, steps, prior) do
-      submit(id, rows, version)
+    with {:ok, f} <- get(id) do
+      prior = Map.new(f["steps"], &{&1["name"], %{id: &1["id"]}})
+      traced(id, "append", f["steps"], fn -> append_steps(id, steps, prior, version) end)
     end
+  end
+
+  defp append_steps(id, steps, prior, version) do
+    with {:ok, rows} <- prepare(id, steps, prior), do: submit(id, rows, version)
   end
 
   @spec step_id(binary(), binary()) :: {:ok, binary()} | {:error, term()}
@@ -365,7 +383,7 @@ defmodule Kiqside.Flow do
          :ok <- replayable(f),
          {:ok, root} <- step_id(id, name),
          {:ok, steps, _} <- Enum.reduce_while(f["steps"], {:ok, [], %{}}, &fork(root, &1, &2)) do
-      start(Enum.reverse(steps))
+      traced(id, "replay", f["steps"], fn -> start(Enum.reverse(steps)) end)
     end
   end
 

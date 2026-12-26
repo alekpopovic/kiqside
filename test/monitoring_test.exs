@@ -43,6 +43,30 @@ defmodule MonitoringTest do
     refute Jason.encode!(Kiqside.Logs.data(:start, job, %{})) =~ "secret"
   end
 
+  test "workflow submission restores caller context even on failure" do
+    previous = Kiqside.Tracing.inject()
+
+    steps = [
+      %{
+        "raw" =>
+          Jason.encode!(%{
+            "trace_context" => %{
+              "traceparent" => "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+            }
+          })
+      }
+    ]
+
+    assert {:error, :busy} =
+             Kiqside.Tracing.workflow("id", "append", steps, fn -> {:error, :busy} end)
+
+    assert_raise RuntimeError, fn ->
+      Kiqside.Tracing.workflow("id", "child", steps, fn -> raise "test" end)
+    end
+
+    assert previous == Kiqside.Tracing.inject()
+  end
+
   test "W3C propagation restores the caller context" do
     trace = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
     job = %{Kiqside.Job.new(__MODULE__, []) | trace_context: %{"traceparent" => trace}}
