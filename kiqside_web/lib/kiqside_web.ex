@@ -50,6 +50,8 @@ defmodule Kiqside.Web do
      assign(socket,
        archive_hits: [],
        draft: [],
+       draft_key: nil,
+       simulation: [],
        timeline: [],
        selected: "",
        theme: theme,
@@ -72,6 +74,8 @@ defmodule Kiqside.Web do
         assign(socket,
           archive_hits: [],
           draft: [],
+          draft_key: nil,
+          simulation: [],
           timeline: [],
           selected: "",
           tenant: nil,
@@ -95,6 +99,18 @@ defmodule Kiqside.Web do
 
   defp load(socket) do
     view = socket.assigns[:view] || "overview"
+
+    socket =
+      if view == "workflows" and socket.assigns.draft == [] and
+           allowed?(socket, "workflow", socket.assigns.tenant) do
+        case Feed.draft(socket.assigns[:audit_actor], :read) do
+          {key, steps} -> assign(socket, draft: steps, draft_key: key)
+          nil -> socket
+        end
+      else
+        socket
+      end
+
     cron = if view in ~w(nodes cron), do: Kiqside.Runtime.entries(), else: []
 
     history =
@@ -171,6 +187,8 @@ defmodule Kiqside.Web do
          assign(socket,
            archive_hits: [],
            draft: [],
+           draft_key: nil,
+           simulation: [],
            timeline: [],
            selected: "",
            tenant: if(id != "", do: id),
@@ -251,7 +269,7 @@ defmodule Kiqside.Web do
   end
 
   def handle_event(action, params, socket)
-      when action in ~w(add-step undo-step launch timeline approve pause-flow resume-flow) do
+      when action in ~w(add-step undo-step simulate link-step launch timeline approve pause-flow resume-flow) do
     if allowed?(socket, "workflow", socket.assigns[:tenant]) do
       {:noreply, scoped(socket, fn -> edit(action, params, socket) end)}
     else
@@ -261,21 +279,55 @@ defmodule Kiqside.Web do
 
   def handle_event(_, _, socket), do: {:noreply, assign(socket, notice: "Invalid request")}
 
+  defp save_draft(socket, steps) do
+    key = Base.url_encode64(:crypto.strong_rand_bytes(24))
+    Feed.draft(socket.assigns[:audit_actor], if(steps != [], do: {key, steps}))
+    assign(socket, draft: steps, draft_key: key, simulation: [], notice: nil)
+  end
+
+  defp edit("simulate", %{"fail" => step}, socket) do
+    outcomes = if step == "", do: %{}, else: %{step => "dead"}
+
+    case Kiqside.Flow.simulate(socket.assigns.draft, outcomes) do
+      {:ok, plan} ->
+        assign(socket, simulation: plan, notice: "Simulation only · no jobs submitted")
+
+      _ ->
+        assign(socket, notice: "Invalid simulation")
+    end
+  end
+
+  defp edit("link-step", %{"parent" => parent, "child" => child}, socket) do
+    case Editor.link(socket.assigns.draft, parent, child) do
+      {:ok, steps} -> save_draft(socket, steps)
+      _ -> assign(socket, notice: "Drag an earlier step onto a later one")
+    end
+  end
+
   defp edit("add-step", params, socket) do
     case Editor.add(socket.assigns.draft, params) do
-      {:ok, steps} -> assign(socket, draft: steps, notice: nil)
+      {:ok, steps} -> save_draft(socket, steps)
       _ -> assign(socket, notice: "Check step name, worker, dependencies and JSON arguments")
     end
   end
 
   defp edit("undo-step", _, socket),
-    do: assign(socket, draft: Enum.drop(socket.assigns.draft, -1))
+    do: save_draft(socket, Enum.drop(socket.assigns.draft, -1))
 
   defp edit("launch", _, socket) do
-    case Kiqside.Flow.start(socket.assigns.draft) do
+    case Kiqside.Flow.start(socket.assigns.draft, socket.assigns.draft_key) do
       {:ok, %{"id" => id}} ->
+        Feed.draft(socket.assigns[:audit_actor], nil)
         Kiqside.Insights.audit("launch", id, "ok", socket.assigns[:audit_actor] || "operator")
-        assign(socket, draft: [], timeline: [], selected: id, notice: "Submitted #{id}")
+
+        assign(socket,
+          draft: [],
+          draft_key: nil,
+          simulation: [],
+          timeline: [],
+          selected: id,
+          notice: "Submitted #{id}"
+        )
 
       _ ->
         assign(socket, notice: "Submission failed. Check jobs before retrying.")
@@ -646,7 +698,13 @@ defmodule Kiqside.Web do
               </section>
             </div>
             <div :if={@view == "workflows"}>
-              <Editor.panel :if={@editor} draft={@draft} timeline={@timeline} selected={@selected} />
+              <Editor.panel
+                :if={@editor}
+                simulation={@simulation}
+                draft={@draft}
+                timeline={@timeline}
+                selected={@selected}
+              />
               <section>
                 <h2 id="workflows">Workflow archive</h2>
                 <form phx-submit="archive">

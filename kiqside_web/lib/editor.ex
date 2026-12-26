@@ -41,6 +41,23 @@ defmodule Kiqside.Web.Editor do
     |> elem(0)
   end
 
+  def link(steps, parent, child) do
+    names = Enum.map(steps, &elem(&1, 0))
+
+    if child in names and parent in Enum.take_while(names, &(&1 != child)) do
+      {:ok,
+       Enum.map(steps, fn
+         {^child, w, args, opts} ->
+           {child, w, args, Keyword.update(opts, :after, [parent], &Enum.uniq(&1 ++ [parent]))}
+
+         other ->
+           other
+       end)}
+    else
+      :error
+    end
+  end
+
   def panel(assigns) do
     ~H"""
     <section>
@@ -48,13 +65,29 @@ defmodule Kiqside.Web.Editor do
       <div :if={@draft != []} class="dag" aria-label="Execution stages">
         <div :for={{depth, rows} <- graph(@draft) |> Enum.group_by(&elem(&1, 2)) |> Enum.sort()}>
           <small>Stage {depth + 1}</small>
-          <article :for={{name, parents, _, condition} <- rows}>
+          <article :for={{name, parents, _, condition} <- rows} draggable="true" data-step={name}>
             <b>{name}</b>
             <br />{condition}
             <div :for={parent <- parents}>↳ {parent}</div>
           </article>
         </div>
       </div>
+      <form :if={length(@draft) > 1} id="link-step" phx-submit="link-step">
+        <label>
+          Parent<select name="parent"><option :for={{n, _, _, _} <- @draft}>{n}</option></select>
+        </label>
+        <label>
+          Child<select name="child"><option :for={{n, _, _, _} <- @draft}>{n}</option></select>
+        </label>
+        <button>Link steps</button><small>Or drag an earlier step onto a later one.</small>
+      </form>
+      <form :if={@draft != []} phx-submit="simulate">
+        <select aria-label="Assumed failure" name="fail">
+          <option value="">All succeed</option>
+          <option :for={{n, _, _, _} <- @draft} value={n}>Fail {n}</option>
+        </select><button>Simulate</button>
+      </form>
+      <p :for={row <- @simulation}>{row.step} · {row.action} · {row.status || "waiting"}</p>
       <ol>
         <li :for={{name, w, _, opts} <- @draft}>
           {Enum.join(opts[:after], " + ")} → <b>{name}</b> · {inspect(w)}

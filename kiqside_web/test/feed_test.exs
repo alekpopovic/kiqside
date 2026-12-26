@@ -9,6 +9,9 @@ defmodule FeedTest do
     Phoenix.PubSub.subscribe(FeedTest.Bus, "kiqside:refresh")
     ids = 1..20 |> Task.async_stream(fn _ -> Feed.fetch(:test, &make_ref/0) end) |> Enum.uniq()
     assert [{:ok, ref}] = ids
+    Feed.draft("alice", {ref, [:step]})
+    assert Feed.draft("alice", :read) == {ref, [:step]}
+    assert Feed.draft("bob", :read) == nil
     send(pid, :tick)
     assert_receive :refresh
     refute Feed.fetch(:test, &make_ref/0) == ref

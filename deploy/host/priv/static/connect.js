@@ -31,3 +31,21 @@ document.addEventListener('change', (event) => {
     try { localStorage.setItem('kiqside.theme', event.target.value); } catch {}
   }
 });
+
+document.addEventListener('dragstart', e => {
+  const item = e.target.closest('[data-step]');
+  if (item) e.dataTransfer.setData('application/x-step',item.dataset.step);
+});
+document.addEventListener('dragover', e => {
+  if (e.target.closest('[data-step]') && e.dataTransfer.types.includes('application/x-step')) e.preventDefault();
+});
+document.addEventListener('drop', e => {
+  const target = e.target.closest('[data-step]');
+  const parent = e.dataTransfer.getData('application/x-step');
+  const form = document.getElementById('link-step');
+  if (!target || !parent || !form) return;
+  e.preventDefault();
+  form.elements.parent.value = parent;
+  form.elements.child.value = target.dataset.step;
+  form.requestSubmit();
+});
