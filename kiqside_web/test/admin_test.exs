@@ -39,3 +39,21 @@ defmodule LegacyAccessTest do
     end
   end
 end
+
+defmodule EditorTest do
+  use ExUnit.Case
+  alias Kiqside.Web.Editor
+
+  test "workers and earlier steps must be allowlisted" do
+    Application.put_env(:kiqside_web, :editor_workers, [__MODULE__])
+    on_exit(fn -> Application.delete_env(:kiqside_web, :editor_workers) end)
+    params = %{"worker" => "EditorTest", "name" => "one", "args" => "[]"}
+    assert :error = Editor.add([], Map.put(params, "parents", ["missing"]))
+    assert :error = Editor.add([], %{params | "worker" => "String"})
+    assert {:ok, steps} = Editor.add([], params)
+    assert :error = Editor.add(steps, params)
+
+    assert {:ok, [_, {"two", _, _, [after: ["one"]]}]} =
+             Editor.add(steps, Map.merge(params, %{"name" => "two", "parents" => ["one"]}))
+  end
+end

@@ -37,3 +37,4 @@ config :kiqside,
   require_workers: true
 
 config :kiqside_web, authorize: {KiqsideHost.Access, :allowed?}
+config :kiqside_web, editor_workers: [KiqsideHost.Probe]

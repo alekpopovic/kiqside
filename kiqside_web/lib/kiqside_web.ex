@@ -1,7 +1,7 @@
 defmodule Kiqside.Web do
   @moduledoc "Mount in an authenticated LiveView session. Mutations require an explicit authorization callback."
   use Phoenix.LiveView
-  alias Kiqside.Web.Panels
+  alias Kiqside.Web.{Editor, Panels}
   @external_resource Path.expand("../priv/dashboard.css", __DIR__)
   @styles File.read!(hd(@external_resource))
   @impl true
@@ -10,7 +10,17 @@ defmodule Kiqside.Web do
 
     {:ok,
      refresh(
-       assign(socket, theme: "system", tenant: nil, q: "", page: 0, detail: nil, notice: nil)
+       assign(socket,
+         draft: [],
+         timeline: [],
+         selected: "",
+         theme: "system",
+         tenant: nil,
+         q: "",
+         page: 0,
+         detail: nil,
+         notice: nil
+       )
      )}
   end
 
@@ -21,7 +31,18 @@ defmodule Kiqside.Web do
     tenant = socket.assigns.tenant
 
     if tenant && not allowed?(socket, "tenant", tenant) do
-      load(assign(socket, tenant: nil, detail: nil, q: "", page: 0, notice: "Access denied"))
+      load(
+        assign(socket,
+          draft: [],
+          timeline: [],
+          selected: "",
+          tenant: nil,
+          detail: nil,
+          q: "",
+          page: 0,
+          notice: "Access denied"
+        )
+      )
     else
       scoped(socket, fn -> load(socket) end)
     end
@@ -38,6 +59,7 @@ defmodule Kiqside.Web do
     cron = Kiqside.Runtime.entries()
 
     assign(socket,
+      editor: allowed?(socket, "workflow", socket.assigns.tenant) and Editor.workers() != [],
       outbox: outbox(socket),
       stats: value(Kiqside.stats(), nil),
       snapshot: Kiqside.Insights.snapshot(),
@@ -88,7 +110,16 @@ defmodule Kiqside.Web do
     if id == "" or (id in Kiqside.Config.get(:tenants, []) and allowed?(socket, "tenant", id)) do
       {:noreply,
        refresh(
-         assign(socket, tenant: if(id != "", do: id), page: 0, detail: nil, notice: nil, q: "")
+         assign(socket,
+           draft: [],
+           timeline: [],
+           selected: "",
+           tenant: if(id != "", do: id),
+           page: 0,
+           detail: nil,
+           notice: nil,
+           q: ""
+         )
        )}
     else
       {:noreply, assign(socket, notice: "Access denied")}
@@ -133,7 +164,7 @@ defmodule Kiqside.Web do
     mutate(socket, action, ids |> String.split() |> Enum.uniq() |> Enum.take(100), nil)
   end
 
-  def handle_event("move", %{"id" => id, "queue" => q, "position" => pos}, socket)
+  def handle_event("move", %{"job_id" => id, "queue" => q, "position" => pos}, socket)
       when is_binary(id) and is_binary(q) and pos in ["front", "back"],
       do: mutate(socket, "move", [id], {q, pos})
 
@@ -149,7 +180,56 @@ defmodule Kiqside.Web do
     mutate(socket, action, [id], params["target"])
   end
 
+  def handle_event(action, params, socket)
+      when action in ~w(add-step undo-step launch timeline approve) do
+    if allowed?(socket, "workflow", socket.assigns[:tenant]) do
+      {:noreply, scoped(socket, fn -> edit(action, params, socket) end)}
+    else
+      {:noreply, assign(socket, notice: "Access denied")}
+    end
+  end
+
   def handle_event(_, _, socket), do: {:noreply, assign(socket, notice: "Invalid request")}
+
+  defp edit("add-step", params, socket) do
+    case Editor.add(socket.assigns.draft, params) do
+      {:ok, steps} -> assign(socket, draft: steps, notice: nil)
+      _ -> assign(socket, notice: "Check step name, worker, dependencies and JSON arguments")
+    end
+  end
+
+  defp edit("undo-step", _, socket),
+    do: assign(socket, draft: Enum.drop(socket.assigns.draft, -1))
+
+  defp edit("launch", _, socket) do
+    case Kiqside.Flow.start(socket.assigns.draft) do
+      {:ok, %{"id" => id}} ->
+        Kiqside.Insights.audit("launch", id, "ok", socket.assigns[:audit_actor] || "operator")
+        assign(socket, draft: [], timeline: [], selected: id, notice: "Submitted #{id}")
+
+      _ ->
+        assign(socket, notice: "Submission failed. Check jobs before retrying.")
+    end
+  end
+
+  defp edit("timeline", %{"workflow_id" => id}, socket) when is_binary(id),
+    do: assign(socket, selected: id, timeline: value(Kiqside.Flow.history(id), []))
+
+  defp edit("approve", %{"workflow_id" => id, "name" => name}, socket)
+       when is_binary(id) and is_binary(name) do
+    result = Kiqside.Flow.approve(id, name)
+
+    Kiqside.Insights.audit(
+      "approve",
+      id,
+      if(result == :ok, do: "ok", else: "error"),
+      socket.assigns[:audit_actor] || "operator"
+    )
+
+    assign(socket, notice: if(result == :ok, do: "Approved", else: "Approval failed"))
+  end
+
+  defp edit(_, _, socket), do: assign(socket, notice: "Invalid workflow request")
 
   defp mutate(socket, action, ids, target) do
     if allowed?(socket, action, socket.assigns[:tenant]) do
@@ -214,6 +294,7 @@ defmodule Kiqside.Web do
     assigns =
       Map.merge(
         %{
+          editor: false,
           outbox: [],
           css: @styles,
           theme: "system",
@@ -268,7 +349,7 @@ defmodule Kiqside.Web do
           <button>Apply</button>
         </form>
         <form phx-submit="move">
-          <input name="id" placeholder="Ready job ID" required />
+          <input name="job_id" placeholder="Ready job ID" required />
           <select name="queue" aria-label="Target queue">
             <option :for={q <- Kiqside.Config.queues()}>{q}</option>
           </select>
@@ -325,6 +406,7 @@ defmodule Kiqside.Web do
           </button>
         </p>
       </section>
+      <Editor.panel :if={@editor} draft={@draft} timeline={@timeline} selected={@selected} />
       <Panels.overview rows={@history} snapshot={@snapshot} />
       <p :if={!@stats} role="alert">Statistics unavailable. Retrying…</p>
       <div :if={@stats}>
