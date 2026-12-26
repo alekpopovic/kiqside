@@ -31,6 +31,7 @@ jobs:
       - run: mix run --no-start bench/pg_recovery.exs
       - run: bash bench/replica_lag.sh
       - run: bash bench/postgres_crash.sh
+      - run: bash bench/postgres_failover.sh
       - name: Compile as a consumer without optional dependencies
         run: |
           mkdir -p /tmp/minimal
