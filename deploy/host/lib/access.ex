@@ -10,8 +10,7 @@ defmodule KiqsideHost.Access do
         is_binary(name) and byte_size(name) in 1..80 and
           account["role"] in ~w(admin operator viewer)
 
-      pass = Map.fetch!(account, "password")
-      true = is_binary(pass) and byte_size(pass) >= 12
+      pass = credentials(account)
 
       secret =
         if key = account["totp"] do
@@ -29,6 +28,24 @@ defmodule KiqsideHost.Access do
        }}
     end)
   end
+
+  defp credentials(%{"pbkdf2" => [salt, digest]}) do
+    <<salt::binary-size(16)>> = Base.decode16!(salt, case: :mixed)
+    <<hash::binary-size(32)>> = Base.decode16!(digest, case: :mixed)
+    {salt, hash}
+  end
+
+  defp credentials(%{"password" => password})
+       when is_binary(password) and byte_size(password) >= 12, do: password
+
+  defp matches?({salt, expected}, password) when is_binary(password) do
+    Plug.Crypto.secure_compare(
+      expected,
+      :crypto.pbkdf2_hmac(:sha256, password, salt, 600_000, 32)
+    )
+  end
+
+  defp matches?(expected, password), do: Plug.Crypto.secure_compare(expected, password)
 
   def keys(entries) do
     Enum.map(entries, fn {name, %{"key" => key, "role" => role}} ->
@@ -72,7 +89,7 @@ defmodule KiqsideHost.Access do
 
   def authenticate(name, password, code) do
     with %{password: pass, totp: secret, revision: rev} <- users()[name],
-         true <- Plug.Crypto.secure_compare(pass, password),
+         true <- matches?(pass, password),
          true <- verify(name, secret, code) do
       [name, rev, System.system_time(:second) + 28800]
     else

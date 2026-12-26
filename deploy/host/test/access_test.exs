@@ -39,4 +39,21 @@ defmodule AccessTest do
     assert Access.call(Plug.Conn.put_req_header(conn, "authorization", "Bearer " <> token), :api).assigns.role ==
              "viewer"
   end
+
+  test "CLI password digests are interoperable" do
+    users =
+      Access.configure(%{
+        "reader" => %{
+          "role" => "viewer",
+          "pbkdf2" => [
+            "00000000000000000000000000000000",
+            "af7f25fae092c313b1b9337d74abb3c14b3a8683c9cf55afeab3056a10d30033"
+          ]
+        }
+      })
+
+    Application.put_env(:kiqside_host, :users, users)
+    assert ["reader", _, _] = Access.authenticate("reader", "fixture-password", nil)
+    refute Access.authenticate("reader", "other", nil)
+  end
 end
