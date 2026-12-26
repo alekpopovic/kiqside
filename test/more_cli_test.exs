@@ -41,7 +41,7 @@ defmodule MoreCliTest do
   end
 end
 
-defmodule OperatorToolsTest do
+defmodule OperatorCommandsTest do
   use ExUnit.Case
   alias Kiqside.CLI
 
