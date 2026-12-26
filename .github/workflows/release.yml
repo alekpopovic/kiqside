@@ -27,6 +27,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Validate long-run evidence attached to the stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          gh release download "$GITHUB_REF_NAME" -D "$RUNNER_TEMP/evidence" \
+            -p volume.log -p stress.log -p soak.log -p week.log
+          python3 scripts/endurance-report.py --release --revision "$(git rev-parse HEAD)" \
+            "$RUNNER_TEMP/evidence"/{volume,stress,soak,week}.log >> "$GITHUB_STEP_SUMMARY"
       - name: Generate release notes
         run: bash scripts/changelog.sh "$(git describe --tags --abbrev=0 HEAD^ || git rev-list --max-parents=0 HEAD)" >> "$GITHUB_STEP_SUMMARY"
       - uses: erlef/setup-beam@v1

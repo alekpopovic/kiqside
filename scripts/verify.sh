@@ -41,6 +41,7 @@ bash scripts/restart-stack.sh
   cd scripts/browser
   npm ci --ignore-scripts --no-audit
   if [[ -z "${CHROMIUM_PATH:-}" ]]; then npx playwright-core install chromium --only-shell; fi
+  node guides.cjs
   npm test
   node roles.cjs
   PREVIEW_HTML=$(mktemp --suffix=.html)
