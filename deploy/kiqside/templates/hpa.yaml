@@ -17,7 +17,26 @@ spec:
         target:
           type: Utilization
           averageUtilization: {{ .Values.autoscaling.cpuPercent }}
+    {{- if .Values.queueScaling.enabled }}
+    {{- if lt (int .Values.queueScaling.jobsPerReplica) 1 }}
+    {{- fail "jobsPerReplica must be positive" }}
+    {{- end }}
+    - type: External
+      external:
+        metric:
+          name: kiqside_queue_depth
+          selector:
+            matchLabels:
+              queue: {{ required "Choose a queue" .Values.queueScaling.queue | quote }}
+              tenant: {{ .Values.queueScaling.tenant | quote }}
+        target:
+          type: AverageValue
+          averageValue: {{ .Values.queueScaling.jobsPerReplica | quote }}
+    {{- end }}
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
+{{- end }}
+{{- if and .Values.queueScaling.enabled (not .Values.autoscaling.enabled) }}
+{{- fail "Enable autoscaling before adding queue metrics" }}
 {{- end }}

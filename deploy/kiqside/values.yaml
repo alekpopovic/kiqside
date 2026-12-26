@@ -14,3 +14,8 @@ autoscaling:
   cpuPercent: 70
 disruptionBudget:
   enabled: true
+queueScaling:
+  enabled: false
+  queue: default
+  tenant: ""
+  jobsPerReplica: 100

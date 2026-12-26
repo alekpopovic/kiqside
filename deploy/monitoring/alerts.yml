@@ -50,3 +50,29 @@ groups:
         for: 3m
         labels: {severity: warning}
         annotations: {summary: "Exporter or monitored service unreachable"}
+  - name: kiqside_service_levels
+    interval: 30s
+    rules:
+      # Every worker reports the same backlog. Never sum it across replicas.
+      - record: kiqside_queue_depth
+        expr: max by (namespace, tenant, queue) (kiqside_pending)
+      - record: kiqside_wait_under_1s_ratio
+        expr: sum by (namespace, tenant, queue) (rate(kiqside_wait_seconds_bucket{le="1"}[15m])) / sum by (namespace, tenant, queue) (rate(kiqside_wait_seconds_count[15m]))
+      - alert: KiqsideQueueWaitSLO
+        expr: kiqside_wait_under_1s_ratio < 0.99
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Fewer than 99% of jobs start within one second on {{ $labels.queue }}"}
+      - alert: KiqsideBacklogGrowing
+        expr: deriv(kiqside_queue_depth[15m]) > 1 and kiqside_queue_depth > 100
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Sustained backlog growth on {{ $labels.queue }}"}
+      - record: kiqside_wait_p50_seconds
+        expr: histogram_quantile(0.50, sum by (namespace, tenant, queue, le) (rate(kiqside_wait_seconds_bucket[5m])))
+      - record: kiqside_wait_p95_seconds
+        expr: histogram_quantile(0.95, sum by (namespace, tenant, queue, le) (rate(kiqside_wait_seconds_bucket[5m])))
+      - record: kiqside_wait_p99_seconds
+        expr: histogram_quantile(0.99, sum by (namespace, tenant, queue, le) (rate(kiqside_wait_seconds_bucket[5m])))
+      - record: kiqside_wait_p999_seconds
+        expr: histogram_quantile(0.999, sum by (namespace, tenant, queue, le) (rate(kiqside_wait_seconds_bucket[5m])))

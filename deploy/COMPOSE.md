@@ -224,3 +224,9 @@ For a new production project, run `make init` once. Back up the resulting privat
 ```sh
 docker compose --env-file "${XDG_CONFIG_HOME:-$HOME/.config}/kiqside/production.env" -f compose.production.yaml up -d --build --wait
 ```
+
+### Backlog scaling and service levels
+
+The Prometheus rules compute queue wait percentiles, the fraction of jobs starting within one second and sustained backlog growth. The bundled 99% target is configurable in the rule file. Keep only the notification channels in use in the external Alertmanager configuration. The example includes SMTP, Slack, Discord and a Teams workflow.
+
+To combine CPU and queue depth, expose the recorded `kiqside_queue_depth` through a Kubernetes external metrics adapter scoped to the application namespace. Keep separate namespaces for unrelated installations. Map the queue and tenant labels, using an empty tenant for the default. Verify the external metric before enabling `autoscaling.enabled=true` and `queueScaling.enabled=true`. Set `queueScaling.queue` and `queueScaling.jobsPerReplica`. The chart targets one replica per 100 pending jobs by default and retains the configured replica bounds.
