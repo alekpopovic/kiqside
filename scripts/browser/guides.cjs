@@ -2,6 +2,20 @@ const {chromium} = require("playwright-core");
 const assert = require("node:assert/strict");
 const {pathToFileURL} = require("node:url");
 (async () => {
+  const {kiqside} = await import('../../docs/kiqside.mjs');
+  const request = kiqside('http://localhost:4000','test-only');
+  assert.throws(() => kiqside('http://example.org'));
+  await assert.rejects(request('GET /jobs/{id}', {id:'..'}));
+  await assert.rejects(request('DELETE /stats'));
+  const previous = global.fetch;
+  global.fetch = async (url, opts) => {
+    assert.equal(url.pathname,'/jobs/example%20id');
+    assert.equal(opts.headers.Authorization,'Bearer test-only');
+    assert.equal(opts.redirect,'error');
+    return Response.json({ok:true});
+  };
+  assert.deepEqual(await request('GET /jobs/{id}',{id:'example id'}),{ok:true});
+  global.fetch = previous;
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   try {
     const page = await browser.newPage();
@@ -20,6 +34,9 @@ const {pathToFileURL} = require("node:url");
       }
       await page.emulateMedia({colorScheme:"dark"});
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.selectOption("#worker-queue","low");
+      await page.selectOption("#attempts","5");
+      assert.match(await page.textContent("#example"),/queue: :low, max_retries: 5/);
       await page.fill("#query","backup");
       assert(await page.locator("#matches a").count());
       await page.selectOption("#endpoint","GET /jobs/{id}");

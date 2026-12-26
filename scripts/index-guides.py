@@ -15,3 +15,9 @@ spec = Path("deploy/host/priv/openapi.json").read_text()
 Path("docs/openapi.json").write_text(spec)
 with Path("docs/guides.js").open("a") as file:
     file.write("window.api=" + json.dumps(json.loads(spec)) + ";\n")
+
+# Keep the downloadable Node client restricted to operations in this spec.
+operations = {method.upper()+" "+path: bool(op.get("security", json.loads(spec)["security"]))
+              for path, methods in json.loads(spec)["paths"].items() for method, op in methods.items()}
+template = Path("scripts/client.mjs.in").read_text()
+Path("docs/kiqside.mjs").write_text(template.replace("__OPERATIONS__",json.dumps(operations,indent=2)))

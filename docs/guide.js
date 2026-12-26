@@ -75,3 +75,28 @@ function compareRuns() {
 }
 el('metric').onchange = compareRuns;
 compareRuns();
+
+el('api-version').textContent = window.api.info.version;
+function example() {
+  const queue = el('worker-queue').value;
+  const retries = el('attempts').value;
+  el('example').textContent = `defmodule Example.Count do
+  use Kiqside.Worker, queue: :${queue}, max_retries: ${retries}
+
+  def perform([text]), do: {:ok, String.length(text)}
+end
+
+Example.Count.enqueue(["hello"])`;
+  el('copy-worker').textContent = 'Copy example';
+}
+el('worker-queue').onchange = example;
+el('attempts').onchange = example;
+el('copy-worker').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(el('example').textContent);
+    el('copy-worker').textContent = 'Copied';
+  } catch {
+    el('copy-worker').textContent = 'Select and copy the example above';
+  }
+};
+example();

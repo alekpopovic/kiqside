@@ -23,6 +23,17 @@
 <a href="https://github.com/alekpopovic/kiqside/blob/main/ARCHITECTURE.md"><img src="assets/queues.svg" alt="">Choose storage <span>Compare Redis, ETS and PostgreSQL ↗</span></a>
 <a href="https://github.com/alekpopovic/kiqside/blob/main/OPERATIONS.md"><img src="assets/receipt.svg" alt="">Recover a job <span>Check leases, retries and receipts ↗</span></a>
 </div></section>
+<section id="worker"><small>Elixir · <span id="api-version"></span></small>
+<h2>Build a worker</h2>
+<p>Select a configured queue and a retry budget. Copy the example into a running Kiqside project.</p>
+<label for="worker-queue">Queue</label>
+<select id="worker-queue"><option>default</option><option>high</option><option>low</option></select>
+<label for="attempts">Maximum retries</label>
+<select id="attempts"><option>0</option><option selected>3</option><option>5</option></select>
+<pre><code id="example"></code></pre><button id="copy-worker" type="button">Copy example</button>
+<a href="https://github.com/alekpopovic/kiqside/blob/v8.0.0-rc.2/README.md">RC2 guide ↗</a>
+<a href="https://github.com/alekpopovic/kiqside/blob/main/UPGRADING.md">Upgrade notes ↗</a>
+</section>
 <section><small>Execution model</small><h2>When a lease expires</h2>
 <p>Work returns to the queue if the worker stops renewing its lease. Use a stable business ID to keep a second attempt from repeating a payment or email.</p>
 <a href="assets/lifecycle.svg"><img src="assets/lifecycle.svg" alt="Submit, queue, execute under a lease, then acknowledge. Open the full diagram."></a>
@@ -33,6 +44,12 @@
 <div id="parameters"></div><p id="summary" aria-live="polite"></p>
 <pre><code id="command"></code></pre>
 <button id="copy" type="button">Copy command</button> <a href="openapi.json">OpenAPI 3.1 ↗</a>
+</section>
+<section><small>Node.js · server side</small><h2>Use the API client</h2>
+<p>Download the <a href="kiqside.mjs" download>OpenAPI-based JavaScript module</a>. Set KIQSIDE_TOKEN in your server environment and keep it out of browser code.</p>
+<pre><code>import { kiqside } from './kiqside.mjs'
+const request = kiqside('http://localhost:4000', process.env.KIQSIDE_TOKEN)
+console.log(await request('GET /stats'))</code></pre>
 </section>
 <section id="runs">
 <small>Benchmark explorer · 15,000 jobs per run</small>
