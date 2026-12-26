@@ -68,3 +68,22 @@ defmodule IdentityTest do
     refute KiqsideHost.OIDC.identity("oidc:43")
   end
 end
+
+defmodule OIDCRequestTest do
+  use ExUnit.Case
+  test "authorization redirects bind unique nonce, state and verifier to the browser" do
+    Application.put_env(:kiqside_host,:oidc,client_id: "test",code_verifier: true,base_url: "https://id.example.org",redirect_uri: "https://app.example.org/auth/oidc/callback",openid_configuration: %{"authorization_endpoint"=>"https://id.example.org/auth"})
+    on_exit(fn -> Application.delete_env(:kiqside_host,:oidc) end)
+    values=for _ <- 1..2 do
+      conn=Plug.Test.conn(:get,"/auth/oidc") |> Plug.Test.init_test_session(%{}) |> KiqsideHost.OIDC.request(%{})
+      {params,_}=Plug.Conn.get_session(conn,:oidc)
+      [url]=Plug.Conn.get_resp_header(conn,"location")
+      query=URI.decode_query(URI.parse(url).query)
+      assert query["nonce"]==params.nonce and is_binary(params.nonce)
+      assert query["state"]==params.state
+      assert query["code_challenge_method"]=="S256"
+      params.nonce
+    end
+    assert length(Enum.uniq(values))==2
+  end
+end

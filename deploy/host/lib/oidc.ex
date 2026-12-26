@@ -14,7 +14,14 @@ defmodule KiqsideHost.OIDC do
 
   def request(conn, _) do
     with config when is_list(config) <- settings(),
-         {:ok, %{url: url, session_params: params}} <- OIDC.authorize_url(config) do
+         {:ok, %{url: url, session_params: params}} <-
+           OIDC.authorize_url(
+             Keyword.put(
+               config,
+               :nonce,
+               Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+             )
+           ) do
       conn
       |> put_session(:oidc, {params, System.system_time(:second) + 300})
       |> redirect(external: url)

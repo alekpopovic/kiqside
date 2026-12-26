@@ -4,6 +4,7 @@ defmodule KiqsideHost.Access do
   def init(opts), do: opts
   def users, do: Application.fetch_env!(:kiqside_host, :users)
 
+  defp user("oidc:" <> _), do: nil
   defp user(name), do: users()[name] || KiqsideHost.Accounts.user(name)
 
   def configure(accounts) do
