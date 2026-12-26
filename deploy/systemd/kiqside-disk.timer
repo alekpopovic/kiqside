@@ -1,0 +1,8 @@
+[Unit]
+Description=Check Kiqside Docker free space hourly
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=120
+[Install]
+WantedBy=timers.target

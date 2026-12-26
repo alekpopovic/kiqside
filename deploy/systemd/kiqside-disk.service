@@ -1,0 +1,6 @@
+[Unit]
+Description=Reclaim old private Kiqside build layers under disk pressure
+[Service]
+Type=oneshot
+WorkingDirectory=%h/kiqside
+ExecStart=/bin/bash scripts/disk-maintenance.sh

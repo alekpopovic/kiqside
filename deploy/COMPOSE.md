@@ -240,3 +240,7 @@ Set KIQSIDE_PASSKEY_ORIGIN to the exact external HTTPS origin (or http://localho
 Provision a dedicated managed key with a 30-day lifetime in Users. Run `bash scripts/rotate-key.sh NAME` to replace it once. The old token stops working immediately. Consumers must reopen the private file at `~/.config/kiqside/keys/NAME` after replacement and retry a request that overlaps rotation. If interrupted, rerun the command to finish publishing the pending token.
 
 For opt-in weekly rotation, copy the two kiqside-rotate@ units from deploy/systemd to ~/.config/systemd/user, check the working directory and Compose environment, run `systemctl --user daemon-reload` and enable `systemctl --user enable --now kiqside-rotate@NAME.timer`. The script preserves the existing role and refuses to revive an expired or revoked key. The default checkout is ~/kiqside. Only configure the timer for consumers that can reload the credential.
+
+## Disk maintenance
+
+The optional kiqside-disk user timer checks the Docker filesystem hourly. Below 10% free space or 3 GiB it calls scripts/build-cache.py to remove unused private build records for older Kiqside releases, keeping the two newest builds. Images, volumes and backups are excluded. Persistent pressure fails the service and triggers a desktop warning when available. Check `journalctl --user -u kiqside-disk`. Adjust WorkingDirectory if the checkout is outside ~/kiqside.
