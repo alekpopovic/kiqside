@@ -52,6 +52,19 @@ defmodule EditorTest do
     assert :error = Editor.add([], %{params | "worker" => "String"})
     assert {:ok, steps} = Editor.add([], params)
     assert :error = Editor.add(steps, params)
+    assert :error = Editor.add([], Map.put(params, "condition", "failure"))
+
+    assert {:ok, branch} =
+             Editor.add(
+               steps,
+               Map.merge(params, %{
+                 "name" => "fail",
+                 "parents" => ["one"],
+                 "condition" => "failure"
+               })
+             )
+
+    assert [{"one", [], 0, "success"}, {"fail", ["one"], 1, "failure"}] = Editor.graph(branch)
 
     assert {:ok, [_, {"two", _, _, [after: ["one"]]}]} =
              Editor.add(steps, Map.merge(params, %{"name" => "two", "parents" => ["one"]}))

@@ -9,10 +9,15 @@ defmodule Kiqside.Web.Editor do
     parents = Map.get(params, "parents", [])
     names = Enum.map(steps, &elem(&1, 0))
 
-    with true <- is_list(parents) and Enum.all?(parents, &(&1 in names)) and name not in names,
+    condition = params["condition"] || "success"
+
+    with true <- condition in ~w(success failure complete),
+         true <- condition == "success" or parents != [],
+         true <- is_list(parents) and Enum.all?(parents, &(&1 in names)) and name not in names,
          w when not is_nil(w) <- Enum.find(workers(), &(inspect(&1) == module)),
          {:ok, args} when is_list(args) <- Jason.decode(raw) do
       opts = [after: Enum.uniq(parents)]
+      opts = if condition == "success", do: opts, else: Keyword.put(opts, :condition, condition)
 
       opts =
         if params["approval"] == "on",
@@ -27,10 +32,29 @@ defmodule Kiqside.Web.Editor do
 
   def add(_, _), do: :error
 
+  def graph(steps) do
+    Enum.map_reduce(steps, %{}, fn {name, _, _, opts}, seen ->
+      parents = Keyword.get(opts, :after, [])
+      depth = 1 + Enum.max(Enum.map(parents, &Map.fetch!(seen, &1)), fn -> -1 end)
+      {{name, parents, depth, opts[:condition] || "success"}, Map.put(seen, name, depth)}
+    end)
+    |> elem(0)
+  end
+
   def panel(assigns) do
     ~H"""
     <section>
       <h2>Workflow editor</h2>
+      <div :if={@draft != []} class="dag" aria-label="Execution stages">
+        <div :for={{depth, rows} <- graph(@draft) |> Enum.group_by(&elem(&1, 2)) |> Enum.sort()}>
+          <small>Stage {depth + 1}</small>
+          <article :for={{name, parents, _, condition} <- rows}>
+            <b>{name}</b>
+            <br />{condition}
+            <div :for={parent <- parents}>↳ {parent}</div>
+          </article>
+        </div>
+      </div>
       <ol>
         <li :for={{name, w, _, opts} <- @draft}>
           {Enum.join(opts[:after], " + ")} → <b>{name}</b> · {inspect(w)}
@@ -46,6 +70,11 @@ defmodule Kiqside.Web.Editor do
         <label :for={{name, _, _, _} <- @draft}>
           <input name="parents[]" type="checkbox" value={name} />After {name}
         </label>
+        <select name="condition" aria-label="Parent condition">
+          <option value="success">All parents succeed</option>
+          <option value="failure">Any parent fails</option>
+          <option value="complete">All parents finish</option>
+        </select>
         <label><input type="checkbox" name="approval" />Require approval</label>
         <button>Add step</button>
       </form>
