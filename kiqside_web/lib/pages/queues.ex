@@ -88,7 +88,7 @@ defmodule Kiqside.Web.Pages.Queues do
             <option>back</option>
           </select>
           <button>Move job</button>
-          <span :if={@admin} draggable="true" id="priority-handle">
+          <span draggable="true" id="priority-handle">
             Drag IDs to a queue above to move to front
           </span>
         </form>
