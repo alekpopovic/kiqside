@@ -149,12 +149,16 @@ defmodule BackendTest do
         end
 
       Application.delete_env(:kiqside, :tenant_concurrency)
-      assert {:ok, 1} = Postgres.enqueue(rows)
+      child = Kiqside.Job.new(Work, [], depends_on: Enum.map(rows, fn {j, _, _, _} -> j.id end))
+      encoded = Kiqside.Codec.encode!(child)
+      assert {:ok, 1} = Postgres.enqueue(rows ++ [{child, encoded, "unused", 0}])
       assert {:ok, claims} = Postgres.reserve_many(["default"], 10)
       assert Enum.map(claims, &List.last/1) == Enum.map(rows, &elem(&1, 1))
       acks = Enum.map(claims, fn [token, _] -> {token, 0} end)
       assert {:ok, [1, 1, 1, 0]} = Postgres.ack_many(acks ++ [hd(acks)])
       assert {:ok, [0, 0, 0]} = Postgres.ack_many(acks)
+      assert {:ok, [[token, ^encoded]]} = Postgres.reserve_many(["default"], 10)
+      assert {:ok, 1} = Postgres.finish(token, :ok, 0)
     end
   end
 end
