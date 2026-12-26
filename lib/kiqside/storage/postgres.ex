@@ -62,6 +62,19 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
     def metadata(op), do: transaction(op)
     def active, do: transaction({:active})
     def dead, do: transaction({:dead})
+    def inventory(kind), do: transaction({:inventory, kind})
+
+    defp perform({:inventory, kind}) do
+      order = if kind == :scheduled, do: "available,pos", else: "pos"
+
+      {:ok,
+       List.flatten(
+         rows(
+           "SELECT raw FROM kiqside_jobs WHERE ns=$1 AND state=$2 ORDER BY #{order} LIMIT 100",
+           [Atom.to_string(kind)]
+         )
+       )}
+    end
 
     defp perform({:dead}),
       do:

@@ -134,6 +134,19 @@ defmodule Kiqside.Storage.State do
     if s["meta"][k] == old, do: {{:ok, 1}, put_in(s, ["meta", k], v)}, else: {{:ok, 0}, s}
   end
 
+  defp step(s, {:inventory, kind}, _) do
+    idx = s["ready"]
+    table = if kind == :scheduled, do: idx.timers, else: idx.fifo
+
+    jobs =
+      Stream.iterate(:ets.first(table), &:ets.next(table, &1))
+      |> Stream.take_while(&(&1 != :"$end_of_table"))
+      |> Enum.take(100)
+      |> Enum.map(fn k -> Index.get(idx, :ets.lookup_element(table, k, 2))["raw"] end)
+
+    {{:ok, jobs}, s}
+  end
+
   defp step(s, {:dead}, _), do: {{:ok, Enum.map(Enum.take(s["dead"], 100), & &1["raw"])}, s}
 
   defp step(s, {:active}, _),
