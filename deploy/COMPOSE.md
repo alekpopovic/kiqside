@@ -206,3 +206,11 @@ For persistent MFA in the local stack, run `bash scripts/local-mfa.sh` once befo
 Set `KIQSIDE_SESSION_SECONDS` to 300–86400 seconds for new password and OIDC sessions. The default is eight hours. `KIQSIDE_ALLOWED_IPS` accepts exact comma-separated IPv4 and IPv6 peer addresses. Leave it empty to allow all peers. Only /health bypasses the list. Include monitoring peers and enforce client restrictions on a trusted reverse proxy because the application sees the direct connection and ignores forwarded headers.
 
 For a managed account, store the output of `openssl rand -hex 16` in a password manager and enter it in the optional recovery field during MFA enrollment. Sign in with the normal password and that single-use code if the authenticator is unavailable. Enrolling again replaces the code. Leaving the field empty clears it. Static administrator credentials are managed through the environment.
+
+### Failover drills
+
+Build the local worker image, then run `bash scripts/sentinel-drill.sh`. The script creates a temporary Compose project with three Sentinel processes and a replica, checks replication, stops the primary, waits for both roles to reconnect and removes only its temporary volumes. Use the overlay exclusively through this drill. Its static initial topology is unsuitable for restarting an old primary after promotion. For an existing Sentinel service, set `KIQSIDE_SENTINELS` to comma-separated Redis URLs and `KIQSIDE_SENTINEL_GROUP` to its monitored group.
+
+Run `bash bench/postgres_failover.sh` with Docker and the test dependencies installed. It checks WAL replay before stopping the writer, promotes the standby and reconnects with the new URL to recover a reserved job. These single-host drills do not measure network partitions or cross-zone failover.
+
+The Helm worker Deployment waits five seconds after readiness and permits one surge pod with zero unavailable during updates. Set `hostSecret` for the bundled worker and its health probe. The disruption budget allows one voluntary eviction. Keep at least two replicas and enough spare capacity for the surge.

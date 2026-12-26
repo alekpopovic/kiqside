@@ -50,6 +50,8 @@ services:
       KIQSIDE_MAX_PROCESSORS: "${KIQSIDE_MAX_PROCESSORS:-}"
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:4000,http://127.0.0.1:4000}
       REDIS_URL: redis://redis:6379
+      KIQSIDE_SENTINELS: ${KIQSIDE_SENTINELS:-}
+      KIQSIDE_SENTINEL_GROUP: ${KIQSIDE_SENTINEL_GROUP:-jobs}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/health"]
       interval: 5s

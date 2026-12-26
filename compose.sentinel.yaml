@@ -1,0 +1,51 @@
+# Disposable local failover drill only. Use scripts/sentinel-drill.sh.
+x-sentinel: &sentinel
+  image: redis:8-alpine
+  depends_on:
+    redis: {condition: service_healthy}
+  command:
+    - sh
+    - -ec
+    - |
+      cat >/tmp/sentinel.conf <<CONF
+      port 26379
+      sentinel monitor jobs $$(getent hosts redis | head -1 | cut -d" " -f1) 6379 2
+      sentinel down-after-milliseconds jobs 3000
+      sentinel failover-timeout jobs 20000
+      CONF
+      exec redis-server /tmp/sentinel.conf --sentinel
+  healthcheck:
+    test: ["CMD-SHELL", "redis-cli -p 26379 sentinel ckquorum jobs | grep -q ^OK"]
+    interval: 2s
+    timeout: 2s
+    retries: 30
+x-client: &client
+  environment:
+    KIQSIDE_SENTINELS: redis://watch1:26379,redis://watch2:26379,redis://watch3:26379
+  depends_on:
+    watch1: {condition: service_healthy}
+    watch2: {condition: service_healthy}
+    watch3: {condition: service_healthy}
+services:
+  redis:
+    restart: "no"
+  replica:
+    image: redis:8-alpine
+    command:
+      - sh
+      - -ec
+      - exec redis-server --replicaof "$$(getent hosts redis | head -1 | cut -d' ' -f1)" 6379 --appendonly yes
+    volumes: [replica-data:/data]
+    depends_on:
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli info replication | grep -q master_link_status:up"]
+      interval: 2s
+      retries: 30
+  watch1: *sentinel
+  watch2: *sentinel
+  watch3: *sentinel
+  worker: *client
+  web: *client
+volumes:
+  replica-data:

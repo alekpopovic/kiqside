@@ -12,3 +12,5 @@ autoscaling:
   minReplicas: 2
   maxReplicas: 10
   cpuPercent: 70
+disruptionBudget:
+  enabled: true

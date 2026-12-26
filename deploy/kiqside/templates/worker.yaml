@@ -6,6 +6,10 @@ spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicas }}
   {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  minReadySeconds: 5
   selector:
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name }}
@@ -34,6 +38,9 @@ spec:
             capabilities: {drop: ["ALL"]}
           resources: {{ .Values.resources | toJson }}
           env:
+            {{- if .Values.hostSecret }}
+            - {name: KIQSIDE_ROLE, value: worker}
+            {{- end }}
             - name: KIQSIDE_CONCURRENCY
               value: {{ .Values.concurrency | quote }}
             - name: REDIS_URL

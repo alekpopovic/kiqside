@@ -21,6 +21,7 @@ if [[ ${1:-} == --integration ]]; then
   bash bench/sentinel.sh
   bash bench/replica_lag.sh
   bash bench/postgres_crash.sh
+  bash bench/postgres_failover.sh
   mix run --no-start bench/restart.exs
   mix run --no-start bench/faults.exs
   mix run --no-start examples/postgres.exs

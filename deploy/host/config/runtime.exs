@@ -159,3 +159,10 @@ if role != "worker" and System.get_env("OIDC_ISSUER") not in [nil, ""] do
     subjects: subjects,
     revision: Base.url_encode64(:crypto.strong_rand_bytes(24))
 end
+
+sentinels = String.split(System.get_env("KIQSIDE_SENTINELS", ""), ",", trim: true)
+
+if storage == Kiqside.Storage.RedisBackend and sentinels != [] do
+  config :kiqside,
+    sentinel: [group: System.get_env("KIQSIDE_SENTINEL_GROUP", "jobs"), sentinels: sentinels]
+end
