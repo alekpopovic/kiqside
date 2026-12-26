@@ -2,7 +2,18 @@ defmodule KiqsideHost.OIDC do
   use Phoenix.Controller, formats: [:html]
   alias Assent.Strategy.OIDC
 
-  def settings, do: Application.get_env(:kiqside_host, :oidc)
+  def settings do
+    if config = Application.get_env(:kiqside_host, :oidc) do
+      opts = [
+        ssl: [cacerts: :public_key.cacerts_get(), verify: :verify_peer],
+        timeout: 10000,
+        connect_timeout: 3000,
+        autoredirect: false
+      ]
+
+      Keyword.put(config, :http_adapter, {Assent.HTTPAdapter.Httpc, opts})
+    end
+  end
 
   def identity("oidc:" <> sub) do
     if config = settings() do
