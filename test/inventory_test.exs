@@ -14,4 +14,19 @@ defmodule InventoryTest do
     for kind <- [:ready, :dead, :scheduled],
         do: assert({:ok, [%{"id" => "demo"}]} == Inventory.list(kind))
   end
+
+  test "redrive progresses beyond a full page of ineligible jobs" do
+    Kiqside.Tenant.bind("pages-#{System.unique_integer([:positive])}")
+    rows = for i <- 1..101, do: Jason.encode!(%{id: to_string(i), args: ["secret"]})
+    Redis.command(["RPUSH", Config.key("dead") | rows])
+    Redis.command(["LPUSH", Config.key("queue:" <> hd(Config.queues())) | rows])
+
+    for kind <- [:ready, :dead] do
+      assert {:ok, [%{"id" => "101"}]} = Inventory.list(kind, 1)
+    end
+
+    assert {:noreply, 1, 250} = Kiqside.Redrive.handle_info(:timeout, nil)
+    assert {:noreply, nil, 30_000} = Kiqside.Redrive.handle_info(:timeout, 1)
+    assert {:error, :invalid_page} = Inventory.list(:dead, -1)
+  end
 end

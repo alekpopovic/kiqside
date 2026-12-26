@@ -4,23 +4,32 @@ defmodule Kiqside.Inventory do
   alias Kiqside.Storage.Adapter
 
   @scheduled Adapter.script("""
-             local ids=redis.call('ZRANGE',KEYS[1],0,99)
+             local ids=redis.call('ZRANGE',KEYS[1],ARGV[1],tonumber(ARGV[1])+99)
              for i,id in ipairs(ids) do ids[i]=redis.call('HGET',KEYS[2],id) or id end
              return ids
              """)
   @ready Adapter.script("""
          local rows={}
+         local skip=tonumber(ARGV[1])
          for i=2,#KEYS do
-           for _,id in ipairs(redis.call('LRANGE',KEYS[i],-100,-1)) do
+           local n=redis.call('LLEN',KEYS[i])
+           if skip<n then
+             local batch=redis.call('LRANGE',KEYS[i],math.max(0,n-skip-(100-#rows)),n-skip-1)
+             for j=#batch,1,-1 do
+               local id=batch[j]
              rows[#rows+1]=redis.call('HGET',KEYS[1],id) or id
              if #rows>=100 then return rows end
+             end
            end
+           skip=math.max(0,skip-n)
          end
          return rows
          """)
 
-  def list(kind) when kind in [:dead, :scheduled, :ready] do
-    with {:ok, rows} <- load(Storage.backend(), kind) do
+  def list(kind), do: list(kind, 0)
+
+  def list(kind, page) when kind in [:dead, :scheduled, :ready] and page in 0..10_000 do
+    with {:ok, rows} <- load(Storage.backend(), kind, page * 100) do
       {:ok,
        for(
          raw <- rows,
@@ -34,15 +43,16 @@ defmodule Kiqside.Inventory do
     end
   end
 
-  defp load(Storage.RedisBackend, :dead),
-    do: Adapter.command(["LRANGE", Config.key("dead"), 0, 99])
+  def list(_, _), do: {:error, :invalid_page}
 
-  defp load(Storage.RedisBackend, :scheduled),
-    do: Adapter.eval(@scheduled, ["schedule", "jobs"], [])
+  defp load(Storage.RedisBackend, :dead, offset),
+    do: Adapter.command(["LRANGE", Config.key("dead"), offset, offset + 99])
 
-  defp load(Storage.RedisBackend, :ready),
-    do: Adapter.eval(@ready, ["jobs" | Enum.map(Config.queues(), &("queue:" <> &1))], [])
+  defp load(Storage.RedisBackend, :scheduled, offset),
+    do: Adapter.eval(@scheduled, ["schedule", "jobs"], [offset])
 
-  defp load(b, :dead), do: b.dead()
-  defp load(b, kind), do: b.inventory(kind)
+  defp load(Storage.RedisBackend, :ready, offset),
+    do: Adapter.eval(@ready, ["jobs" | Enum.map(Config.queues(), &("queue:" <> &1))], [offset])
+
+  defp load(b, kind, offset), do: b.inventory(kind, offset)
 end

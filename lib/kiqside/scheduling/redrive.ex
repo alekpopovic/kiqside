@@ -14,12 +14,23 @@ defmodule Kiqside.Redrive do
     {:ok, nil, 30_000}
   end
 
-  def handle_info(:timeout, _) do
-    with {:ok, jobs} <- Inventory.list(:dead) do
-      Enum.each(jobs, &retry(&1, Config.get(:redrive, %{})))
-    end
+  def handle_info(:timeout, state) do
+    page = state || 0
 
-    {:noreply, nil, 30_000}
+    case Inventory.list(:dead, page) do
+      {:ok, jobs} ->
+        policy = Config.get(:redrive, %{})
+        Enum.each(jobs, &retry(&1, policy))
+
+        if length(jobs) == 100 and page < 10_000 do
+          {:noreply, page + 1, 250}
+        else
+          {:noreply, nil, 30_000}
+        end
+
+      _ ->
+        {:noreply, state, 30_000}
+    end
   end
 
   def retry(

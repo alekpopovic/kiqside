@@ -62,16 +62,16 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
     def metadata(op), do: transaction(op)
     def active, do: transaction({:active})
     def dead, do: transaction({:dead})
-    def inventory(kind), do: transaction({:inventory, kind})
+    def inventory(kind, offset \\ 0), do: transaction({:inventory, kind, offset})
 
-    defp perform({:inventory, kind}) do
-      order = if kind == :scheduled, do: "available,pos", else: "pos"
+    defp perform({:inventory, kind, offset}) do
+      order = Map.fetch!(%{scheduled: "available,pos", ready: "pos", dead: "pos DESC"}, kind)
 
       {:ok,
        List.flatten(
          rows(
-           "SELECT raw FROM kiqside_jobs WHERE ns=$1 AND state=$2 ORDER BY #{order} LIMIT 100",
-           [Atom.to_string(kind)]
+           "SELECT raw FROM kiqside_jobs WHERE ns=$1 AND state=$2 ORDER BY #{order} LIMIT 100 OFFSET $3",
+           [Atom.to_string(kind), offset]
          )
        )}
     end
