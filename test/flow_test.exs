@@ -142,6 +142,23 @@ defmodule TemplateTest do
   @impl true
   def steps(1, %{rows: rows}), do: Template.parallel(Sum, rows, Sum)
 
+  test "append a parallel stage and its join as one version" do
+    {:ok, %{"id" => id}} = Flow.start([{"root", Sum, [], []}])
+    assert {:error, :invalid_stage} = Template.expand_join(id, 1, "root", "empty", Sum, [], Sum)
+
+    assert {:ok, %{"version" => 2}} =
+             Template.expand_join(id, 1, "root", "total", Sum, [[4], [7]], Sum)
+
+    assert {:error, :conflict} = Template.expand_join(id, 1, "root", "other", Sum, [[1]], Sum)
+    assert {:error, :unknown_step} = Flow.step_id(id, "other-0")
+    {:ok, last} = Flow.step_id(id, "total")
+
+    assert Enum.any?(1..150, fn _ ->
+             Process.sleep(20)
+             Kiqside.result(last) == {:ok, 11}
+           end)
+  end
+
   test "parallel template joins all outputs and accepts new branches" do
     {:ok, %{"id" => id}} = Template.start(__MODULE__, 1, %{rows: [[1], [2]]}, "first")
     assert {:ok, _} = Template.expand(id, 1, "join", [{"next", Sum, [1], [pass_results: true]}])

@@ -26,6 +26,29 @@ defmodule Kiqside.Template do
     Kiqside.Flow.append(id, version, steps)
   end
 
+  @doc """
+  Append a parallel stage and its join in one version-checked write.
+  The branches wait for parent. The join receives outputs in input order.
+  Use a distinct stage name for each expansion of a running workflow.
+  """
+  def expand_join(id, version, parent, stage, worker, rows, join)
+      when is_binary(parent) and is_binary(stage) and byte_size(stage) in 1..120 and
+             is_list(rows) and length(rows) in 1..998 do
+    branches =
+      for {args, index} <- Enum.with_index(rows),
+          do: {"#{stage}-#{index}", worker, args, [after: [parent]]}
+
+    names = Enum.map(branches, &elem(&1, 0))
+
+    Kiqside.Flow.append(
+      id,
+      version,
+      branches ++ [{stage, join, [], [after: names, pass_results: true]}]
+    )
+  end
+
+  def expand_join(_, _, _, _, _, _, _), do: {:error, :invalid_stage}
+
   @doc "Build a sequential template from {name,worker,args} entries."
   def sequence(entries) do
     Enum.map_reduce(entries, nil, fn {name, worker, args}, previous ->
