@@ -2,25 +2,26 @@ services:
   dev:
     image: elixir:1.19
     profiles: [dev]
-    working_dir: /src
+    working_dir: /work
     volumes: [".:/src:ro", "dev-build:/build"]
     environment:
       MIX_BUILD_PATH: /build/dev
       REDIS_URL: redis://redis:6379
-    command: ["sh", "-ec", "mix local.hex --force && mix local.rebar --force && mix compile && iex -S mix run --no-start"]
+    command: ["sh", "-ec", "cp -R /src/mix.exs /src/mix.lock /src/lib /src/config /src/priv /src/test /work/ && mix local.hex --force && mix local.rebar --force && mix deps.get --check-locked && mix compile && iex -S mix run --no-start"]
     depends_on:
       redis: {condition: service_healthy}
   test:
     image: elixir:1.19
     profiles: [test]
-    working_dir: /src
+    working_dir: /work
     volumes: [".:/src:ro"]
     environment:
       MIX_ENV: test
       MIX_BUILD_PATH: /tmp/build
+      MIX_DEPS_PATH: /work/deps
       REDIS_URL: redis://test-redis:6379
       KIQ_TEST_PG: postgres://postgres:test@test-db/postgres
-    command: ["sh", "-ec", "mix local.hex --force && mix local.rebar --force && mix test"]
+    command: ["sh", "-ec", "cp -R /src/mix.exs /src/mix.lock /src/lib /src/config /src/priv /src/test /work/ && mix local.hex --force && mix local.rebar --force && mix deps.get --check-locked && mix test"]
     depends_on:
       test-redis: {condition: service_healthy}
       test-db: {condition: service_healthy}
