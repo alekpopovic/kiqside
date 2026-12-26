@@ -33,7 +33,24 @@ spec:
           type: AverageValue
           averageValue: {{ .Values.queueScaling.jobsPerReplica | quote }}
     {{- end }}
+    {{- if and .Values.queueScaling.enabled (gt (int .Values.queueScaling.headAgeSeconds) 0) }}
+    - type: External
+      external:
+        metric:
+          name: kiqside_head_age_seconds
+          selector:
+            matchLabels:
+              queue: {{ .Values.queueScaling.queue | quote }}
+              tenant: {{ .Values.queueScaling.tenant | quote }}
+        target:
+          type: Value
+          value: {{ .Values.queueScaling.headAgeSeconds | quote }}
+    {{- end }}
   behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 15
+      policies:
+        - {type: Percent, value: 100, periodSeconds: 60}
     scaleDown:
       stabilizationWindowSeconds: 300
 {{- end }}

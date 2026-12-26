@@ -21,3 +21,5 @@ queueScaling:
   queue: default
   tenant: ""
   jobsPerReplica: 100
+  # Requires an external metrics adapter exposing the oldest ready age in seconds.
+  headAgeSeconds: 0
