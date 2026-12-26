@@ -66,3 +66,9 @@ window.addEventListener('phx:page-loading-stop', () => {
   if (focusSearch) document.querySelector('#ks input[name=q]')?.focus();
   focusSearch = false;
 });
+
+document.addEventListener("input", event => {
+  if (event.target.id !== "dag-zoom") return;
+  const graph = document.querySelector("#ks .dag");
+  if (graph) graph.style.zoom = Number(event.target.value) / 100;
+});

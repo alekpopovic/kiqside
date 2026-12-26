@@ -1,6 +1,16 @@
 defmodule Kiqside.Web.Pages.Queues do
   use Phoenix.Component
 
+  def estimate(%{paused: true}, _), do: "Paused"
+  def estimate(%{size: 0}, _), do: "Drained"
+
+  def estimate(q, rates) do
+    case Map.get(rates, q.name, 0) do
+      0 -> "No recent completions"
+      count -> "~#{ceil(q.size * 60 / count)}s to drain"
+    end
+  end
+
   def panel(assigns) do
     ~H"""
     <section :if={@view in ["overview", "queues"]}>
@@ -40,6 +50,18 @@ defmodule Kiqside.Web.Pages.Queues do
           </tr>
         </tbody>
       </table>
+    </section>
+    <section :if={@view == "queues"}>
+      <h2>Completion rate</h2>
+      <p>Based on the last minute of sampled acknowledgements, assuming no new arrivals.</p>
+      <% cutoff = System.system_time(:second) - 60 %>
+      <% rates =
+        @history
+        |> Enum.filter(&(&1["status"] == "ack" and String.to_integer(&1["at"]) >= cutoff))
+        |> Enum.frequencies_by(& &1["queue"]) %>
+      <p :for={q <- @stats.queues}>
+        {q.name} · {Map.get(rates, q.name, 0)}/min · {estimate(q, rates)}
+      </p>
     </section>
     <div :if={@view == "queues"} class="tools">
       <section :if={@admin}>

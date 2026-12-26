@@ -23,10 +23,12 @@ defmodule Kiqside.Policy do
   def tick(queues, seen) do
     nodes = if Config.get(:balance_nodes, false), do: node_count(), else: 1
 
+    depth = Kiqside.Runtime.get("alert_depth") || Config.get(:alert_depth, :infinity)
+
     Enum.reduce(queues, MapSet.new(), fn q, acc ->
       adapt(%{q | size: ceil(q.size / nodes)}, Config.get(:adaptive, %{})[q.name])
 
-      if q.size >= Config.get(:alert_depth, :infinity) do
+      if q.size >= depth do
         alert(seen, q)
         MapSet.put(acc, q.name)
       else

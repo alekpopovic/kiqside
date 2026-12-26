@@ -158,10 +158,20 @@ defmodule Kiqside.Web.Operations do
       </p>
       <p>{@stats.dead} dead jobs · {length(@nodes)} reporting nodes</p>
       <p :for={q <- @stats.queues}>
-        {q.name} · {q.size} pending · head age {q.head_age}s · {if q.head_age >= @threshold,
-          do: "Over threshold",
-          else: "Within threshold"}
+        <strong :if={@alert_depth != nil and q.size >= @alert_depth}>Depth warning · </strong> {q.name} · {q.size} pending · head age {q.head_age}s · {if q.head_age >=
+                                                                                                                                                            @threshold,
+                                                                                                                                                          do:
+                                                                                                                                                            "Over threshold",
+                                                                                                                                                          else:
+                                                                                                                                                            "Within threshold"}
       </p>
+      <form :if={"alert_depth" in @controls and @alert_depth != nil} phx-submit="alert_depth">
+        <label>
+          Shared depth warning per queue
+          <input type="number" name="depth" value={@alert_depth} min="1" max="10000000" required />
+        </label>
+        <button>Save warning</button>
+      </form>
       <form phx-change="threshold">
         <label>
           Session warning threshold in seconds

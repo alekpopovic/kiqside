@@ -59,4 +59,11 @@ defmodule GroupTest do
     assert :ok = Supervisor.terminate_child(Kiqside.Plugins, Agent)
     assert :ok = Supervisor.delete_child(Kiqside.Plugins, Agent)
   end
+
+  test "shared warning depth is bounded" do
+    Kiqside.Tenant.bind("depth")
+    assert {:error, :invalid_depth} = Kiqside.Runtime.set_alert_depth(0)
+    assert {:ok, 1} = Kiqside.Runtime.set_alert_depth(120)
+    assert Kiqside.Runtime.get("alert_depth") == 120
+  end
 end

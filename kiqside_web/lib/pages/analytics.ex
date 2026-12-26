@@ -36,6 +36,17 @@ defmodule Kiqside.Web.Pages.Analytics do
     <Kiqside.Web.Panels.overview :if={@view == "analytics"} rows={sample} snapshot={@snapshot} />
     <pre :if={@view == "analytics" and @detail != nil}>{inspect(@detail,pretty: true)}</pre>
     <section :if={@view == "analytics"}>
+      <div :if={@range != "all"}>
+        <% cutoff = System.system_time(:second) - String.to_integer(@range) %>
+        <% previous =
+          Enum.count(
+            @history,
+            &(String.to_integer(&1["at"]) in (cutoff - String.to_integer(@range))..(cutoff - 1))
+          ) %>
+        <p>
+          Attempts in the latest 1,000 records · {length(sample)} this period · {previous} previous period
+        </p>
+      </div>
       <h2>Recent duration · microseconds</h2>
       <div class="chart">
         <% peak = Enum.max([1 | Enum.map(Enum.take(sample, 60), & &1["duration_us"])]) %>

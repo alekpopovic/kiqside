@@ -62,7 +62,16 @@ defmodule Kiqside.Web.Editor do
     ~H"""
     <section>
       <h2>Workflow editor</h2>
-      <div :if={@draft != []} class="dag" aria-label="Execution stages">
+      <label :if={@draft != []}>
+        Diagram zoom <input type="range" min="50" max="160" value="100" step="10" id="dag-zoom" />
+      </label>
+      <div
+        :if={@draft != []}
+        class="dag"
+        tabindex="0"
+        style="overflow:auto"
+        aria-label="Execution stages"
+      >
         <div :for={{depth, rows} <- graph(@draft) |> Enum.group_by(&elem(&1, 2)) |> Enum.sort()}>
           <small>Stage {depth + 1}</small>
           <article :for={{name, parents, _, condition} <- rows} draggable="true" data-step={name}>

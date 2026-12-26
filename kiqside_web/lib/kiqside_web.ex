@@ -158,12 +158,13 @@ defmodule Kiqside.Web do
       accounts != nil and socket.assigns.tenant == nil and allowed?(socket, "accounts", nil)
 
     assign(socket,
+      alert_depth: Kiqside.Runtime.get("alert_depth") || Kiqside.Config.get(:alert_depth, nil),
       manager: manager,
       accounts: if(manager and view == "users", do: accounts.list()),
       inventory: inventory,
       controls:
         Enum.filter(
-          ~w(create_queue scale rate drain restart retry cancel stop_job move pause resume cron_write cron_on cron_off outbox_retry audit),
+          ~w(alert_depth create_queue scale rate drain restart retry cancel stop_job move pause resume cron_write cron_on cron_off outbox_retry audit),
           &allowed?(socket, &1, socket.assigns.tenant)
         ),
       editor: allowed?(socket, "workflow", socket.assigns.tenant) and Editor.workers() != [],
@@ -245,6 +246,13 @@ defmodule Kiqside.Web do
   def handle_event("selection", %{"op" => action, "ids" => ids}, socket)
       when is_list(ids) and action in ~w(cancel retry) do
     mutate(socket, action, ids |> Enum.filter(&is_binary/1) |> Enum.uniq() |> Enum.take(100), nil)
+  end
+
+  def handle_event("alert_depth", %{"depth" => n}, socket) when is_binary(n) do
+    case Integer.parse(n) do
+      {v, ""} -> mutate(socket, "alert_depth", ["tenant"], v)
+      _ -> {:noreply, assign(socket, notice: "Invalid depth")}
+    end
   end
 
   def handle_event("threshold", %{"seconds" => n}, socket) when is_binary(n) do
@@ -483,6 +491,8 @@ defmodule Kiqside.Web do
     end
   end
 
+  defp operation("alert_depth", _, n), do: Kiqside.Runtime.set_alert_depth(n)
+
   defp operation("move", id, {q, pos}),
     do: Kiqside.move(id, q, if(pos == "front", do: :front, else: :back))
 
@@ -551,6 +561,7 @@ defmodule Kiqside.Web do
           outbox: [],
           inventory: [],
           threshold: 60,
+          alert_depth: nil,
           accounts: nil,
           manager: false,
           simulation: [],
@@ -695,6 +706,7 @@ defmodule Kiqside.Web do
               history={@history}
               stats={@stats}
               threshold={@threshold}
+              alert_depth={@alert_depth}
               controls={@controls}
               q={@q}
               snapshot={@snapshot}
@@ -717,6 +729,7 @@ defmodule Kiqside.Web do
               admin={@admin}
               controls={@controls}
               outbox={@outbox}
+              history={@history}
               path={@path}
               snapshot={@snapshot}
               stats={@stats}

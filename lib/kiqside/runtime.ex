@@ -22,6 +22,10 @@ defmodule Kiqside.Runtime do
 
   def get(k), do: :persistent_term.get({__MODULE__, Config.key("")}, %{})[k]
 
+  @doc "Override the shared queue depth warning for this tenant."
+  def set_alert_depth(depth) when depth in 1..10_000_000, do: put("alert_depth", depth)
+  def set_alert_depth(_), do: {:error, :invalid_depth}
+
   @spec set_rate(binary(), non_neg_integer()) :: Kiqside.change()
   def set_rate(queue, n) when n in 0..1_000_000 do
     if queue in Config.queues(), do: put("rate:" <> queue, n), else: {:error, :unknown_queue}
