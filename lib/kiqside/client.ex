@@ -20,9 +20,7 @@ defmodule Kiqside.Client do
     do: submit(worker, args, Keyword.put(opts, :unique_for, 120), nil, slot)
 
   defp submit(worker, args, opts, at, slot \\ nil) do
-    with {:ok, job} <- Job.build(worker, args, opts),
-         job = %{job | scheduled_at: at},
-         {:ok, json} <- Kiqside.Codec.encode(job),
+    with {:ok, job, json} <- Job.prepare(worker, args, opts, at),
          {:ok, 1} <-
            Kiqside.Testing.dispatch([job], fn ->
              Kiqside.Admission.submit([{job, json, slot || unique(job), job.unique_for}])
@@ -101,8 +99,7 @@ defmodule Kiqside.Client do
 
   defp prepare(worker, rows, opts) do
     Enum.reduce_while(rows, {:ok, []}, fn args, {:ok, acc} ->
-      with {:ok, job} <- Job.build(worker, args, opts),
-           {:ok, json} <- Kiqside.Codec.encode(job) do
+      with {:ok, job, json} <- Job.prepare(worker, args, opts, nil) do
         {:cont, {:ok, [{job, json} | acc]}}
       else
         error -> {:halt, error}

@@ -72,6 +72,19 @@ defmodule Kiqside.Job do
 
   @spec build(module(), list(), keyword()) :: {:ok, t()} | {:error, term()}
   def build(worker, args, opts) do
+    with {:ok, job} <- construct(worker, args, opts), do: Kiqside.Payload.validate(job)
+  end
+
+  @doc false
+  def prepare(worker, args, opts, at) do
+    with {:ok, base} <- construct(worker, args, opts),
+         job = %{base | scheduled_at: at},
+         {:ok, plain} <- Kiqside.Payload.checked_json(job),
+         {:ok, encoded} <- Kiqside.Codec.prepared(job, plain),
+         do: {:ok, job, encoded}
+  end
+
+  defp construct(worker, args, opts) do
     if is_atom(worker) and Keyword.keyword?(opts) and allowed?(worker) do
       defaults =
         if function_exported?(worker, :__kiqside_options__, 0),
@@ -79,7 +92,7 @@ defmodule Kiqside.Job do
           else: []
 
       job = new(worker, args, Keyword.merge(defaults, opts))
-      with {:ok, valid} <- validate(job), do: Kiqside.Payload.validate(valid)
+      validate(job)
     else
       {:error, :invalid_worker_or_options}
     end

@@ -2,6 +2,10 @@ defmodule Kiqside.Codec do
   @moduledoc false
   alias Kiqside.Config
 
+  def prepared(job, plain) do
+    if Config.get(:compress_above, nil) || current(), do: pack(job), else: {:ok, plain}
+  end
+
   def encode(job) do
     if Config.get(:compress_above, nil) || current() do
       pack(job)

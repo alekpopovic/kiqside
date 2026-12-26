@@ -3,6 +3,10 @@ defmodule Kiqside.Payload do
   alias Kiqside.Config
 
   def validate(job) do
+    with {:ok, _} <- checked_json(job), do: {:ok, job}
+  end
+
+  def checked_json(job) do
     with {:ok, json} <- Jason.encode(job) do
       cond do
         byte_size(json) > Config.get(:max_payload_bytes, 1_048_576) ->
@@ -12,7 +16,7 @@ defmodule Kiqside.Payload do
           {:error, :payload_too_deep}
 
         true ->
-          {:ok, job}
+          {:ok, json}
       end
     end
   end
