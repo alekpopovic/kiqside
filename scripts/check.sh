@@ -22,6 +22,7 @@ if [[ ${1:-} == --integration || ${1:-} == --host-integration ]]; then
   bash bench/cluster.sh
   bash bench/sentinel.sh
   bash bench/replica_lag.sh
+  bash bench/live_handoff.sh
   bash bench/pressure.sh
   bash bench/postgres_crash.sh
   bash bench/postgres_failover.sh
