@@ -30,7 +30,31 @@ defmodule KiqsideHost.Access do
     end)
   end
 
-  def call(conn, opts) do
+  def keys(entries) do
+    Enum.map(entries, fn {name, %{"key" => key, "role" => role}} ->
+      true = is_binary(key) and byte_size(key) >= 32 and role in ~w(viewer operator)
+      {name, key, role}
+    end)
+  end
+
+  def call(conn, :api) do
+    case get_req_header(conn, "authorization") do
+      ["Bearer " <> token] ->
+        keys = Application.get_env(:kiqside_host, :api_keys, [])
+
+        case Enum.find(keys, fn {_, value, _} -> Plug.Crypto.secure_compare(value, token) end) do
+          {name, _, role} -> conn |> assign(:actor, "key:" <> name) |> assign(:role, role)
+          _ -> conn |> send_resp(401, "Unauthorized") |> halt()
+        end
+
+      _ ->
+        login(conn, :api)
+    end
+  end
+
+  def call(conn, :browser), do: login(conn, :browser)
+
+  defp login(conn, opts) do
     identity =
       case Plug.BasicAuth.parse_basic_auth(conn) do
         {name, password} -> authenticate(name, password, nil)

@@ -25,4 +25,18 @@ defmodule AccessTest do
     assert Access.allowed?(%{assigns: %{role: "operator"}}, "retry", nil)
     refute Access.allowed?(%{assigns: %{role: "operator"}}, "restart", nil)
   end
+
+  test "rate limiter separates API traffic from sign-in attempts" do
+    start_supervised!(KiqsideHost.Throttle)
+    conn = Plug.Test.conn(:get, "/")
+    for _ <- 1..20, do: refute(KiqsideHost.Throttle.call(conn, :login).halted)
+    assert KiqsideHost.Throttle.call(conn, :login).status == 429
+    refute KiqsideHost.Throttle.call(conn, :api).halted
+    token = String.duplicate("t", 32)
+    keys = Access.keys(%{"monitor" => %{"key" => token, "role" => "viewer"}})
+    Application.put_env(:kiqside_host, :api_keys, keys)
+
+    assert Access.call(Plug.Conn.put_req_header(conn, "authorization", "Bearer " <> token), :api).assigns.role ==
+             "viewer"
+  end
 end

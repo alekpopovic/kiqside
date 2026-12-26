@@ -63,8 +63,12 @@ defmodule KiqsideHost.Controller do
     id = Base.url_encode64(:crypto.strong_rand_bytes(12))
 
     case Ecto.Multi.new() |> Kiqside.Outbox.add(:probe, Probe, [id]) |> Repo.transaction() do
-      {:ok, %{probe: job}} -> conn |> put_status(202) |> json(%{id: job.id, probe: id})
-      _ -> send_resp(conn, 503, "unavailable")
+      {:ok, %{probe: job}} ->
+        Kiqside.Insights.audit("submit", job.id, "ok", conn.assigns.actor)
+        conn |> put_status(202) |> json(%{id: job.id, probe: id})
+
+      _ ->
+        send_resp(conn, 503, "unavailable")
     end
   end
 
@@ -115,6 +119,7 @@ defmodule KiqsideHost.Router do
   import Phoenix.LiveView.Router
 
   pipeline :browser do
+    plug(KiqsideHost.Throttle, :browser)
     plug(:fetch_session)
     plug(KiqsideHost.Access, :browser)
     plug(:protect_from_forgery)
@@ -123,6 +128,7 @@ defmodule KiqsideHost.Router do
   end
 
   pipeline :login do
+    plug(KiqsideHost.Throttle, :login)
     plug(:fetch_session)
     plug(Plug.Parsers, parsers: [:urlencoded], length: 8192)
     plug(:protect_from_forgery)
@@ -137,6 +143,7 @@ defmodule KiqsideHost.Router do
   end
 
   pipeline :api do
+    plug(KiqsideHost.Throttle, :api)
     plug(KiqsideHost.Access, :api)
     plug(:require_api_client)
   end
@@ -145,7 +152,7 @@ defmodule KiqsideHost.Router do
     if get_req_header(conn, "x-kiqside-client") == ["api"] and
          (conn.method == "GET" or conn.assigns.role != "viewer"),
        do: conn,
-       else: conn |> send_resp(403, "Missing X-Kiqside-Client") |> halt()
+       else: conn |> send_resp(403, "Forbidden") |> halt()
   end
 
   get("/health", KiqsideHost.Controller, :health)
@@ -190,6 +197,7 @@ defmodule KiqsideHost.Application do
   def start(_, _) do
     children = [
       Repo,
+      KiqsideHost.Throttle,
       %{id: :schema, start: {__MODULE__, :bootstrap, []}},
       {Kiqside.Outbox.Publisher, repo: Repo},
       {Phoenix.PubSub, name: KiqsideHost.PubSub},

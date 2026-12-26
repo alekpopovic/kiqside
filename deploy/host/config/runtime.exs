@@ -54,3 +54,11 @@ config :kiqside,
 
 config :kiqside_web, authorize: {KiqsideHost.Access, :allowed?}
 config :kiqside_web, editor_workers: [KiqsideHost.Probe]
+
+keys =
+  case System.get_env("KIQSIDE_API_KEYS") do
+    v when v in [nil, ""] -> %{}
+    json -> Jason.decode!(json)
+  end
+
+config :kiqside_host, api_keys: KiqsideHost.Access.keys(keys)

@@ -8,6 +8,10 @@
     {
       "basic": [],
       "client": []
+    },
+    {
+      "bearer": [],
+      "client": []
     }
   ],
   "components": {
@@ -21,6 +25,10 @@
         "in": "header",
         "name": "X-Kiqside-Client",
         "description": "Send api as the header value."
+      },
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
       }
     }
   },
