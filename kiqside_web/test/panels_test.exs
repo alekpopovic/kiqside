@@ -20,4 +20,11 @@ defmodule PanelsTest do
     assert [^row] = Panels.filter([row], "queue:a mail attempt:3")
     assert [] = Panels.filter([row], "queue:b")
   end
+
+  test "detect repeated acknowledgements and filter by latency" do
+    row = %{"id" => "a", "status" => "ack", "duration_us" => 1200}
+    assert [{"a", 2}] = Panels.duplicates([row, row, %{row | "status" => "dead"}])
+    assert [^row] = Panels.filter([row], "min_us:1100")
+    assert [] = Panels.filter([row], "min_us:1300")
+  end
 end

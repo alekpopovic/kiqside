@@ -13,3 +13,26 @@
 #ks select{color:inherit;background:var(--card);border:1px solid currentColor;padding:6px 10px;border-radius:7px}
 #ks a{color:var(--accent)}#ks button:disabled{opacity:.5;cursor:default}
 #ks th{border-bottom:1px solid var(--accent)}#ks td{font-variant-numeric:tabular-nums}
+
+#ks{--line:color-mix(in srgb,var(--ink) 15%,transparent);max-width:1500px;margin:auto;line-height:1.5;min-height:100vh}
+#ks *{box-sizing:border-box}
+#ks header,#ks nav,#ks form{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+#ks nav{gap:1.2rem}
+#ks nav a{font-weight:600;text-decoration:none}
+#ks header small{letter-spacing:.2em;font-weight:bold;color:var(--accent)}
+#ks h1,#ks h2{margin:.2rem 0 .75rem;letter-spacing:-.03em}
+#ks aside{border-left:4px solid var(--accent);padding:12px 18px;background:var(--card);margin:1rem 0;border-radius:0 12px 12px 0}
+#ks aside p{margin:.25rem 0}
+#ks section,#ks article{border:1px solid var(--line);box-shadow:0 3px 12px #12284006}
+#ks table{border-collapse:collapse}
+#ks th,#ks td{padding:10px 12px;border-bottom:1px solid var(--line)}
+#ks tr:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+#ks button:hover:not(:disabled){color:var(--card);background:var(--accent)}
+#ks input:not([type=checkbox]){border-color:var(--line);min-width:10rem;flex:1;width:auto}
+#ks input[type=checkbox]{width:auto}
+#ks select,#ks button,#ks input{min-height:36px;font:inherit}
+#ks .chart i{border-radius:4px 4px 0 0}
+#ks .grid strong{font-variant-numeric:tabular-nums;letter-spacing:-.05em}
+#ks .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+#ks :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media(max-width:660px){#ks header nav{order:3;width:100%;gap:.7rem}#ks .grid{grid-template-columns:repeat(2,minmax(0,1fr))}#ks strong{font-size:21px}#ks article,#ks section{padding:12px}}

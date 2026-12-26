@@ -332,7 +332,13 @@ defmodule Kiqside.Web do
       </style>
 
       <header>
-        <h1>Kiqside</h1>
+        <div>
+          <small>OPERATIONS</small>
+          <h1>Kiqside</h1>
+        </div>
+        <nav>
+          <a href="#queues">Queues</a><a href="#history">History</a><a href="#workflows">Workflows</a><a href="#nodes">Nodes</a>
+        </nav>
         <form phx-change="theme">
           <label>
             Theme
@@ -351,86 +357,20 @@ defmodule Kiqside.Web do
           </select>
         </label>
       </form>
-      <section :if={@admin}>
-        <form phx-submit="bulk" data-confirm="Apply to up to 100 jobs?">
-          <input name="ids" placeholder="Space-separated job IDs" required />
-          <select name="op">
-            <option>retry</option>
-            <option>cancel</option>
-          </select>
-          <button>Apply</button>
-        </form>
-        <form phx-submit="move">
-          <input name="job_id" placeholder="Ready job ID" required />
-          <select name="queue" aria-label="Target queue">
-            <option :for={q <- Kiqside.Config.queues()}>{q}</option>
-          </select>
-          <select name="position" aria-label="Position">
-            <option>front</option>
-            <option>back</option>
-          </select>
-          <button>Move job</button>
-        </form>
-        <form phx-submit="scale">
-          <input name="queue" placeholder="Dedicated queue" required /><input
-            name="target"
-            type="number"
-            min="0"
-            max="100"
-            required
-          /><button>Scale locally</button>
-        </form>
-        <form phx-submit="rate">
-          <select name="queue">
-            <option :for={q <- Kiqside.Config.queues()}>{q}</option>
-          </select>
-          <input type="number" name="target" min="0" max="1000000" required />
-          <button>
-            Set jobs per second
-          </button>
-        </form>
-        <button
-          phx-click="drain"
-          phx-value-id="tenant"
-          data-confirm="Stop new reservations for this tenant?"
-        >
-          Drain tenant
-        </button>
-        <button phx-click="restart" phx-value-id="tenant">Resume tenant</button>
-        <details>
-          <summary>Audit log</summary>
-          <p :for={row <- @snapshot.audit}>
-            {row["at"]} · {row["actor"]} · {row["action"]} · {row["target"]} · {row["status"]}
-          </p>
-        </details>
-      </section>
-      <section :if={@outbox != []}>
-        <h2>Pending outbox deliveries</h2>
-        <p :for={[seq, attempts, error, failed] <- @outbox}>
-          #{seq} · {attempts} attempts · {error}
-          <button
-            :if={failed}
-            phx-click="outbox_retry"
-            phx-value-id={seq}
-            data-confirm="Retry delivery?"
-          >
-            Retry
-          </button>
+      <aside aria-live="polite">
+        <b>Notifications</b>
+        <p :if={@notice} role="status">{@notice}</p>
+        <p :if={@stats && @stats.dead > 0}>
+          {@stats.dead} dead jobs · <a href="#history">Review history</a>
         </p>
-      </section>
-      <Editor.panel :if={@editor} draft={@draft} timeline={@timeline} selected={@selected} />
-      <section>
-        <h2>Workflow archive</h2>
-        <form phx-submit="archive">
-          <input name="query" placeholder="Step name or ID" minlength="3" maxlength="128" required />
-          <button>
-            Search archive
-          </button>
-        </form>
-        <p :for={step <- @archive_hits}>
-          {step["workflow_id"]} · {step["name"]} · {step["id"]} · {step["status"]}
+        <p :if={@stats && @stats.dead == 0 && !@notice}>No dead jobs · Refreshing every 2 seconds</p>
+        <p :for={q <- Enum.filter(if(@stats, do: @stats.queues, else: []), & &1.paused)}>
+          Processing paused · {q.name}
         </p>
-      </section>
+        <p :for={{id, count} <- Panels.duplicates(@history)}>
+          Repeated acknowledgement · {id} ({count})
+        </p>
+      </aside>
       <Panels.overview rows={@history} snapshot={@snapshot} />
       <p :if={!@stats} role="alert">Statistics unavailable. Retrying…</p>
       <div :if={@stats}>
@@ -447,13 +387,14 @@ defmodule Kiqside.Web do
           </article>
         </div>
         <section>
-          <h2>Queues</h2>
+          <h2 id="queues">Queues</h2>
           <table>
             <thead>
               <tr>
                 <th>Queue</th>
                 <th>Status</th>
                 <th>Pending</th>
+                <th>Head age</th>
                 <th></th>
               </tr>
             </thead>
@@ -462,6 +403,7 @@ defmodule Kiqside.Web do
                 <td>{q.name}</td>
                 <td>{if q.paused, do: "Paused", else: "Open"}</td>
                 <td>{q.size}</td>
+                <td>{Map.get(q, :head_age, 0)} s</td>
                 <td>
                   <button
                     :if={@admin}
@@ -475,6 +417,94 @@ defmodule Kiqside.Web do
             </tbody>
           </table>
         </section>
+        <div class="tools">
+          <section :if={@admin}>
+            <form phx-submit="bulk" data-confirm="Apply to up to 100 jobs?">
+              <input name="ids" placeholder="Space-separated job IDs" required />
+              <select name="op">
+                <option>retry</option>
+                <option>cancel</option>
+              </select>
+              <button>Apply</button>
+            </form>
+            <form phx-submit="move">
+              <input name="job_id" placeholder="Ready job ID" required />
+              <select name="queue" aria-label="Target queue">
+                <option :for={q <- Kiqside.Config.queues()}>{q}</option>
+              </select>
+              <select name="position" aria-label="Position">
+                <option>front</option>
+                <option>back</option>
+              </select>
+              <button>Move job</button>
+            </form>
+            <form phx-submit="scale">
+              <input name="queue" placeholder="Dedicated queue" required /><input
+                name="target"
+                type="number"
+                min="0"
+                max="100"
+                required
+              /><button>Scale locally</button>
+            </form>
+            <form phx-submit="rate">
+              <select name="queue">
+                <option :for={q <- Kiqside.Config.queues()}>{q}</option>
+              </select>
+              <input type="number" name="target" min="0" max="1000000" required />
+              <button>
+                Set jobs per second
+              </button>
+            </form>
+            <button
+              phx-click="drain"
+              phx-value-id="tenant"
+              data-confirm="Stop new reservations for this tenant?"
+            >
+              Drain tenant
+            </button>
+            <button phx-click="restart" phx-value-id="tenant">Resume tenant</button>
+            <details>
+              <summary>Audit log</summary>
+              <p :for={row <- @snapshot.audit}>
+                {row["at"]} · {row["actor"]} · {row["action"]} · {row["target"]} · {row["status"]}
+              </p>
+            </details>
+          </section>
+          <section :if={@outbox != []}>
+            <h2>Pending outbox deliveries</h2>
+            <p :for={[seq, attempts, error, failed] <- @outbox}>
+              #{seq} · {attempts} attempts · {error}
+              <button
+                :if={failed}
+                phx-click="outbox_retry"
+                phx-value-id={seq}
+                data-confirm="Retry delivery?"
+              >
+                Retry
+              </button>
+            </p>
+          </section>
+          <Editor.panel :if={@editor} draft={@draft} timeline={@timeline} selected={@selected} />
+          <section>
+            <h2 id="workflows">Workflow archive</h2>
+            <form phx-submit="archive">
+              <input
+                name="query"
+                placeholder="Step name or ID"
+                minlength="3"
+                maxlength="128"
+                required
+              />
+              <button>
+                Search archive
+              </button>
+            </form>
+            <p :for={step <- @archive_hits}>
+              {step["workflow_id"]} · {step["name"]} · {step["id"]} · {step["status"]}
+            </p>
+          </section>
+        </div>
         <section>
           <h2>Recent duration · microseconds</h2>
           <div class="chart">
@@ -488,7 +518,7 @@ defmodule Kiqside.Web do
           </div>
         </section>
         <section>
-          <h2>Live job history</h2>
+          <h2 id="history">Live job history</h2>
           <% filtered = Panels.filter(@history, @q) %>
           <a
             :for={fmt <- [:csv, :json]}
@@ -513,7 +543,7 @@ defmodule Kiqside.Web do
               placeholder="queue:emails status:dead attempt:2"
             /><button>Look up ID</button>
           </form>
-          <p role="status">{@notice}</p>
+
           <ol :if={@detail}>
             <li :for={event <- Enum.filter(@history, &(&1["id"] == (@detail[:id] || @detail["id"])))}>
               Attempt {event["attempt"]} · {event["status"]} · {event["duration_us"]} μs · {event[
@@ -564,9 +594,13 @@ defmodule Kiqside.Web do
         </section>
         <div class="grid">
           <section>
-            <h2>Nodes</h2>
+            <h2 id="nodes">Nodes</h2>
             <p :for={n <- @nodes}>
-              {n["hostname"]} · {n["processors"]} processors · {div(n["memory"], 1_048_576)} MiB · v{n[
+              <b>{if System.system_time(:second) - n["at"] > 10, do: "Delayed", else: "Online"}</b>
+              {n["hostname"]} · {length(n["active"] || [])} active · {n["processors"]} processors · {div(
+                n["memory"],
+                1_048_576
+              )} MiB · v{n[
                 "version"
               ]}
             </p>

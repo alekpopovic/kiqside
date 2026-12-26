@@ -108,17 +108,34 @@ defmodule Kiqside.Web.Panels do
     """
   end
 
+  def duplicates(rows) do
+    rows
+    |> Enum.filter(&(&1["status"] == "ack" and is_binary(&1["id"])))
+    |> Enum.frequencies_by(& &1["id"])
+    |> Enum.filter(&(elem(&1, 1) > 1))
+    |> Enum.take(10)
+  end
+
   def filter(rows, q) do
     terms = String.split(String.downcase(q))
     Enum.filter(rows, fn row -> Enum.all?(terms, &matches?(row, &1)) end)
   end
 
   defp matches?(row, term) do
-    fields = ~w(id queue worker status attempt workflow_id)
+    fields = ~w(id queue worker status attempt workflow_id workflow_step category)
 
     case String.split(term, ":", parts: 2) do
-      [k, v] -> k in fields and String.downcase(to_string(row[k])) == v
-      _ -> Enum.any?(fields, &String.contains?(String.downcase(to_string(row[&1])), term))
+      ["min_us", v] ->
+        case Integer.parse(v) do
+          {n, ""} when n >= 0 -> is_integer(row["duration_us"]) and row["duration_us"] >= n
+          _ -> false
+        end
+
+      [k, v] ->
+        k in fields and String.downcase(to_string(row[k])) == v
+
+      _ ->
+        Enum.any?(fields, &String.contains?(String.downcase(to_string(row[&1])), term))
     end
   end
 
