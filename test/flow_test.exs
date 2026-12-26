@@ -132,7 +132,7 @@ end
 
 defmodule TemplateTest do
   use ExUnit.Case
-  alias Kiqside.{Template, Flow}
+  alias Kiqside.{Flow, Template}
   @behaviour Template
   defmodule Sum do
     use Kiqside.Worker

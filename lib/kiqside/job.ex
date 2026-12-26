@@ -122,11 +122,16 @@ defmodule Kiqside.Job do
 
   defp validate(j) do
     if is_binary(j.id) and is_list(j.args) and j.queue in Config.queues() and
-         is_integer(j.created_at) and is_list(j.tags) and is_map(j.metadata) and valid_limits?(j) and
+         valid_metadata?(j) and valid_limits?(j) and
          valid_dependencies?(j) and valid_signal?(j),
        do: with(:ok <- Kiqside.Schema.validate(j.worker, j.args), do: {:ok, j}),
        else: {:error, :invalid_job}
   end
+
+  defp valid_metadata?(j),
+    do:
+      is_integer(j.created_at) and timestamp?(j.enqueued_ms) and is_list(j.tags) and
+        is_map(j.metadata)
 
   defp valid_signal?(%{await: nil}), do: true
 

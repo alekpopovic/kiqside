@@ -44,11 +44,16 @@ defmodule Kiqside.Storage.State do
     step(s, op, now)
   end
 
+  defp insert_rows(s, [], _), do: {{:ok, 1}, s}
+  defp insert_rows(s, rows, now), do: step(s, {:enqueue, rows}, now)
+
+  defp put_meta({k, _, v}, m), do: Map.put(m, k, v)
+
   defp step(s, {:commit, rows, changes}, now) do
     if Enum.all?(changes, fn {k, old, _} -> s["meta"][k] == old end) do
-      case if(rows == [], do: {{:ok, 1}, s}, else: step(s, {:enqueue, rows}, now)) do
+      case insert_rows(s, rows, now) do
         {{:ok, 1}, next} ->
-          meta = Enum.reduce(changes, next["meta"], fn {k, _, v}, m -> Map.put(m, k, v) end)
+          meta = Enum.reduce(changes, next["meta"], &put_meta/2)
           {{:ok, 1}, %{next | "meta" => meta}}
 
         other ->

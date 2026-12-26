@@ -25,12 +25,7 @@ defmodule Kiqside.Flow do
 
     case get(id) do
       {:error, :not_found} ->
-        with {:ok, rows} <- prepare(id, steps, %{}) do
-          case attempt(id, rows, 0, 10, fingerprint) do
-            {:error, :conflict} -> existing(get(id), fingerprint)
-            result -> result
-          end
-        end
+        start_request(id, steps, fingerprint)
 
       result ->
         existing(result, fingerprint)
@@ -38,6 +33,15 @@ defmodule Kiqside.Flow do
   end
 
   def start(_, _), do: {:error, :invalid_request_key}
+
+  defp start_request(id, steps, fingerprint) do
+    with {:ok, rows} <- prepare(id, steps, %{}) do
+      case attempt(id, rows, 0, 10, fingerprint) do
+        {:error, :conflict} -> existing(get(id), fingerprint)
+        result -> result
+      end
+    end
+  end
 
   defp digest(value), do: Base.url_encode64(:crypto.hash(:sha256, value), padding: false)
 
