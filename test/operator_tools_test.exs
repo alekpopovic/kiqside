@@ -30,3 +30,36 @@ defmodule OperatorToolsTest do
     end)
   end
 end
+
+defmodule ImportCommandTest do
+  use ExUnit.Case
+  alias Mix.Tasks.Kiqside.Import
+
+  defmodule Work do
+    use Kiqside.Worker
+    def perform([]), do: :ok
+  end
+
+  @tag :tmp_dir
+  test "invalid workers stop the validation pass and repeated imports use one workflow", %{
+    tmp_dir: dir
+  } do
+    file = Path.join(dir, "jobs.jsonl")
+    Application.put_env(:kiqside, :workers, [Work])
+
+    on_exit(fn ->
+      Application.delete_env(:kiqside, :workers)
+      Application.delete_env(:kiqside, :storage_only)
+    end)
+
+    Kiqside.Tenant.bind("import-cli")
+    row = Jason.encode!(%{id: "source-1", worker: inspect(Work), args: []})
+    File.write!(file, row <> "\n{}\n")
+    assert_raise Mix.Error, fn -> Import.run([file, "--apply"]) end
+    assert {:ok, []} = Kiqside.Flow.list()
+    File.write!(file, row)
+    Import.run([file])
+    for _ <- 1..2, do: Import.run([file, "--apply"])
+    assert {:ok, [_]} = Kiqside.Flow.list()
+  end
+end
