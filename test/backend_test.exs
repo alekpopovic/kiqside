@@ -150,3 +150,57 @@ defmodule BackendTest do
     end
   end
 end
+
+defmodule StorePropertyTest do
+  use ExUnit.Case
+  use ExUnitProperties
+  alias Kiqside.Storage.{ETS, Postgres, RedisBackend}
+
+  defmodule Repo do
+    use Ecto.Repo, otp_app: :kiqside, adapter: Ecto.Adapters.Postgres
+  end
+
+  defmodule Work do
+    use Kiqside.Worker
+    def perform(_), do: :ok
+  end
+
+  setup do
+    start_supervised!(ETS)
+
+    if url = System.get_env("KIQ_TEST_PG") do
+      start_supervised!({Repo, url: url, log: false, pool_size: 2})
+      Application.put_env(:kiqside, :repo, Repo)
+      on_exit(fn -> Application.delete_env(:kiqside, :repo) end)
+      Repo.query!(Postgres.ddl())
+      {:ok, backends: [RedisBackend, ETS, Postgres]}
+    else
+      {:ok, backends: [RedisBackend, ETS]}
+    end
+  end
+
+  property "all stores agree on FIFO, cancellation, acknowledgement and stale tokens", %{
+    backends: backends
+  } do
+    check all(flags <- list_of(boolean(), min_length: 1, max_length: 9), max_runs: 15) do
+      jobs = for i <- 1..length(flags), do: Kiqside.Job.new(Work, [i])
+      Kiqside.Tenant.bind("property-#{System.unique_integer([:positive])}")
+
+      for b <- backends do
+        assert {:ok, 1} = b.enqueue(for j <- jobs, do: {j, Kiqside.Codec.encode!(j), "unused", 0})
+        for {j, true} <- Enum.zip(jobs, flags), do: assert({:ok, 1} = b.cancel(j.id))
+
+        for {j, false} <- Enum.zip(jobs, flags) do
+          assert {:ok, token, raw} = b.reserve(["default"])
+          assert {:ok, ^j} = Kiqside.Job.decode(raw)
+          assert {:ok, 1} = b.finish(token, :ok, 1)
+          assert {:ok, 0} = b.finish(token, :ok, 1)
+        end
+
+        assert {:ok, nil} = b.reserve(["default"])
+        expected = Enum.map(flags, &if(&1, do: "cancelled", else: "ack"))
+        assert {:ok, ^expected} = b.results(Enum.map(jobs, & &1.id))
+      end
+    end
+  end
+end
