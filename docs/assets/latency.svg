@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="375" viewBox="0 0 1080 375" role="img" aria-labelledby="title">
+<title id="title">P95 queue wait was 1.399 ms at 200 jobs per second and 876.302 ms for a bulk burst.</title>
+<g font-family="system-ui, sans-serif" fill="#ffffff"><rect x="0" y="0" width="1080" height="375" rx="20" fill="#14152d"/>
+<text x="36" y="47" font-size="27" font-weight="600" fill="white">Queue wait by percentile</text>
+<text x="739" y="45" font-size="16" font-weight="600" fill="#68efcf">REDIS    /    5,000 JOBS PER RUN</text>
+<rect x="34" y="75" width="494" height="237" rx="15" fill="#222442"/>
+<text x="56" y="113" font-size="22" font-weight="600" fill="white">Paced input</text>
+<text x="304" y="112" font-size="21" font-weight="600" fill="#68efcf">200 jobs/sec</text>
+<text x="56" y="156" font-size="16" font-weight="600" fill="#bbc0db">P50</text>
+<rect x="109" y="143" width="270" height="14" rx="12" fill="#393c60"/>
+<rect x="109" y="143" width="139.455" height="14" rx="12" fill="#68efcf"/>
+<text x="389" y="156" font-size="17" font-weight="600" fill="white">1.03 ms</text>
+<text x="56" y="201" font-size="16" font-weight="600" fill="#bbc0db">P95</text>
+<rect x="109" y="188" width="270" height="14" rx="12" fill="#393c60"/>
+<rect x="109" y="188" width="188.865" height="14" rx="12" fill="#68efcf"/>
+<text x="389" y="201" font-size="17" font-weight="600" fill="white">1.40 ms</text>
+<text x="56" y="246" font-size="16" font-weight="600" fill="#bbc0db">P99</text>
+<rect x="109" y="233" width="270" height="14" rx="12" fill="#393c60"/>
+<rect x="109" y="233" width="242.19" height="14" rx="12" fill="#68efcf"/>
+<text x="389" y="246" font-size="17" font-weight="600" fill="white">1.79 ms</text>
+<text x="56" y="288" font-size="16" font-weight="600" fill="#bbc0db">Scale   0 – 2 ms</text>
+<rect x="552" y="75" width="494" height="237" rx="15" fill="#222442"/>
+<text x="574" y="113" font-size="22" font-weight="600" fill="white">Bulk burst</text>
+<text x="822" y="112" font-size="21" font-weight="600" fill="#b9acff">4,634 jobs/sec</text>
+<text x="574" y="156" font-size="16" font-weight="600" fill="#bbc0db">P50</text>
+<rect x="627" y="143" width="270" height="14" rx="12" fill="#393c60"/>
+<rect x="627" y="143" width="139.09536" height="14" rx="12" fill="#b9acff"/>
+<text x="907" y="156" font-size="17" font-weight="600" fill="white">515.17 ms</text>
+<text x="574" y="201" font-size="16" font-weight="600" fill="#bbc0db">P95</text>
+<rect x="627" y="188" width="270" height="14" rx="12" fill="#393c60"/>
+<rect x="627" y="188" width="236.60154" height="14" rx="12" fill="#b9acff"/>
+<text x="907" y="201" font-size="17" font-weight="600" fill="white">876.30 ms</text>
+<text x="574" y="246" font-size="16" font-weight="600" fill="#bbc0db">P99</text>
+<rect x="627" y="233" width="270" height="14" rx="12" fill="#393c60"/>
+<rect x="627" y="233" width="244.96479" height="14" rx="12" fill="#b9acff"/>
+<text x="907" y="246" font-size="17" font-weight="600" fill="white">907.28 ms</text>
+<text x="574" y="288" font-size="16" font-weight="600" fill="#bbc0db">Scale   0 – 1,000 ms</text>
+<text x="34" y="350" font-size="17" font-weight="600" fill="#bbc0db">32 workers   /   Batch limit 32   /   Local runs on a shared machine   /   Each panel has its own scale</text>
+</g></svg>

@@ -1,4 +1,26 @@
 # Queue benchmarks
+
+## Redis latency at two arrival rates
+
+![Two queue latency charts with independent scales](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/latency.svg)
+
+| Arrival pattern | Completed/s | P50 | P95 | P99 | Redis commands/job |
+|---|---:|---:|---:|---:|---:|
+| Paced at 200/s | 200 | 1.033 ms | 1.399 ms | 1.794 ms | 33.64 |
+| Bulk burst | 4,634 | 515.168 ms | 876.302 ms | 907.277 ms | 21.26 |
+
+Both runs used the core at [085b4ff](https://github.com/alekpopovic/kiqside/commit/085b4ff) on a shared machine with a dedicated Redis process and three BEAM schedulers. Each submitted 5,000 jobs. The burst submitted all jobs in 186 ms. Most jobs waited behind earlier submissions. The paced producer spread them over 25 seconds. Neither run establishes a production capacity guarantee.
+
+Set REDIS_URL to a disposable instance. Reproduce the two runs with the same worker and batch limits.
+
+```sh
+export MIX_ENV=test WORKERS=32 BATCH_SIZE=32 ERL_FLAGS="+S 3:3"
+RATE=200 REPORT=paced.json mix run --no-start bench/load.exs 5000
+RATE=0 REPORT=burst.json mix run --no-start bench/load.exs 5000
+```
+
+[Raw results](https://github.com/alekpopovic/kiqside/tree/main/docs/assets/runs) · [Weekly comparisons](https://github.com/alekpopovic/kiqside/actions/workflows/benchmark.yml)
+
 ## Local Redis samples during v4 development
 
 Measurements include submission and queueing through entry into the worker.

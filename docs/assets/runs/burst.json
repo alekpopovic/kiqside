@@ -1,0 +1,1 @@
+{"workers":"32","batch_size":"32","jobs":5000,"rate":0,"queue_latency_us":{"50":515168,"95":876302,"99":907277},"beam_bytes":83999840,"redis_bytes":5.447e6,"redis_commands_per_job":21.2582,"redis_cpu_percent":53.666495522764286,"enqueue_ms":186.207,"total_ms":1079.014,"jobs_per_second":4634}

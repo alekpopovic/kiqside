@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="222" viewBox="0 0 1080 222" role="img" aria-labelledby="title">
+<title id="title">Submission, queue, lease and acknowledgement. Expired leases return to the queue.</title>
+<g font-family="system-ui, sans-serif" fill="#ffffff"><rect x="0" y="0" width="1080" height="222" rx="20" fill="#14152d"/>
+<rect x="34" y="28" width="46" height="46" rx="12" fill="#303155"/>
+<g transform="translate(45,39)"><path d="M3 3h6v6H3zM15 15h6v6h-6zM15 3h6v6h-6zM9 6h6M6 9v6q0 3 3 3h6" stroke="#68efcf" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M99 51h172l-7-7m7 7-7 7" stroke="#8e7dfa" stroke-width="2" fill="none"/><text x="34" y="111" font-size="24" font-weight="600" fill="white">Submit</text>
+<text x="34" y="140" font-size="17" font-weight="600" fill="#bbc0db">Validate payload</text>
+<rect x="300" y="28" width="46" height="46" rx="12" fill="#303155"/>
+<g transform="translate(311,39)"><path d="M3 4h18v6H3zM3 14h18v6H3zM7 7h2M7 17h2" stroke="#68efcf" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M365 51h172l-7-7m7 7-7 7" stroke="#8e7dfa" stroke-width="2" fill="none"/><text x="300" y="111" font-size="24" font-weight="600" fill="white">Queue</text>
+<text x="300" y="140" font-size="17" font-weight="600" fill="#bbc0db">Wait for capacity</text>
+<rect x="566" y="28" width="46" height="46" rx="12" fill="#303155"/>
+<g transform="translate(577,39)"><path d="M4 4h16v16H4zM2 12h6l2-4 4 8 2-4h6" stroke="#68efcf" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M631 51h172l-7-7m7 7-7 7" stroke="#8e7dfa" stroke-width="2" fill="none"/><text x="566" y="111" font-size="24" font-weight="600" fill="white">Execute</text>
+<text x="566" y="140" font-size="17" font-weight="600" fill="#bbc0db">Renew the lease</text>
+<rect x="832" y="28" width="46" height="46" rx="12" fill="#303155"/>
+<g transform="translate(843,39)"><path d="M4 3h16v18H4zM8 8h8M8 14l3 3 5-6" stroke="#68efcf" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><text x="832" y="111" font-size="24" font-weight="600" fill="white">Acknowledge</text>
+<text x="832" y="140" font-size="17" font-weight="600" fill="#bbc0db">Release children</text>
+<text x="34" y="193" font-size="17" font-weight="600" fill="#68efcf">Lease expired?</text>
+<text x="192" y="193" font-size="17" font-weight="400" fill="#bbc0db">Recovery returns unfinished work to the queue. Make side effects idempotent.</text>
+</g></svg>
