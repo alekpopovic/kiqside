@@ -1,6 +1,13 @@
 # Changelog
 
-## 5.0.0 — unreleased
+## 6.0.0 — unreleased
+
+* Reduce busy processor delays, batch PostgreSQL inserts and collect Redis queue metrics in one call. Rotate priority selection and support runtime queues, shared breakers and worker retry policies.
+* Clean up acknowledged checkpoints, retain request receipts and report unresolved workflows. Preview workflows, link children and migrate templates by appending steps.
+* Add dashboard accounts, TOTP, scoped API keys, job transfers, workflow controls and browser checks.
+* Separate web and worker services. Add optional TLS and monitoring, isolated restores and a Phoenix consumer test.
+
+## 5.0.0 — development milestone
 
 * Commit workflow jobs and definitions together. Add keyed retries, signals, approvals, templates, fenced checkpoints and opt-in archival.
 * Coordinate tenant concurrency, worker rate limits and drains. Batch PostgreSQL reservations and acknowledgements, partition ETS and reduce Redis requests.

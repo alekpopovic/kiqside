@@ -1,10 +1,17 @@
-# Upgrading to Kiqside 5
+# Upgrading to Kiqside 6
 
-Version 5 is a development release. Use the same Git revision for the core
+Version 6 is a development release. Use the same Git revision for the core
 and dashboard. The MIT license covers both packages. Public functions in
 Kiqside, Worker and Flow are the application interface. Treat storage keys,
 Lua scripts, internal modules and the example host API as implementation
 details. Pin a revision and test custom storage implementations before rollout.
+
+## From version 5
+
+1. Back up both stores and rehearse the switch on isolated volumes. Drain old workers before changing their scheduling policy. Keep tenant names, queue names and storage settings unchanged.
+2. Check numeric priority mappings and the default `fair_every: 20` rotation. Checkpoint data is removed on acknowledgement. Persist any required business record separately before returning success.
+3. Build the matching web and worker services together. Move the browser entry point to `/login`. Update custom authorization callbacks for `create_queue` and review `scale` permissions. Dashboard targets now apply per worker node across the tenant.
+4. Check `/health`, submit a probe, check its result and compare queue counts before reopening traffic. For rollback, drain again and restore the matching software and configuration. Reconcile writes before restoring any older snapshot.
 
 ## From version 4
 

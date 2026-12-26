@@ -1,6 +1,6 @@
 # Kiqside operations guide
 
-See [Upgrading to version 5](UPGRADING.md) for version 4 stores and workflow recovery.
+See [Upgrading to version 6](UPGRADING.md) for older stores and workflow recovery.
 
 ## Upgrading from version 3
 
@@ -324,3 +324,25 @@ Set Grafana and Prometheus retention to cover the desired reporting window.
 For an interactive setup use `mix kiqside.setup`. Inspect a running store
 with `mix kiqside.console`. Run `mix kiqside.import jobs.jsonl` to validate
 a normalized file before adding `--apply`. Retain stable IDs for retries.
+
+## Version 6 controls
+
+`Kiqside.Runtime.create_queue("reports", 2)` requests two processors per worker
+node. A tenant can add up to 64 runtime queues. Use
+`Kiqside.Runtime.set_capacity("reports", 0)` to drain these processors.
+Allow time for each node to refresh. Check the aggregate before scaling replicas.
+
+For a shared worker circuit use `shared_breakers: %{MyApp.Send => {5, 30000}}`.
+The second value is the cooldown in milliseconds. One probe can run after cooldown.
+For per-worker retry delays configure `retry_strategy: Kiqside.Backoff` and
+`retry_delays: %{MyApp.Send => {:full_jitter, 1, 30}}`.
+
+`Kiqside.Flow.preview(steps)` validates dependencies and returns a plan without
+running workers. `Kiqside.Flow.child(id, parent, steps, key)` links child roots
+to the parent step. `Kiqside.Template.sequence/1` and `branch/3` build common
+graphs. Use `Kiqside.Template.migrate/6` only for append-only changes.
+
+Configure `:archive_retention` in seconds to prune archived definitions while
+keeping keyed receipts. With `:audit_after` enabled, monitor
+`[:kiqside, :workflow, :unresolved]` and check external outcomes before replay.
+A missing result can also indicate expired history.

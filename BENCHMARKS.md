@@ -65,3 +65,18 @@ The report shows sampled peak memory and the most recent window latency.
 It exits successfully only when every log contains a matching verified
 count and drain marker. Compare the count and elapsed time with your own
 targets. The measured span excludes the first window and final drain.
+
+## Development comparison for 6.0
+
+Three alternating local runs per revision used four BEAM schedulers, 10,000
+jobs, five processors and batch size one. Throughput varied significantly.
+
+| Revision | Jobs/s per run | Median jobs/s | Median P95 (µs) |
+| --- | --- | ---: | ---: |
+| 9164bf0 | 3726, 1930, 2656 | 2656 | 3362420 |
+| 412f6ef | 2506, 3854, 4216 | 3854 | 2165683 |
+
+A separate paced run with 5,000 jobs, 32 processors, batch size 32 and
+500 submissions/s delivered 499 jobs/s, P95 5,274 µs and P99 9,056 µs.
+These results do not demonstrate 10,000 jobs/s or paced P95 under 5 ms.
+Repeat on a dedicated host with the final build and representative work.

@@ -1,8 +1,8 @@
 # Kiqside
-Start the [complete local stack](https://github.com/alekpopovic/kiqside/blob/main/deploy/COMPOSE.md) with `docker compose up -d --build --wait` and open http://localhost:4000.
+Start the [complete local stack](https://github.com/alekpopovic/kiqside/blob/main/deploy/COMPOSE.md) with `docker compose up -d --build --wait` and open http://localhost:4000/login. Local defaults are `admin` and `local-example-only`. Change both dashboard passwords before deployment.
 
 Kiqside executes background jobs on Elixir 1.18+ with Redis 7 or 8, ETS or PostgreSQL.
-Read the [version 5 upgrade guide](UPGRADING.md) and [operations guide](OPERATIONS.md) before upgrading.
+Read the [version 6 upgrade guide](UPGRADING.md) and [operations guide](OPERATIONS.md) before upgrading.
 It uses supervised tasks, leased reservations and JSON payloads. Design workers
 for **at-least-once execution**. An interrupted acknowledgement can cause a replay.
 
@@ -16,9 +16,9 @@ Add the repository to your dependencies and pin the commit for deployment.
 
 Start Redis, run `mix deps.get` and configure the application before boot.
 Kiqside starts its own supervision tree. The default Redis URL is
-`redis://localhost:6379`. By default five processors share queues in strict
+`redis://localhost:6379`. By default five processors share queues in
 priority order (`high`, `default`, `low`). Set `KIQSIDE_CONCURRENCY` to
-change the shared count. A saturated high queue can starve lower queues.
+change the shared count. Every twentieth claim rotates the first queue to limit starvation. Tune `:fair_every` to change this interval.
 
 ## Example
 
@@ -69,7 +69,7 @@ Kiqside.enqueue_batch(EmailWorker, [[129], [130]], {EmailWorker, [131]})
 
 Pass lists of JSON values. Map keys and atoms become strings. Per-call options
 override worker defaults. Use `queue` to route a job. The `priority` option is a
-queue alias when no queue is set. Unknown queues are rejected. Use `tags` (list)
+queue alias when no queue is set. Numeric priorities 0–2 select `high`, 3–6 select `default` and 7–9 select `low`. Override individual mappings with `priority_queues: %{0 => "emails"}`. Explicit queues, including worker defaults, take precedence. Unknown queues are rejected. Use `tags` (list)
 and `metadata` (map) for optional context. Keep payloads and failure reasons
 free of secrets.
 
