@@ -257,6 +257,47 @@ defmodule Kiqside.Web do
     end
   end
 
+  def handle_event("inspect-payload", _, socket) do
+    detail = socket.assigns[:detail]
+
+    if detail && socket.assigns[:role] == "admin" &&
+         allowed?(socket, "accounts", socket.assigns.tenant) do
+      id = detail[:id] || detail["id"]
+
+      info =
+        scoped(socket, fn ->
+          Kiqside.Insights.audit("inspect-payload", id, "view", socket.assigns.audit_actor)
+
+          case Kiqside.pending(id) do
+            {:ok, job} ->
+              %{arguments: job.args}
+
+            _ ->
+              case Kiqside.result(id) do
+                {:ok, value} -> %{result: value}
+                _ -> %{result: :unavailable}
+              end
+          end
+        end)
+
+      {:noreply,
+       assign(socket,
+         detail:
+           Map.put(
+             detail,
+             :payload,
+             inspect(info, pretty: true, limit: 30, printable_limit: 2048)
+           )
+       )}
+    else
+      {:noreply, assign(socket, notice: "Access denied")}
+    end
+  end
+
+  def handle_event("hide-payload", _, socket) do
+    {:noreply, assign(socket, detail: nil)}
+  end
+
   def handle_event("lookup", %{"q" => query}, socket) when is_binary(query) do
     id = String.trim(query)
 
@@ -617,6 +658,7 @@ defmodule Kiqside.Web do
             />
             <Kiqside.Web.Pages.History.panel
               :if={@view == "history"}
+              can_inspect={@manager and @role == "admin"}
               locale={@locale}
               controls={@controls}
               detail={@detail}

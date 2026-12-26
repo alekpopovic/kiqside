@@ -48,7 +48,24 @@ defmodule Kiqside.Web.Pages.History do
           ]}
         </li>
       </ol>
-      <pre :if={@detail}>{inspect(@detail,pretty: true)}</pre>
+      <article :if={@detail} id="job-inspector">
+        <h3>{t(@locale, "Job inspector")}</h3>
+        <dl>
+          <div :for={{key, val} <- Map.delete(@detail, :payload)} :if={val != nil}>
+            <dt><b>{key}</b></dt>
+            <dd>{if is_binary(val), do: val, else: inspect(val)}</dd>
+          </div>
+        </dl>
+        <button
+          :if={assigns[:can_inspect] && !@detail[:payload]}
+          phx-click="inspect-payload"
+          data-confirm={t(@locale, "Reveal private job data? This is audited.")}
+        >
+          {t(@locale, "Show arguments or result")}
+        </button>
+        <pre :if={@detail[:payload] && assigns[:can_inspect]}>{@detail[:payload]}</pre>
+        <button phx-click="hide-payload">{t(@locale, "Close")}</button>
+      </article>
       <button
         :if={"cancel" in @controls and @detail != nil and @detail[:status] == "pending"}
         phx-click="cancel"

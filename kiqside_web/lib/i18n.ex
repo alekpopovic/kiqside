@@ -1,6 +1,14 @@
 defmodule Kiqside.Web.I18n do
   @moduledoc "Dashboard labels. Keep submitted values and user-supplied data unchanged."
   @labels %{
+    "No matching job" => {"Posao nije pronađen", "Posao nije pronađen"},
+    "Reveal private job data? This is audited." =>
+      {"Otkriti privatne podatke posla? Pristup se beleži.",
+       "Otkriti privatne podatke posla? Pristup se bilježi."},
+    "Show arguments or result" =>
+      {"Prikaži argumente ili rezultat", "Prikaži argumente ili rezultat"},
+    "Close" => {"Zatvori", "Zatvori"},
+    "Job inspector" => {"Pregled posla", "Pregled posla"},
     "Acknowledge" => {"Potvrdi prijem", "Potvrdi primitak"},
     "No recorded alerts" => {"Nema zabeleženih upozorenja", "Nema zabilježenih upozorenja"},
     "Alert history" => {"Istorija upozorenja", "Povijest upozorenja"},
