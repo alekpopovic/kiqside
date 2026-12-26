@@ -19,6 +19,8 @@ defmodule DashboardTest do
       })
 
     assert body =~ "Paused"
+    assert body =~ "#ks .grid"
+    refute body =~ "Phoenix.HTML.raw"
     assert body =~ "emails"
   end
 

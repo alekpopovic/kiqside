@@ -328,7 +328,7 @@ defmodule Kiqside.Web do
     ~H"""
     <main id="ks" data-theme={@theme}>
       <style>
-        {Phoenix.HTML.raw(@css)}
+        <%= Phoenix.HTML.raw(@css) %>
       </style>
 
       <header>
