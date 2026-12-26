@@ -4,7 +4,12 @@ defmodule Kiqside.Storage.Reservations do
   alias Kiqside.Storage.Adapter
   @keys ~w(active expires)
   @external_resource Path.expand("../../../priv/lua/reserve.lua", __DIR__)
-  @reserve Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)))
+  @claim File.read!(hd(@external_resource))
+  @guard """
+  local controls=redis.call("HGET",ARGV[#ARGV].."meta","controls")
+  local suspended=controls and cjson.decode(controls).suspended
+  """
+  @reserve Adapter.script(@guard <> "if suspended then return nil end\n" <> @claim)
   def reserve(queues) do
     token = Base.url_encode64(:crypto.strong_rand_bytes(18))
 
@@ -52,8 +57,10 @@ defmodule Kiqside.Storage.Reservations do
       ])
 
   @many Adapter.script("""
+        #{@guard}
+        if suspended then return {} end
         local function claim(ARGV)
-        #{elem(@reserve, 1)}
+        #{@claim}
         end
         local count=tonumber(table.remove(ARGV,1))
         local seed=ARGV[1]

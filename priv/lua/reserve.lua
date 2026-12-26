@@ -1,7 +1,5 @@
 local cap=tonumber(ARGV[#ARGV-1]) or 0
 if cap>0 and redis.call('HLEN',KEYS[1])>=cap then return nil end
-local controls=redis.call("HGET",ARGV[#ARGV].."meta","controls")
-if controls and cjson.decode(controls).suspended then return nil end
 for i=4,#KEYS do
   local raw=redis.call('SISMEMBER',KEYS[3],KEYS[i])==0 and redis.call('LINDEX',KEYS[i],-1)
   local offset=2+(i-4)*3

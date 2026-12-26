@@ -59,6 +59,14 @@ defmodule Kiqside.Storage.Meta do
 
   defp scan(backend, cursor), do: backend.metadata({:flows, cursor})
 
+  def fetch_pair(a, b) do
+    if Storage.backend() == Storage.RedisBackend do
+      Adapter.command(["HMGET", Config.key("meta"), a, b])
+    else
+      with {:ok, x} <- fetch(a), {:ok, y} <- fetch(b), do: {:ok, [x, y]}
+    end
+  end
+
   def fetch(k) do
     case Storage.backend() do
       Storage.RedisBackend -> Adapter.command(["HGET", Config.key("meta"), k])

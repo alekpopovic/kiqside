@@ -149,11 +149,10 @@ defmodule Kiqside.Flow do
 
     key = "flow:" <> id
 
-    with {:ok, old} <- Meta.fetch(key),
+    with {:ok, [old, index]} <- Meta.fetch_pair(key, "flows"),
          previous = if(old, do: Jason.decode!(old), else: default),
          true <- previous["version"] == version,
          {:ok, flow} <- extend(previous, entries, version),
-         {:ok, index} <- Meta.fetch("flows"),
          ids = if(index, do: Jason.decode!(index), else: []),
          recent = Enum.take([id | List.delete(ids, id)], 1000),
          changes = [{key, old, Jason.encode!(flow)}, {"flows", index, Jason.encode!(recent)}],
