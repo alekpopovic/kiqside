@@ -1,6 +1,15 @@
 import Config
 secret = System.get_env("SECRET_KEY_BASE") || Base.encode64(:crypto.strong_rand_bytes(64))
-password = System.fetch_env!("ADMIN_PASSWORD")
+role = System.get_env("KIQSIDE_ROLE", "both")
+true = role in ~w(worker web both)
+config :kiqside_host, role: role
+config :kiqside, storage_only: role == "web"
+
+password =
+  if role == "worker",
+    do: Base.encode64(:crypto.strong_rand_bytes(40)),
+    else: System.fetch_env!("ADMIN_PASSWORD")
+
 if byte_size(password) < 12, do: raise("Use an ADMIN_PASSWORD of at least 12 bytes")
 
 users =

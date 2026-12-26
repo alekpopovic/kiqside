@@ -13,6 +13,13 @@ services:
     build: .
     environment:
       DATABASE_URL: postgres://postgres:local_example@postgres:5432/postgres
+  web:
+    extends: {file: deploy/compose.services.yaml, service: web}
+    pull_policy: never
+    depends_on:
+      worker: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgres://postgres:local_example@postgres:5432/postgres
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-local-example-only}
   prometheus:
     extends: {file: deploy/compose.services.yaml, service: prometheus}

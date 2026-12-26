@@ -7,6 +7,7 @@ COPY kiqside_web/mix.exs /src/kiqside_web/
 COPY deploy/host/mix.exs deploy/host/mix.lock ./
 COPY deploy/host/config ./config
 RUN mix deps.get --only prod --check-locked
+RUN mix deps.compile --skip-local-deps
 COPY lib /src/lib
 COPY priv /src/priv
 COPY kiqside_web/lib /src/kiqside_web/lib

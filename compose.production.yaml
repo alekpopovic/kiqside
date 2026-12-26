@@ -11,6 +11,13 @@ services:
     build: .
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/postgres
+  web:
+    extends: {file: deploy/compose.services.yaml, service: web}
+    pull_policy: never
+    depends_on:
+      worker: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/postgres
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set an admin password of at least 12 characters}
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?Set a 64-byte random secret}
   prometheus:

@@ -41,9 +41,15 @@ defmodule KiqsideHost.Controller do
   use Phoenix.Controller, formats: [:json]
   alias KiqsideHost.{Probe, Repo}
 
+  defp ready do
+    if Application.get_env(:kiqside_host, :role) == "web",
+      do: Kiqside.stats(),
+      else: Kiqside.health()
+  end
+
   def health(conn, _) do
     with {:ok, _} <- Repo.query("SELECT 1", [], timeout: 2000),
-         {:ok, _} <- Kiqside.health() do
+         {:ok, _} <- ready() do
       json(conn, %{status: "ok"})
     else
       _ -> send_resp(conn, 503, "unavailable")
@@ -183,6 +189,15 @@ defmodule KiqsideHost.Endpoint do
   use Phoenix.Endpoint, otp_app: :kiqside_host
   @session [store: :cookie, key: "_kiqside", signing_salt: "kiqside-session", same_site: "Strict"]
   socket("/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session]])
+  plug(:restrict_worker)
+
+  defp restrict_worker(conn, _) do
+    if Application.get_env(:kiqside_host, :role) == "worker" and
+         conn.request_path not in ["/metrics", "/health"],
+       do: conn |> Plug.Conn.send_resp(404, "Not found") |> Plug.Conn.halt(),
+       else: conn
+  end
+
   plug(Plug.Static, at: "/assets", from: :phoenix, only: ~w(phoenix.min.js))
   plug(Plug.Static, at: "/assets", from: :phoenix_live_view, only: ~w(phoenix_live_view.min.js))
   plug(Plug.Static, at: "/assets", from: :kiqside_host, only: ~w(connect.js))
@@ -195,25 +210,39 @@ defmodule KiqsideHost.Application do
   alias KiqsideHost.{Repo, Endpoint}
   @impl true
   def start(_, _) do
-    children = [
-      Repo,
-      KiqsideHost.Throttle,
-      %{id: :schema, start: {__MODULE__, :bootstrap, []}},
-      {Kiqside.Outbox.Publisher, repo: Repo},
-      {Phoenix.PubSub, name: KiqsideHost.PubSub},
-      Endpoint
-    ]
+    services =
+      if Application.get_env(:kiqside_host, :role) == "web",
+        do: [{Kiqside.Runtime, nil}],
+        else: [{Kiqside.Outbox.Publisher, repo: Repo}]
+
+    children =
+      [
+        Repo,
+        KiqsideHost.Throttle,
+        %{id: :schema, start: {__MODULE__, :bootstrap, []}}
+      ] ++
+        services ++
+        [
+          {Phoenix.PubSub, name: KiqsideHost.PubSub},
+          Endpoint
+        ]
 
     Supervisor.start_link(children, strategy: :rest_for_one)
   end
 
   def bootstrap do
-    Repo.query!(
-      "CREATE TABLE IF NOT EXISTS kiqside_login(name text PRIMARY KEY,period bigint NOT NULL)"
-    )
+    {:ok, :ok} =
+      Repo.transaction(fn ->
+        Repo.query!("SELECT pg_advisory_xact_lock(138037452)")
 
-    :ok = Kiqside.Storage.Schema.migrate(Repo)
-    :ok = Kiqside.Outbox.upgrade(Repo)
+        Repo.query!(
+          "CREATE TABLE IF NOT EXISTS kiqside_login(name text PRIMARY KEY,period bigint NOT NULL)"
+        )
+
+        :ok = Kiqside.Storage.Schema.migrate(Repo)
+        :ok = Kiqside.Outbox.upgrade(Repo)
+      end)
+
     :ignore
   end
 end
