@@ -65,13 +65,12 @@ defmodule Kiqside.Flow do
   @spec status(binary()) :: response()
   def status(id) do
     with {:ok, f} <- get(id) do
-      if f["state"] == "archived", do: {:ok, f}, else: live_status(id)
+      if f["state"] == "archived", do: {:ok, f}, else: live_status(f)
     end
   end
 
-  defp live_status(id) do
-    with {:ok, flow} <- get(id),
-         {:ok, states} <- Storage.backend().results(Enum.map(flow["steps"], & &1["id"])) do
+  defp live_status(flow) do
+    with {:ok, states} <- Storage.backend().results(Enum.map(flow["steps"], & &1["id"])) do
       steps =
         Enum.zip_with(flow["steps"], states, fn step, state ->
           step |> Map.delete("raw") |> Map.put("status", state)

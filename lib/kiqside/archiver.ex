@@ -12,7 +12,12 @@ defmodule Kiqside.Archiver do
 
   @impl true
   def handle_info(:timeout, _) do
-    sweep(Config.get(:archive_after, 604_800))
+    try do
+      sweep(Config.get(:archive_after, 604_800))
+    rescue
+      RuntimeError -> :telemetry.execute([:kiqside, :archive, :failure], %{count: 1}, %{})
+    end
+
     {:noreply, nil, 60_000}
   end
 
@@ -64,6 +69,31 @@ defmodule Kiqside.Archiver do
       _ -> {:error, :not_ready}
     end
   end
+
+  @doc """
+  Audit a drained namespace for steps without a pending job or a retained outcome.
+  Active leases and expired results can also be unresolved. Never resubmits work.
+  """
+  def reconcile(id) do
+    with :ok <- check(id), {:ok, flow} <- Flow.status(id) do
+      flow["steps"]
+      |> Enum.reduce_while({:ok, []}, &inspect_step/2)
+      |> case do
+        {:ok, ids} -> {:ok, Enum.reverse(ids)}
+        error -> error
+      end
+    end
+  end
+
+  defp inspect_step(%{"status" => nil, "id" => id}, {:ok, ids}) do
+    case Kiqside.pending(id) do
+      {:ok, _} -> {:cont, {:ok, ids}}
+      {:error, :not_found} -> {:cont, {:ok, [id | ids]}}
+      error -> {:halt, error}
+    end
+  end
+
+  defp inspect_step(_, acc), do: {:cont, acc}
 
   def check(id) do
     with {:ok, f} <- Flow.get(id) do
