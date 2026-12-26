@@ -1,6 +1,6 @@
 apiVersion: v2
 name: kiqside
 description: Host application release running Kiqside workers
-version: 0.2.0
-appVersion: "5.0.0"
+version: 0.3.0
+appVersion: "6.0.0"
 type: application
