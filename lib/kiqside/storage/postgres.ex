@@ -129,19 +129,32 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
       |> Enum.sort_by(&elem(&1, 2))
       |> Enum.each(&unique(&1, time))
 
-      Enum.each(batch, fn {j, raw, _, _} ->
-        waits = j.depends_on |> Enum.uniq() |> Enum.filter(&MapSet.member?(ids, &1))
+      batch
+      |> Enum.chunk_every(500)
+      |> Enum.each(fn group ->
+        values =
+          Enum.flat_map(group, fn {j, raw, _, _} ->
+            waits = j.depends_on |> Enum.uniq() |> Enum.filter(&MapSet.member?(ids, &1))
 
-        state =
-          cond do
-            waits != [] -> "waiting"
-            j.scheduled_at -> "scheduled"
-            true -> "ready"
-          end
+            state =
+              cond do
+                waits != [] -> "waiting"
+                j.scheduled_at -> "scheduled"
+                true -> "ready"
+              end
+
+            [j.id, j.queue, raw, state, ceil((j.scheduled_at || 0) * 1000), waits]
+          end)
+
+        tuples =
+          Enum.map_join(0..(length(group) - 1), ",", fn i ->
+            params = Enum.map_join(2..7, ",", &("$" <> Integer.to_string(i * 6 + &1)))
+            "($1,#{params})"
+          end)
 
         query(
-          "INSERT INTO kiqside_jobs(ns,id,queue,raw,state,available,waiting) VALUES($1,$2,$3,$4,$5,$6,$7)",
-          [j.id, j.queue, raw, state, ceil((j.scheduled_at || 0) * 1000), waits]
+          "INSERT INTO kiqside_jobs(ns,id,queue,raw,state,available,waiting) VALUES " <> tuples,
+          values
         )
       end)
 
