@@ -104,7 +104,7 @@
 #ks .heat-scroll{overflow:auto;margin:12px 0 26px}
 #ks table.heat{border-collapse:separate;border-spacing:3px;min-width:630px;font-variant-numeric:tabular-nums}
 #ks .heat th{font-size:11px;text-align:center;text-transform:none;padding:2px;white-space:nowrap}
-#ks .heat td{background:var(--line);height:24px;padding:0;border:0;border-radius:4px}
+#ks .heat td{position:relative;background:var(--line);height:24px;padding:0;border:0;border-radius:4px}
 #ks .heat td[data-level="1"]{background:#c4b5fd}
 #ks .heat td[data-level="2"]{background:#a78bfa}
 #ks .heat td[data-level="3"]{background:#7c3aed}
