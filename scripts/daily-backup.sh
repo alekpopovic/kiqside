@@ -7,11 +7,17 @@ mkdir -p "$base"
 exec 8>"$base/.daily.lock"
 flock -n 8
 free=$(df --output=avail -k "$base" | tail -1)
-if (( free < 3145728 )); then
-  echo 'Daily backup paused below 3 GiB available' >&2
+last=$(du -sk "$base"/[0-9]* 2>/dev/null | sort -nr | head -1 | cut -f1 || true)
+reserve=$((3145728 + 3 * ${last:-0}))
+if (( free < reserve )); then
+  echo 'Daily backup paused below reserve for a snapshot and restore' >&2
   exit 1
 fi
-bash scripts/backup-check.sh "$base"
+report=$(bash scripts/backup-check.sh "$base")
+echo "$report"
+if [[ -n ${KIQSIDE_BACKUP_URI:-} ]]; then
+  bash scripts/backup-upload.sh "${report##*Verified }"
+fi
 python3 - "$base" <<'PY'
 from pathlib import Path
 import re
