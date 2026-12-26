@@ -336,6 +336,14 @@ defmodule Kiqside.Storage.State do
   end
 
   defp replay(s, r) do
+    limit = Kiqside.Admission.limit()
+
+    if limit > 0 and :ets.info(s["ready"].jobs, :size) + map_size(s["active"]) >= limit,
+      do: {{:error, :overloaded}, s},
+      else: restore_dead(s, r)
+  end
+
+  defp restore_dead(s, r) do
     case Job.decode(r["raw"]) do
       {:ok, j} ->
         job = Kiqside.Queues.replay(j)

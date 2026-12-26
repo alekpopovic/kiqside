@@ -33,10 +33,14 @@ defmodule Kiqside.Control do
          {:ok, job} <- Job.decode(raw) do
       updated = Kiqside.Queues.replay(job)
 
-      Adapter.eval(@replay, ["dead", "queue:#{job.queue}", "result:#{id}"], [
-        raw,
-        Kiqside.Codec.encode!(updated)
-      ])
+      case Adapter.eval(@replay, ["dead", "queue:#{job.queue}", "result:#{id}"], [
+             raw,
+             Kiqside.Codec.encode!(updated),
+             Kiqside.Admission.limit()
+           ]) do
+        {:ok, -1} -> {:error, :overloaded}
+        other -> other
+      end
     end
   end
 

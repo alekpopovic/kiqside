@@ -290,6 +290,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
            ) do
         [[raw]] ->
           with {:ok, j} <- Job.decode(raw) do
+            admit(1, Kiqside.Admission.limit())
             next = Kiqside.Queues.replay(j)
 
             query("DELETE FROM kiqside_results WHERE ns=$1 AND id=$2", [id])
