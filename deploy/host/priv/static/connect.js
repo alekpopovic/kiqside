@@ -1,5 +1,9 @@
 const token = document.querySelector('meta[name="csrf-token"]').content;
-const live = new LiveView.LiveSocket("/live", Phoenix.Socket, {params: {_csrf_token: token}});
+const live = new LiveView.LiveSocket("/live", Phoenix.Socket, {params: () => {
+  let theme;
+  try { theme = localStorage.getItem('kiqside.theme'); } catch {}
+  return {_csrf_token: token, theme};
+}});
 live.connect();
 
 document.addEventListener("dragstart", (event) => {
@@ -20,4 +24,10 @@ document.addEventListener("drop", (event) => {
   form.elements.queue.value = row.dataset.dropQueue;
   form.elements.position.value = "front";
   form.requestSubmit();
+});
+
+document.addEventListener('change', (event) => {
+  if (event.target.matches('#ks select[name=theme]')) {
+    try { localStorage.setItem('kiqside.theme', event.target.value); } catch {}
+  }
 });

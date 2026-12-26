@@ -88,3 +88,8 @@
  #ks .account{max-width:42vw}
  #ks .chart{gap:1px}
 }
+@media(max-width:900px){
+ #ks nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ #ks nav a{flex-direction:column;gap:4px;padding:7px 2px;font-size:12px}
+}
+@media(max-width:360px){#ks nav a{font-size:11px}}

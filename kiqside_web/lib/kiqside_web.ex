@@ -33,6 +33,12 @@ defmodule Kiqside.Web do
   def mount(_, _, socket) do
     if connected?(socket), do: :timer.send_interval(2000, :refresh)
 
+    theme =
+      case get_connect_params(socket) do
+        %{"theme" => mode} when mode in ~w(light dark system) -> mode
+        _ -> "system"
+      end
+
     {:ok,
      refresh(
        assign(socket,
@@ -40,7 +46,7 @@ defmodule Kiqside.Web do
          draft: [],
          timeline: [],
          selected: "",
-         theme: "system",
+         theme: theme,
          tenant: nil,
          q: "",
          page: 0,

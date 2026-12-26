@@ -59,6 +59,8 @@ async function check() {
     assert.equal(status,'ack');
     await page.setViewportSize({width:390,height:850});
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.reload();
+    await page.locator('.phx-connected #ks[data-theme=dark]').waitFor();
     await page.getByText('Sign out',{exact:true}).click();
     await page.waitForURL('**/login');
     assert.equal((await page.request.get('/')).status(),401);
