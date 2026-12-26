@@ -192,7 +192,11 @@ defmodule Kiqside.Web.Panels do
   def export(rows, :json), do: Jason.encode!(rows)
 
   def export(rows, :csv) do
-    keys = ~w(id worker queue status duration_us at)
+    keys =
+      if Enum.any?(rows, &Map.has_key?(&1, "created_at")),
+        do:
+          ~w(id worker queue created_at scheduled_at failed_at error_category retry_count workflow_id),
+        else: ~w(id worker queue status duration_us at)
 
     Enum.join(keys, ",") <>
       "\r\n" <>

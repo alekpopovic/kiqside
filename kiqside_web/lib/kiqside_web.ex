@@ -35,6 +35,9 @@ defmodule Kiqside.Web do
         view: view,
         title: title,
         path: URI.parse(uri).path,
+        inventory_page: 0,
+        day: "",
+        detail: nil,
         page_title: title <> " · Kiqside"
       )
 
@@ -70,6 +73,8 @@ defmodule Kiqside.Web do
        tenant: nil,
        q: "",
        page: 0,
+       inventory_page: 0,
+       day: "",
        detail: nil,
        notice: nil
      )}
@@ -94,6 +99,8 @@ defmodule Kiqside.Web do
           detail: nil,
           q: "",
           page: 0,
+          inventory_page: 0,
+          day: "",
           notice: "Access denied"
         )
       )
@@ -138,7 +145,12 @@ defmodule Kiqside.Web do
     kind = %{"jobs" => :ready, "failed" => :dead, "scheduled" => :scheduled}[view]
 
     inventory =
-      if kind, do: Feed.fetch(kind, fn -> value(Kiqside.Inventory.list(kind), []) end), else: []
+      if kind do
+        page = socket.assigns[:inventory_page] || 0
+        Feed.fetch({kind, page}, fn -> value(Kiqside.Inventory.list(kind, page), []) end)
+      else
+        []
+      end
 
     accounts = Application.get_env(:kiqside_web, :accounts)
 
@@ -258,6 +270,8 @@ defmodule Kiqside.Web do
            selected: "",
            tenant: if(id != "", do: id),
            page: 0,
+           inventory_page: 0,
+           day: "",
            detail: nil,
            notice: nil,
            q: ""
@@ -278,6 +292,19 @@ defmodule Kiqside.Web do
 
   def handle_event("filter", %{"q" => q}, socket) when is_binary(q),
     do: {:noreply, assign(socket, page: 0, q: String.trim(q), detail: nil, notice: nil)}
+
+  def handle_event("inventory-page", %{"n" => n}, socket) when is_binary(n) do
+    case Integer.parse(n) do
+      {page, ""} when page in 0..10_000 ->
+        {:noreply, refresh(assign(socket, inventory_page: page, detail: nil))}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("date", %{"day" => day}, socket) when is_binary(day) and byte_size(day) <= 10,
+    do: {:noreply, assign(socket, day: day)}
 
   def handle_event("page", %{"n" => n}, socket) when is_binary(n) do
     case Integer.parse(n) do
@@ -531,6 +558,8 @@ defmodule Kiqside.Web do
           tenants: [],
           snapshot: %{active: [], redis_bytes: nil, audit: []},
           page: 0,
+          inventory_page: 0,
+          day: "",
           history: [],
           nodes: [],
           cron: [],
@@ -639,6 +668,8 @@ defmodule Kiqside.Web do
               :if={@view in ~w(jobs failed scheduled)}
               view={@view}
               inventory={@inventory}
+              page={@inventory_page}
+              day={@day}
               controls={@controls}
               q={@q}
               detail={@detail}
@@ -650,6 +681,7 @@ defmodule Kiqside.Web do
               history={@history}
               stats={@stats}
               threshold={@threshold}
+              q={@q}
               snapshot={@snapshot}
             />
             <div :if={@view == "overview"} class="grid metrics">

@@ -1,5 +1,6 @@
 defmodule Kiqside.Web.Operations do
   use Phoenix.Component
+  alias Kiqside.Web.Panels
 
   def inventory(assigns) do
     ~H"""
@@ -7,7 +8,22 @@ defmodule Kiqside.Web.Operations do
       <h2>
         {%{"jobs" => "Ready jobs", "scheduled" => "Schedule · UTC", "failed" => "Dead letters"}[@view]}
       </h2>
-      <p>Up to 100 jobs · Search the sample or look up a pending ID</p>
+      <button phx-click="inventory-page" phx-value-n={@page - 1} disabled={@page == 0}>
+        Previous
+      </button>
+      <span aria-live="polite">Page {@page + 1} · {length(@inventory)} jobs</span>
+      <button
+        phx-click="inventory-page"
+        phx-value-n={@page + 1}
+        disabled={length(@inventory) < 100 or @page >= 10_000}
+      >
+        Next
+      </button>
+      <p>Filter this page by worker, queue or ID. Inspect an exact pending ID across pages.</p>
+      <form :if={@view == "scheduled"} phx-change="date" phx-submit="date">
+        <label>UTC date <input type="date" name="day" value={@day} /></label>
+        <button type="button" phx-click="date" phx-value-day="">All dates</button>
+      </form>
       <form phx-change="filter" phx-submit="lookup">
         <input aria-label="Search jobs" name="q" value={@q} placeholder="Job ID, worker or queue" />
         <button>
@@ -15,11 +31,14 @@ defmodule Kiqside.Web.Operations do
         </button>
       </form>
       <pre :if={@detail}>{inspect(@detail,pretty: true)}</pre>
-      <p :if={@inventory == []}>No jobs in this sample.</p>
+      <% matches =
+        groups(@inventory, @q) |> Enum.filter(fn {date, _} -> @day == "" or date == @day end) %>
+      <p :if={matches == []}>No matching jobs on this page.</p>
+      <.downloads rows={Enum.flat_map(matches, &elem(&1, 1))} name={@view} />
       <form phx-submit="selection" data-confirm="Apply to selected jobs?">
         <% action = if @view == "failed", do: "retry", else: "cancel" %>
         <input type="hidden" name="op" value={action} />
-        <div :for={{day, rows} <- groups(@inventory, @q)} style="width:100%;overflow:auto">
+        <div :for={{day, rows} <- matches} style="width:100%;overflow:auto">
           <h3 :if={day != ""}>{day}</h3>
           <table>
             <thead>
@@ -48,7 +67,7 @@ defmodule Kiqside.Web.Operations do
             </tbody>
           </table>
         </div>
-        <button :if={action in @controls and @inventory != []}>
+        <button :if={action in @controls and matches != []}>
           {String.capitalize(action)} selected
         </button>
       </form>
@@ -70,6 +89,18 @@ defmodule Kiqside.Web.Operations do
     |> Enum.sort()
   end
 
+  defp downloads(assigns) do
+    ~H"""
+    <a
+      :for={fmt <- [:csv, :json]}
+      download={"#{@name}.#{fmt}"}
+      href={"data:text/plain;base64," <> Base.encode64(Panels.export(@rows,fmt))}
+    >
+      Download {fmt}
+    </a>
+    """
+  end
+
   def events(assigns) do
     ~H"""
     <section :if={@view == "workers"}>
@@ -85,8 +116,13 @@ defmodule Kiqside.Web.Operations do
     </section>
     <section :if={@view == "logs"}>
       <h2>Live execution log · UTC</h2>
-      <p :if={@history == []}>Waiting for jobs</p>
-      <p :for={r <- Enum.take(@history, 100)}>
+      <form phx-change="filter" phx-submit="filter">
+        <input name="q" value={@q} aria-label="Filter logs" placeholder="queue:default status:ack" />
+      </form>
+      <% rows = Panels.filter(@history, @q) |> Enum.take(100) %>
+      <.downloads rows={rows} name="logs" />
+      <p :if={rows == []}>Waiting for matching jobs</p>
+      <p :for={r <- rows}>
         <code>
           {DateTime.from_unix!(String.to_integer(r["at"]))} · {r["status"]} · {r["queue"]} · {r[
             "worker"
