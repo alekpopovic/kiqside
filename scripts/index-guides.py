@@ -21,3 +21,6 @@ operations = {method.upper()+" "+path: bool(op.get("security", json.loads(spec)[
               for path, methods in json.loads(spec)["paths"].items() for method, op in methods.items()}
 template = Path("scripts/client.mjs.in").read_text()
 Path("docs/kiqside.mjs").write_text(template.replace("__OPERATIONS__",json.dumps(operations,indent=2)))
+
+samples = {k: json.loads(Path(f"docs/{k}.json").read_text()) for k in ("concurrency","stores")}
+Path("docs/status-data.js").write_text("window.samples="+json.dumps(samples)+";\n")

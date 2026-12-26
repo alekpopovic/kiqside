@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Performance and release checks · Kiqside</title><link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="site.css">
+<script defer src="status-data.js"></script><script defer src="status.js"></script></head><body>
+<header><nav aria-label="Main"><a href="./"><img src="assets/inverse.svg" width="153" height="41" alt="Kiqside home"></a>
+<a href="guide.html">Guides</a><a href="start.html">First run</a></nav></header>
+<main class="wrap handbook"><section><small>Release checks · 8.0.0</small><h1>Queue <em>performance.</em></h1>
+<p>Candidate testing is in progress. Stable publication requires four complete runs on one frozen revision. These are development samples from a shared machine.</p>
+<div class="features">
+<a href="https://github.com/alekpopovic/kiqside/actions/workflows/ci.yml">Build matrix<span>Current CI results ↗</span></a>
+<a href="https://github.com/alekpopovic/kiqside/actions/workflows/handoff.yml">Recovery<span>Independent runner checks ↗</span></a>
+<a href="https://github.com/alekpopovic/kiqside/blob/main/ROADMAP.md">Stable release<span>Pending endurance checks ↗</span></a>
+</div></section>
+<section><small>Redis · 15,000 jobs · batch 32</small><h2>Concurrency</h2>
+<label for="measure">Compare samples</label><select id="measure"><option value="jobs_per_second">Jobs per second</option><option value="wait">P95 queue wait in milliseconds</option><option value="beam_bytes">BEAM memory in MiB</option><option value="garbage_collections">Garbage collections</option></select>
+<div id="samples" aria-live="polite"></div><a href="concurrency.json">Redis samples ↓</a></section>
+<section><small>Single consumer · 1,000 jobs</small><h2>Storage comparison</h2><p>One bulk submission followed by sequential claims and confirmations. ETS is volatile. Durability and connection costs differ.</p><div id="storage"></div><a href="stores.json">Storage samples ↓</a></section></main></body></html>
