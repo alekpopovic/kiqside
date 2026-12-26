@@ -1,6 +1,6 @@
 # Kiqside operations guide
 
-See [Upgrading to version 6](UPGRADING.md) for older stores and workflow recovery.
+See [Upgrading to version 7](UPGRADING.md) for older stores and workflow recovery.
 
 ## Upgrading from version 3
 
@@ -346,3 +346,30 @@ Configure `:archive_retention` in seconds to prune archived definitions while
 keeping keyed receipts. With `:audit_after` enabled, monitor
 `[:kiqside, :workflow, :unresolved]` and check external outcomes before replay.
 A missing result can also indicate expired history.
+
+## Version 7 processing
+
+Use `Kiqside.Group.enqueue("default", "team-42", [{2, Mail, [1]}, {0, Mail, [2]}])`
+to order a batch by ascending rank and attach an opaque group label.
+Existing queue entries retain their position. Use tenant concurrency and
+pending limits to cap work across applications sharing a tenant.
+
+Set `cron_workers: [MyApp.Digest]` on both web and worker nodes to enable
+runtime schedules for trusted workers accepting an empty argument list.
+Use `Kiqside.Calendar.save("digest", "0 8 * * *", "MyApp.Digest")`.
+Reuse the schedule name for edits. Changes propagate on the control refresh.
+
+Use `Kiqside.Checkpoint.pause(id)` and `resume(id)` with a cooperative worker.
+On entry read its saved cursor. Call `Kiqside.Checkpoint.yield_at(cursor)`
+before each chunk and return a snooze unchanged. A pause takes effect on
+the next yield. Release pause entries after cancellation. Report long-running
+jobs through `[:kiqside, :jobs, :slow]` and adjust `slow_job_seconds` (60 by
+default). Worker VM CPU is measured against one core and may exceed 100%.
+
+`redrive: %{MyApp.IdempotentWorker => 600}` permits one automatic replay
+after ten minutes for standalone worker errors among the 100 newest dead
+jobs. Attempts are checked every 30 seconds. A receipt is claimed before
+retry. Investigate uncertain results and older dead jobs manually.
+Keep receipts for as long as duplicate retries are possible.
+`job_webhook` takes an HTTPS URL for best-effort job outcome events.
+Delivery uses at most 16 tasks per node. Expect drops during overload.

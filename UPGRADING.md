@@ -1,10 +1,29 @@
-# Upgrading to Kiqside 6
+# Upgrading to Kiqside 7
 
-Version 6 is a development release. Use the same Git revision for the core
+Version 7 is a development release. Use the same Git revision for the core
 and dashboard. The MIT license covers both packages. Public functions in
 Kiqside, Worker and Flow are the application interface. Treat storage keys,
 Lua scripts, internal modules and the example host API as implementation
 details. Pin a revision and test custom storage implementations before rollout.
+
+## From version 6
+
+1. Back up the stores and verify a restore. Drain old workers and deploy
+   matching web and worker packages. The host adds PostgreSQL tables for
+   sessions, limits, managed accounts and API keys during bootstrap.
+2. Keep OIDC, automatic replay and outbound job events disabled until
+   the corresponding identity, idempotency and delivery policies are tested.
+   The browser session cookie uses SameSite Lax for top-level OIDC redirects.
+   Plan a fresh login. Reserve the `oidc:` prefix for external subjects.
+3. Review the new `audit`, `accounts` and `cron_write` permissions.
+   Keep the default namespace behind authenticated read access.
+   Runtime cron is limited to modules explicitly listed in `cron_workers`.
+4. Verify each worker target in Prometheus. The host adds a tenant label
+   to samples. Update dashboards and avoid aggregating replicated store
+   counters more than once.
+5. To roll back, stop publishers and drain workers. Disable runtime schedules
+   and redrive policies before starting the earlier release. Managed users
+   and keys require the new host. Reconcile external effects before restoring.
 
 ## From version 5
 

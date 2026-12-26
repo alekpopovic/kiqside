@@ -15,5 +15,5 @@ cancel jobs, pause and resume queues and manage workflows. Reserve queue
 creation, scaling and system controls for administrators. Keep TOTP seeds,
 account files and API keys private. Rotate keys and recreate web after changes.
 The host limits login and API traffic to 20 and 300 requests per minute
-respectively per directly connected address per process. Clients behind one
+respectively per directly connected address across web replicas sharing PostgreSQL. Clients behind one
 proxy share its allowance. Plan edge limits and monitoring accordingly.

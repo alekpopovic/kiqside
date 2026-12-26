@@ -110,3 +110,66 @@ Protect the backup and copy it off-host. To rehearse recovery, export a fresh
 It checks SHA256SUMS and restores into two new volumes. Inspect the printed
 volume names and counts, verify application data and reconcile external effects
 before any manual cutover. The live volumes remain attached to the original stack.
+
+## Version 7 operations
+
+The host stores dashboard accounts, browser sessions, API key digests and
+request counts in PostgreSQL. Keep the same database when updating web.
+Environment-defined names remain reserved. An administrator can add a
+viewer or operator, rotate a managed password or API key, and revoke browser
+sessions on the Users page. Use the administration page over HTTPS.
+A login with an environment account must be repeated after web restarts.
+
+Set `KIQSIDE_BATCH_SIZE` from 1 through 100 to opt into adaptive batches.
+Set `KIQSIDE_MAX_PROCESSORS` between `KIQSIDE_CONCURRENCY` and 100 to
+enable adaptive default queue sizing. A manual capacity override wins.
+Keep an eye on total concurrency across worker replicas. Prometheus discovers
+worker addresses by DNS. Select a tenant in Grafana when monitoring a
+multi-tenant host. Shared queue gauges represent the same store on each
+replica. Avoid summing these gauges across replicas.
+
+For Kubernetes, install a resource metrics provider, set CPU requests
+and enable `autoscaling.enabled` in the Helm chart. Adjust
+`autoscaling.minReplicas`, `autoscaling.maxReplicas` and
+`autoscaling.cpuPercent`. The default chart uses fixed replica counts.
+
+For outbound alerts copy `deploy/monitoring/receivers.example.yml` outside
+the checkout, set real Slack, Discord and SMTP credentials, limit access to
+the file and set `ALERTMANAGER_CONFIG` to its absolute path. Start the
+observability profile and check delivery with a test alert. No destinations
+are enabled by default.
+
+## Optional single sign-on
+
+Register a confidential OAuth client with an OpenID Connect provider.
+Use the exact HTTPS callback URL ending in `/auth/oidc/callback` and set
+`OIDC_ISSUER`, `OIDC_REDIRECT_URI`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`
+and `OIDC_SUBJECTS` on web. The final value is a JSON map of provider
+subject IDs to viewer, operator or admin roles. An example is
+`{"subject-123":"viewer"}`. Require MFA at the provider. Reserve
+the `oidc:` namespace for provider identities. Only mapped subjects
+can open a session. Recreate web after changes.
+
+## Scheduled restore rehearsals
+
+Run `bash scripts/backup-check.sh /secure/snapshots` for independent online
+snapshots and a temporary restore. Only verified backups have a `verified`
+marker. Stop writers first when both snapshots must reflect the same instant.
+Set an external retention policy and watch disk space. The script keeps
+snapshots and removes the two volumes from each successful rehearsal.
+
+For a checkout at `~/kiqside` copy both `deploy/systemd/kiqside-backup.*`
+units to `~/.config/systemd/user/` and set your Compose project and secret
+environment in `~/.config/kiqside/backup.env` with mode 0600. Use
+`systemctl --user daemon-reload` and `systemctl --user enable --now kiqside-backup.timer`.
+The user service needs Docker access and an active user manager.
+
+## Development and testing
+
+Run `mix deps.get` in the checkout. Use
+`docker compose -f compose.yaml -f compose.maintenance.yaml --profile dev run --rm dev`
+for an interactive Elixir shell or replace both occurrences of `dev` with
+`test` to run tests against isolated Redis and PostgreSQL services.
+The test stores use tmpfs. Use a separate Compose project name for tests.
+`bash scripts/verify.sh` also stops and restarts its disposable stack
+while a committed outbox job awaits publication.

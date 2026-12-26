@@ -27,7 +27,21 @@ Filter outcomes with `min_us:` and `category:`. Select ready jobs to move them i
 Use the existing LiveView route. Append `?view=overview`, `?view=queues`,
 `?view=history`, `?view=workflows`, `?view=analytics` or `?view=nodes` to
 bookmark a page. Live patches retain the current draft and filters in memory.
-A full reload starts a new session for the view.
+An ordinary reload resets filters. The supplied host keeps the last draft per
+actor and tenant in private ETS for up to one hour on the same web instance.
+A restart drops drafts. Avoid concurrent edits to the same draft across tabs.
+Retries of an unchanged draft reuse its submission key. Confirm the previous
+result before editing a draft after an uncertain submission.
+
+The host supervises `Kiqside.Web.Feed` after Phoenix PubSub. Set
+`config :kiqside_web, pubsub: MyApp.PubSub` and add
+`{Kiqside.Web.Feed, MyApp.PubSub}` to use one local two-second refresh
+cycle with tenant-specific samples. Standalone mounts retain timer refresh.
+Use Ctrl+K to search the current job sample or look up an exact pending ID.
+Additional routes use `jobs`, `failed`, `scheduled`, `logs`, `workers`, `alerts`,
+`settings`, `cron`, `audit` and `users`. Inventory pages sample up to 100 rows.
+The time filter operates on the retained history sample. Users requires a
+host account adapter, the default namespace and the accounts permission.
 
 The package embeds precompiled Tailwind CSS scoped to `#ks`. To edit styles,
 run `npm ci && npm run build` in `kiqside_web/assets` and commit the generated
