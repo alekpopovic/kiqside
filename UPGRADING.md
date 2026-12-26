@@ -4,7 +4,7 @@
 
 Back up the databases and update workers and web replicas together. Allow the host to create passkey and activity reporting tables. Existing activity without a worker heartbeat has incomplete coverage. Compare queue wait after rollout against a new baseline because scheduled and retry delays no longer count as ready time.
 
-Keep the existing SECRET_KEY_BASE. Passkeys require an explicit origin and key rotation requires a configured timer and consumer reload. Read the [Compose guide](deploy/COMPOSE.md) before enabling either. Test limits with a nonproduction tenant before setting quotas on an existing backlog.
+Keep the existing SECRET_KEY_BASE. Passkeys require an explicit origin and key rotation requires a configured timer and consumer reload. Read the [Compose guide](https://github.com/alekpopovic/kiqside/blob/main/deploy/COMPOSE.md) before enabling either. Test limits with a nonproduction tenant before setting quotas on an existing backlog.
 
 ## From 8.0.0-rc.2
 
