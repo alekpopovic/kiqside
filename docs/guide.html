@@ -15,6 +15,8 @@
 <main class="wrap handbook">
 <section><small>Developer guides</small><h1>From enqueue to <em>ack.</em></h1>
 <p>Find an example, inspect a request or trace a job through the worker lifecycle.</p>
+<label for="edition">Search and API version</label>
+<select id="edition"><option value="main">Current branch</option><option>8.0.0-rc.3</option><option>8.0.0-rc.2</option></select>
 <label for="query">Search documentation</label>
 <input id="query" type="search" placeholder="Try “workflow”, “backup” or “rate limits”">
 <div id="matches" aria-live="polite"></div>
@@ -34,6 +36,18 @@
 <a href="https://github.com/alekpopovic/kiqside/blob/v8.0.0-rc.2/README.md">RC2 guide ↗</a>
 <a href="https://github.com/alekpopovic/kiqside/blob/main/UPGRADING.md">Upgrade notes ↗</a>
 </section>
+<section><small>Current branch · examples</small><h2>Protect a busy queue</h2>
+<p>Keep the first matching submission for a minute. The window deduplicates submissions. Design the worker to tolerate repeated execution after interruption.</p>
+<pre><code>case Kiqside.enqueue_coalesced(Example.Count, ["hello"], 60) do
+  {:ok, job} -> IO.inspect(job.id)
+  :coalesced -> :ok
+  {:error, reason} -> IO.inspect(reason)
+end</code></pre>
+<p>Allow two retries on timeout and let older jobs in a shared pool go first on alternate polls.</p>
+<pre><code>config :kiqside,
+  starvation_seconds: 60,
+  retry_policies: %{"timeout" => {2, 30}}</code></pre>
+</section>
 <section><small>Execution model</small><h2>When a lease expires</h2>
 <p>Work returns to the queue if the worker stops renewing its lease. Use a stable business ID to keep a second attempt from repeating a payment or email.</p>
 <a href="assets/lifecycle.svg"><img src="assets/lifecycle.svg" alt="Submit, queue, execute under a lease, then acknowledge. Open the full diagram."></a>
@@ -43,7 +57,7 @@
 <label for="endpoint">Endpoint</label><select id="endpoint"></select>
 <div id="parameters"></div><p id="summary" aria-live="polite"></p>
 <pre><code id="command"></code></pre>
-<button id="copy" type="button">Copy command</button> <a href="openapi.json">OpenAPI 3.1 ↗</a>
+<button id="copy" type="button">Copy command</button> <a id="spec-download" href="openapi.json">OpenAPI 3.1 ↗</a>
 </section>
 <section><small>Node.js · server side</small><h2>Use the API client</h2>
 <p>Download the <a href="kiqside.mjs" download>OpenAPI-based JavaScript module</a>. Set KIQSIDE_TOKEN in your server environment and keep it out of browser code.</p>

@@ -1,10 +1,28 @@
 const el = id => document.getElementById(id);
+const choices = ['8.0.0-rc.3', '8.0.0-rc.2'];
+const version = new URLSearchParams(location.search).get('version');
+const archive = choices.includes(version);
+const revision = archive ? 'v'+version : 'main';
+el('edition').value = archive ? version : 'main';
+el('edition').onchange = () => { location.search = '?version='+el('edition').value; };
+if (archive) {
+  const script = document.createElement('script');
+  script.src = 'versions/'+version+'.js';
+  script.onload = () => {
+    el('spec-download').href = 'versions/'+version+'.json';
+    initGuide();
+  };
+  script.onerror = () => { el('matches').textContent = 'Unable to load the archived guide.'; };
+  document.head.append(script);
+} else initGuide();
+
+function initGuide() {
 el('query').oninput = () => {
   const query = el('query').value.trim().toLowerCase();
   const results = window.guides.filter(g => query.split(/\s+/).every(q => g.text.toLowerCase().includes(q)));
   const links = results.slice(0,12).map(g => {
     const a = document.createElement('a');
-    a.href = 'https://github.com/alekpopovic/kiqside/blob/main/' + g.file + '#' + g.anchor;
+    a.href = 'https://github.com/alekpopovic/kiqside/blob/' + revision + '/' + g.file + '#' + g.anchor;
     a.textContent = g.title + ' · ' + g.file;
     return a;
   });
@@ -100,3 +118,4 @@ el('copy-worker').onclick = async () => {
   }
 };
 example();
+}

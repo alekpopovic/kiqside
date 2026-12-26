@@ -43,6 +43,12 @@ const {pathToFileURL} = require("node:url");
       await page.fill("#parameters input","demo id");
       assert.match(await page.textContent("#command"),/jobs\/demo%20id/);
     }
+    for(const id of ['8.0.0-rc.2','8.0.0-rc.3']){
+      await page.selectOption('#edition',id);
+      await page.waitForFunction(id=>document.querySelector('#api-version')?.textContent===id,id);
+      await page.fill('#query','backup');
+      assert((await page.locator('#matches a').first().getAttribute('href')).includes('/v'+id+'/'));
+    }
     assert.deepEqual(errors,[]);
     console.log("All public pages, search and request previews passed");
   } finally { await browser.close(); }
