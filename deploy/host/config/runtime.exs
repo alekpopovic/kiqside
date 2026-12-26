@@ -100,6 +100,7 @@ config :kiqside_web, pubsub: KiqsideHost.PubSub, authorize: {KiqsideHost.Access,
 config :kiqside_web,
   drafts: KiqsideHost.Drafts,
   accounts: KiqsideHost.Accounts,
+  activity: KiqsideHost.Activity,
   editor_workers: [KiqsideHost.Probe]
 
 keys =

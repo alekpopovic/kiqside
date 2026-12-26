@@ -73,3 +73,26 @@ defmodule DraftsTest do
     refute Accounts.key(token)
   end
 end
+
+defmodule ActivityTest do
+  use ExUnit.Case
+  alias KiqsideHost.{Activity,Repo}
+
+  test "hourly aggregates survive flush retries and stay scoped to queue and tenant" do
+    start_supervised!(Repo)
+    Activity.migrate()
+    pid=start_supervised!(Activity)
+    q="probe-#{System.system_time()}"
+    Kiqside.Tenant.bind("east")
+    for _ <- 1..1200, do: Activity.observe([:kiqside,:job,:stop],%{},%{queue: q},nil)
+    Activity.observe([:kiqside,:job,:dead],%{},%{queue: q},nil)
+    for _ <- 1..2 do
+      send(pid,:flush)
+      :sys.get_state(pid)
+    end
+    assert [%{attempts: 1201,dead: 1}] = Activity.read(90,q)
+    assert [] = Activity.read(1,q<>"other")
+    Kiqside.Tenant.bind(nil)
+    assert [] = Activity.read(7,q)
+  end
+end

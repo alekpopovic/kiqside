@@ -240,7 +240,8 @@ defmodule KiqsideHost.Application do
         Repo,
         KiqsideHost.Throttle,
         KiqsideHost.JobLogs,
-        %{id: :schema, start: {__MODULE__, :bootstrap, []}}
+        %{id: :schema, start: {__MODULE__, :bootstrap, []}},
+        KiqsideHost.Activity
       ] ++
         services ++
         [
@@ -262,6 +263,7 @@ defmodule KiqsideHost.Application do
         )
 
         :ok = KiqsideHost.Accounts.migrate()
+        :ok = KiqsideHost.Activity.migrate()
         KiqsideHost.Drafts.migrate()
         :ok = Kiqside.Storage.Schema.migrate(Repo)
         :ok = Kiqside.Outbox.upgrade(Repo)
