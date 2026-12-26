@@ -13,6 +13,7 @@ defmodule KiqsideHost.MixProject do
         {:bandit, "~> 1.6"},
         {:ecto_sql, "~> 3.15"},
         {:postgrex, "~> 0.23.1"},
+        {:nimble_totp, "~> 1.0"},
         {:jason, "~> 1.4"}
       ]
     ]

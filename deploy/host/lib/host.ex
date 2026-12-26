@@ -9,23 +9,6 @@ defmodule KiqsideHost.Probe do
   def perform(_), do: {:discard, :invalid_probe}
 end
 
-defmodule KiqsideHost.Access do
-  def init(opts), do: opts
-
-  def call(conn, _),
-    do:
-      Plug.BasicAuth.basic_auth(conn,
-        username: "admin",
-        password: Application.fetch_env!(:kiqside_host, :admin_password)
-      )
-
-  def allowed?(_, action, nil),
-    do:
-      action in ~w(pause resume retry cancel scale move workflow rate cron_on cron_off drain restart outbox outbox_retry)
-
-  def allowed?(_, _, _), do: false
-end
-
 defmodule KiqsideHost.Layout do
   use Phoenix.Component
 
@@ -42,7 +25,13 @@ defmodule KiqsideHost.Layout do
         <script defer src="/assets/phoenix_live_view.min.js"></script>
         <script defer src="/assets/connect.js"></script>
       </head>
-      <body>{@inner_content}</body>
+      <body style="margin:0">
+      <form :if={@conn.assigns[:actor]} action="/logout" method="post" style="text-align:right;font:14px system-ui;padding:8px">
+      {@conn.assigns.actor} · {@conn.assigns.role}
+      <input name="_csrf_token" type="hidden" value={Plug.CSRFProtection.get_csrf_token()}/>
+      <button>Sign out</button>
+      </form>
+      {@inner_content}</body>
     </html>
     """
   end
@@ -84,7 +73,14 @@ defmodule KiqsideHost.Controller do
 
   def signal(conn, %{"id" => id, "name" => name}) do
     result = Kiqside.Flow.signal(id, name)
-    Kiqside.Insights.audit("signal", id, if(result == :ok, do: "ok", else: "error"), "api")
+
+    Kiqside.Insights.audit(
+      "signal",
+      id,
+      if(result == :ok, do: "ok", else: "error"),
+      conn.assigns.actor
+    )
+
     answer(conn, result)
   end
 
@@ -119,22 +115,37 @@ defmodule KiqsideHost.Router do
   import Phoenix.LiveView.Router
 
   pipeline :browser do
-    plug(KiqsideHost.Access)
     plug(:fetch_session)
+    plug(KiqsideHost.Access, :browser)
     plug(:protect_from_forgery)
     plug(:put_secure_browser_headers)
     plug(:put_root_layout, html: {KiqsideHost.Layout, :root})
   end
 
+  pipeline :login do
+    plug(:fetch_session)
+    plug(Plug.Parsers, parsers: [:urlencoded], length: 8192)
+    plug(:protect_from_forgery)
+    plug(:put_secure_browser_headers)
+  end
+
+  scope "/" do
+    pipe_through(:login)
+    get("/login", KiqsideHost.Login, :form)
+    post("/login", KiqsideHost.Login, :login)
+    post("/logout", KiqsideHost.Login, :logout)
+  end
+
   pipeline :api do
-    plug(KiqsideHost.Access)
+    plug(KiqsideHost.Access, :api)
     plug(:require_api_client)
   end
 
   defp require_api_client(conn, _) do
-    if get_req_header(conn, "x-kiqside-client") == ["api"],
-      do: conn,
-      else: conn |> send_resp(403, "Missing X-Kiqside-Client") |> halt()
+    if get_req_header(conn, "x-kiqside-client") == ["api"] and
+         (conn.method == "GET" or conn.assigns.role != "viewer"),
+       do: conn,
+       else: conn |> send_resp(403, "Missing X-Kiqside-Client") |> halt()
   end
 
   get("/health", KiqsideHost.Controller, :health)
@@ -152,7 +163,12 @@ defmodule KiqsideHost.Router do
 
   scope "/" do
     pipe_through(:browser)
-    live("/", Kiqside.Web)
+
+    live_session :admin,
+      session: {KiqsideHost.Access, :live_session, []},
+      on_mount: KiqsideHost.Access do
+      live("/", Kiqside.Web)
+    end
   end
 end
 
@@ -184,6 +200,10 @@ defmodule KiqsideHost.Application do
   end
 
   def bootstrap do
+    Repo.query!(
+      "CREATE TABLE IF NOT EXISTS kiqside_login(name text PRIMARY KEY,period bigint NOT NULL)"
+    )
+
     :ok = Kiqside.Storage.Schema.migrate(Repo)
     :ok = Kiqside.Outbox.upgrade(Repo)
     :ignore

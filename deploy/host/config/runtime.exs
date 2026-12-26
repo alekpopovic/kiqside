@@ -2,7 +2,23 @@ import Config
 secret = System.get_env("SECRET_KEY_BASE") || Base.encode64(:crypto.strong_rand_bytes(64))
 password = System.fetch_env!("ADMIN_PASSWORD")
 if byte_size(password) < 12, do: raise("Use an ADMIN_PASSWORD of at least 12 bytes")
-config :kiqside_host, admin_password: password
+
+users =
+  Jason.decode!(
+    case System.get_env("KIQSIDE_USERS") do
+      v when v in [nil, ""] -> "{}"
+      v -> v
+    end
+  )
+
+admin = %{
+  "role" => "admin",
+  "password" => password,
+  "totp" => System.get_env("ADMIN_TOTP") |> then(&if(&1 == "", do: nil, else: &1))
+}
+
+config :kiqside_host, users: KiqsideHost.Access.configure(Map.put(users, "admin", admin))
+config :phoenix, :filter_parameters, ["password", "code", "token", "secret"]
 
 config :kiqside_host, KiqsideHost.Endpoint,
   http: [ip: {0, 0, 0, 0}, port: 4000],

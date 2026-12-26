@@ -30,6 +30,8 @@ services:
       postgres: {condition: service_healthy}
     environment:
       KIQSIDE_STORAGE: ${KIQSIDE_STORAGE:-redis}
+      KIQSIDE_USERS: ${KIQSIDE_USERS:-}
+      ADMIN_TOTP: ${ADMIN_TOTP:-}
       KIQSIDE_CONCURRENCY: "${KIQSIDE_CONCURRENCY:-8}"
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:4000,http://127.0.0.1:4000}
       REDIS_URL: redis://redis:6379
