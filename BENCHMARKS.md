@@ -2,7 +2,7 @@
 
 ## Redis command budget
 
-The same 15,000-job burst used 21.21 commands per job before batching, 12.49 with batched acknowledgements and 5.71–5.75 with batched reservations. The four runs of b9fa6d9 completed 6,996–7,899 jobs/s on a shared Intel i5-8265U with three BEAM schedulers. The initial run reached 8,084 jobs/s. Lower command volume did not establish higher throughput. [Raw samples](docs/benchmarks.js) include P95, P99, CPU and memory.
+The same 15,000-job burst used 21.21 commands per job before batching, 12.49 with batched acknowledgements and 5.71–5.75 with batched reservations. The four runs of b9fa6d9 completed 6,996–7,899 jobs/s on a shared Intel i5-8265U with three BEAM schedulers. The initial run reached 8,084 jobs/s. Lower command volume did not establish higher throughput. [Raw samples](https://github.com/alekpopovic/kiqside/blob/main/docs/benchmarks.js) include P95, P99, CPU and memory.
 
 Run against an isolated Redis with 32 workers and 32 slots per batch. INFO counters include other clients. The eight-command budget only applies to unpaced bursts on an unrestricted queue.
 
@@ -117,7 +117,7 @@ Repeat on a dedicated host with the final build and representative work.
 
 ## Same-host comparison
 
-Three sequential runs on a shared Intel i5-8265U used disposable Docker stores, 5,000 jobs per engine, 32 workers and producer chunks of 250. Elixir 1.19.5 used three BEAM schedulers. Each worker returned an ID and a monotonic queue wait to its own process. These are medians across runs of [the comparison scripts](bench/comparison) with [individual samples](bench/comparison/samples.json).
+Three sequential runs on a shared Intel i5-8265U used disposable Docker stores, 5,000 jobs per engine, 32 workers and producer chunks of 250. Elixir 1.19.5 used three BEAM schedulers. Each worker returned an ID and a monotonic queue wait to its own process. These are medians across runs of [the comparison scripts](https://github.com/alekpopovic/kiqside/tree/main/bench/comparison) with [individual samples](https://github.com/alekpopovic/kiqside/blob/main/bench/comparison/samples.json).
 
 | Engine | Store | Jobs/s | P95 wait |
 |---|---|---:|---:|
