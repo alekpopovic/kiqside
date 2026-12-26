@@ -117,7 +117,15 @@ defmodule Kiqside.Processor do
 
   defp poll(state, delay) do
     Process.delete(:kiqside_job)
-    timer = Process.send_after(self(), :work, delay)
+
+    timer =
+      if delay == 0 do
+        send(self(), :work)
+        nil
+      else
+        Process.send_after(self(), :work, delay)
+      end
+
     state = %{state | idle: if(delay == 0, do: 25, else: min(200, state.idle * 2))}
     {:noreply, %{state | active: nil, poll: timer}}
   end

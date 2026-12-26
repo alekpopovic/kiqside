@@ -39,16 +39,23 @@ defmodule Kiqside.Distributions do
     ArgumentError -> :ok
   end
 
+  @empty List.to_tuple(List.duplicate(0, length(@bounds) + 3))
+  for {limit, index} <- Enum.with_index(@bounds) do
+    defp bucket(us) when us <= unquote(round(limit * 1_000_000)), do: unquote(index)
+  end
+
+  defp bucket(_), do: length(@bounds)
+
   defp sample(name, queue, ms) do
     us = round(ms * 1000)
     key = {Tenant.current(), name, queue}
-    bucket = Enum.find_index(@bounds, &(us <= &1 * 1_000_000)) || length(@bounds)
+    bucket = bucket(us)
 
     :ets.update_counter(
       __MODULE__,
       key,
       [{2, us}, {3 + bucket, 1}],
-      List.to_tuple([key | List.duplicate(0, length(@bounds) + 2)])
+      put_elem(@empty, 0, key)
     )
   end
 
