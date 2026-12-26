@@ -6,12 +6,17 @@ defmodule Kiqside.Web.Pages.Infrastructure do
     <div :if={@view in ~w(nodes cron)} class="grid">
       <section :if={@view == "nodes"}>
         <h2 id="nodes">Nodes</h2>
+        <p :if={length(Enum.uniq_by(@nodes, & &1["version"])) > 1} role="status">
+          Mixed worker versions
+        </p>
         <p :if={@nodes == []}>No worker heartbeats received.</p>
         <p :for={n <- @nodes}>
           <b>
             {if System.system_time(:second) - n["at"] > 10, do: "Delayed", else: "Online"}
           </b>
-          {n["hostname"]} · {length(n["active"] || [])} active · {n["processors"]} processors · {div(
+          {n["run_queue"] || "—"} runnable · {n["mailbox"] || "—"} processor messages · {n["hostname"]} · {length(
+            n["active"] || []
+          )} active · {n["processors"]} processors · {div(
             n["memory"],
             1_048_576
           )} MiB · v{n[

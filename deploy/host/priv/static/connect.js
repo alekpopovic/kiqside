@@ -56,20 +56,70 @@ document.addEventListener('drop', e => {
 window.addEventListener('phx:clear-secrets', () => {
   document.querySelectorAll('#ks input[type=password]').forEach(el => { el.value = ''; });
 });
-let focusSearch = false;
-document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-    e.preventDefault();
-    const input = document.querySelector('#ks input[name=q]');
-    if (input) input.focus();
-    else { focusSearch = true; document.querySelector('#search-jobs')?.click(); }
+function openCommands() {
+  const links = Array.from(document.querySelectorAll('#ks nav a'));
+  if (!links.length || document.querySelector('#ks-commands')) return;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'ks-commands';
+  dialog.setAttribute('aria-label', 'Go to page or filter history');
+  const input = document.createElement('input');
+  input.name = 'q';
+  input.type = 'search';
+  input.placeholder = 'Page, queue:default, job ID…';
+  input.setAttribute('aria-label', 'Go to page or filter history');
+  const list = document.createElement('div');
+  dialog.append(input, list);
+  dialog.onclose = () => dialog.remove();
+  function render() {
+    list.replaceChildren();
+    const query = input.value.trim();
+    function option(label, action) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.onclick = () => { dialog.close(); action(); };
+      list.append(button);
+    }
+    for (const link of links) {
+      const name = link.textContent.trim();
+      if (name.toLowerCase().includes(query.toLowerCase())) option(name, () => link.click());
+    }
+    const history = links.find(link => link.href.endsWith('view=history'));
+    if (query && history) option('Filter history · ' + query, () => {
+      const apply = () => {
+        const field = document.querySelector('#ks[data-view=history] input[name=q]');
+        if (!field) return;
+        field.value = query;
+        field.dispatchEvent(new Event('input', {bubbles:true}));
+        field.focus();
+      };
+      if (history.hasAttribute('aria-current')) apply();
+      else {
+        window.addEventListener('phx:page-loading-stop', apply, {once:true});
+        history.click();
+      }
+    });
+  }
+  input.oninput = render;
+  dialog.onkeydown = event => {
+    if (event.key === 'Enter' && event.target === input) list.firstElementChild?.click();
+    if (['ArrowDown','ArrowUp'].includes(event.key)) {
+      event.preventDefault();
+      const items = [input, ...list.children];
+      const offset = event.key === 'ArrowDown' ? 1 : -1;
+      items[(items.indexOf(event.target) + offset + items.length) % items.length].focus();
+    }
+  };
+  document.body.append(dialog);
+  render();
+  dialog.showModal();
+  input.focus();
+}
+document.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    openCommands();
   }
 });
-window.addEventListener('phx:page-loading-stop', () => {
-  if (focusSearch) document.querySelector('#ks input[name=q]')?.focus();
-  focusSearch = false;
-});
-
 document.addEventListener("input", event => {
   if (event.target.id !== "dag-zoom") return;
   const graph = document.querySelector("#ks .dag");
@@ -86,8 +136,11 @@ function applyLayout() {
   try {
     const label = localStorage.getItem(preferenceKey(root, "widget")) || "Running";
     const picker = root.querySelector("#leading-widget");
+    const hidden = JSON.parse(localStorage.getItem(preferenceKey(root, "hidden")) || "[]");
     if (picker) picker.value = label;
+    for (const field of root.querySelectorAll("#layout-preference input")) field.checked = !hidden.includes(field.value);
     for (const item of root.querySelectorAll(".metrics article")) {
+      item.hidden = hidden.includes(item.querySelector(".metric")?.dataset.label);
       item.style.order = item.querySelector(".metric")?.dataset.label === label ? "-1" : "";
     }
   } catch { /* Private browsing can disable persistence. */ }
@@ -101,6 +154,9 @@ document.addEventListener("click", event => {
   const key = preferenceKey(root, "filter:" + root.dataset.view);
   try {
     if (action === "widget") {
+      const hidden = Array.from(root.querySelectorAll("#layout-preference input:not(:checked)"), el => el.value);
+      if (hidden.length === 4) { message.textContent = "Keep at least one metric visible"; return; }
+      localStorage.setItem(preferenceKey(root, "hidden"), JSON.stringify(hidden));
       localStorage.setItem(preferenceKey(root, "widget"), root.querySelector("#leading-widget").value);
       message.textContent = "Layout saved on this browser";
     } else if (action === "save") {

@@ -40,6 +40,14 @@ defmodule Kiqside.Nodes do
       active: Enum.map(active, &elem(&1, 0)),
       progress: Map.new(active, fn {id, _, percent} -> {id, percent} end),
       slow: slow,
+      run_queue: :erlang.statistics(:run_queue),
+      mailbox:
+        Enum.sum(
+          for {_, pid, _, _} <- children,
+              is_pid(pid),
+              {:message_queue_len, n} <- [Process.info(pid, :message_queue_len)],
+              do: n
+        ),
       cpu: cpu(),
       memory: :erlang.memory(:total),
       version: to_string(Application.spec(:kiqside, :vsn)),

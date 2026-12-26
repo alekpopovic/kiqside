@@ -43,13 +43,18 @@ defmodule Kiqside.Web do
   def handle_params(params, uri, socket) do
     {view, title, _} = List.keyfind(@views, params["view"], 0, hd(@views))
 
+    queue = if is_binary(params["queue"]), do: String.slice(params["queue"], 0, 128), else: ""
+
     next =
       assign(socket,
         view: view,
         title: title,
         path: URI.parse(uri).path,
         inventory_page: 0,
-        analytics_queue: "",
+        analytics_queue: if(view == "analytics", do: queue, else: ""),
+        queue_detail: if(view == "queues", do: queue, else: ""),
+        page: 0,
+        q: if(view == "history" and queue != "", do: "queue:" <> queue, else: ""),
         day: "",
         detail: nil,
         page_title: title <> " · Kiqside"
@@ -675,6 +680,7 @@ defmodule Kiqside.Web do
           selected: "",
           draft: [],
           timeline: [],
+          queue_detail: "",
           locale: "en",
           analytics_queue: "",
           days: 7,
@@ -808,6 +814,9 @@ defmodule Kiqside.Web do
                   <option :for={label <- ~w(Running Scheduled Dead Nodes)}>{label}</option>
                 </select>
               </label>
+              <label :for={label <- ~w(Running Scheduled Dead Nodes)}>
+                <input type="checkbox" name="metric" value={label} checked /> Show {label}
+              </label>
               <button type="button" data-preference="widget">Save layout</button>
             </form>
           </section>
@@ -873,6 +882,7 @@ defmodule Kiqside.Web do
               :if={@view in ~w(overview queues)}
               admin={@admin}
               controls={@controls}
+              queue_detail={@queue_detail}
               outbox={@outbox}
               history={@history}
               path={@path}

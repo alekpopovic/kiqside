@@ -30,7 +30,11 @@ defmodule Kiqside.Web.Pages.Queues do
         </thead>
         <tbody>
           <tr :for={q <- @stats.queues} data-drop-queue={q.name}>
-            <td>{q.name}</td>
+            <td>
+              <.link patch={@path <> "?" <> URI.encode_query(%{view: "queues", queue: q.name})}>
+                {q.name}
+              </.link>
+            </td>
             <td>
               <span class={if q.paused, do: "pill warn", else: "pill"}>
                 <i></i>{if q.paused, do: "Paused", else: "Open"}
@@ -59,6 +63,24 @@ defmodule Kiqside.Web.Pages.Queues do
         @history
         |> Enum.filter(&(&1["status"] == "ack" and String.to_integer(&1["at"]) >= cutoff))
         |> Enum.frequencies_by(& &1["queue"]) %>
+      <article
+        :for={q <- Enum.filter(@stats.queues, &(&1.name == assigns[:queue_detail]))}
+        id="queue-detail"
+      >
+        <h3>{q.name}</h3>
+        <p>
+          {q.size} pending · oldest {Map.get(q, :head_age, 0)} s · {Map.get(rates, q.name, 0)}/min · {estimate(
+            q,
+            rates
+          )}
+        </p>
+        <.link
+          :for={view <- ~w(analytics history)}
+          patch={@path <> "?" <> URI.encode_query(%{view: view, queue: q.name})}
+        >
+          {String.capitalize(view)} for {q.name} →
+        </.link>
+      </article>
       <p :for={q <- @stats.queues}>
         {q.name} · {Map.get(rates, q.name, 0)}/min · {estimate(q, rates)}
       </p>

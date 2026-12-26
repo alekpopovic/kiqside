@@ -31,9 +31,12 @@ defmodule Kiqside.Web.Pages.History do
       </form>
 
       <p :if={filtered == []}>No jobs match this view.</p>
-      <ol :if={@detail}>
-        <li :for={event <- Enum.filter(@history, &(&1["id"] == (@detail[:id] || @detail["id"])))}>
-          Attempt {event["attempt"]} · {event["status"]} · {event["duration_us"]} μs · {event[
+      <ol :if={@detail} class="attempts" aria-label="Attempt timeline">
+        <li :for={
+          event <- Enum.filter(Enum.reverse(@history), &(&1["id"] == (@detail[:id] || @detail["id"])))
+        }>
+          <time>{DateTime.from_unix!(String.to_integer(event["at"])) |> DateTime.to_iso8601()}</time>
+          {event["worker"]} · Attempt {event["attempt"]} · {event["status"]} · {event["duration_us"]} μs · {event[
             "error"
           ]}
         </li>

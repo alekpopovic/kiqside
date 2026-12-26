@@ -21,6 +21,7 @@ defmodule KiqsideHost.Layout do
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="csrf-token" content={Plug.CSRFProtection.get_csrf_token()} />
         <.live_title>{assigns[:page_title] || "Kiqside"}</.live_title>
+        <link rel="manifest" href="/assets/manifest.webmanifest" />
         <link rel="icon" href="/assets/mark.svg" />
         <script defer src="/assets/phoenix.min.js"></script>
         <script defer src="/assets/phoenix_live_view.min.js"></script>
@@ -217,7 +218,7 @@ defmodule KiqsideHost.Endpoint do
   plug(Plug.Static, at: "/assets", from: {:kiqside_web, "priv"}, only: ~w(mark.svg))
   plug(Plug.Static, at: "/assets", from: :phoenix, only: ~w(phoenix.min.js))
   plug(Plug.Static, at: "/assets", from: :phoenix_live_view, only: ~w(phoenix_live_view.min.js))
-  plug(Plug.Static, at: "/assets", from: :kiqside_host, only: ~w(connect.js))
+  plug(Plug.Static, at: "/assets", from: :kiqside_host, only: ~w(connect.js manifest.webmanifest))
   plug(Plug.Session, @session)
   plug(KiqsideHost.Router)
 end
