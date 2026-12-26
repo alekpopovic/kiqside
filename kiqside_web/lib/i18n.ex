@@ -1,6 +1,30 @@
 defmodule Kiqside.Web.I18n do
   @moduledoc "Dashboard labels. Keep submitted values and user-supplied data unchanged."
   @labels %{
+    "observed" => {"zabeleženo", "zabilježeno"},
+    "partial" => {"delimično", "djelomično"},
+    "missing" => {"nedostaje", "nedostaje"},
+    "Check credentials and role" => {"Proverite podatke i ulogu", "Provjerite podatke i ulogu"},
+    "API key revoked" => {"API ključ je opozvan", "API ključ je opozvan"},
+    "Cannot save key" => {"Čuvanje ključa nije uspelo", "Spremanje ključa nije uspjelo"},
+    "API key saved" => {"API ključ je sačuvan", "API ključ je spremljen"},
+    "User removed" => {"Korisnik je uklonjen", "Korisnik je uklonjen"},
+    "User saved" => {"Korisnik je sačuvan", "Korisnik je spremljen"},
+    "Check managed user, stable SECRET_KEY_BASE, secret and verification code" =>
+      {"Proverite korisnika, trajni SECRET_KEY_BASE, tajni ključ i kôd",
+       "Provjerite korisnika, trajni SECRET_KEY_BASE, tajni ključ i kôd"},
+    "Invalid or reserved name" =>
+      {"Neispravno ili rezervisano ime", "Neispravno ili rezervirano ime"},
+    "Session revoked" => {"Sesija je opozvana", "Sesija je opozvana"},
+    "Approval failed" => {"Odobrenje nije uspelo", "Odobrenje nije uspjelo"},
+    "Approved" => {"Odobreno", "Odobreno"},
+    "Workflow unavailable" => {"Tok rada nije dostupan", "Tijek rada nije dostupan"},
+    "Workflow updated" => {"Tok rada je ažuriran", "Tijek rada je ažuriran"},
+    "Dead letters" => {"Trajno neuspešni poslovi", "Trajno neuspješni poslovi"},
+    "Schedule · UTC" => {"Raspored · UTC", "Raspored · UTC"},
+    "Ready jobs" => {"Spremni poslovi", "Spremni poslovi"},
+    "operations confirmed" => {"potvrđenih operacija", "potvrđenih operacija"},
+    "Submitted" => {"Poslato", "Poslano"},
     "Width" => {"Širina", "Širina"},
     "Drag to move. Select a parent and then a child to connect." =>
       {"Prevucite korak da ga pomerite. Izaberite prethodni pa naredni korak da ih povežete.",
@@ -395,6 +419,8 @@ defmodule Kiqside.Web.I18n do
     "· needs approval" => {"· zahteva odobrenje", "· zahtijeva odobrenje"},
     "· running beyond threshold" => {"· prekoračen prag", "· prekoračen prag"}
   }
+
+  def t(lang, "Submitted " <> id), do: t(lang, "Submitted") <> " " <> id
 
   def t(lang, key) when lang in ["sr", "hr"] do
     case Map.get(@labels, key) do

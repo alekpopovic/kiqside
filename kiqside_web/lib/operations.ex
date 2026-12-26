@@ -9,7 +9,12 @@ defmodule Kiqside.Web.Operations do
     ~H"""
     <section>
       <h2>
-        {%{"jobs" => "Ready jobs", "scheduled" => "Schedule · UTC", "failed" => "Dead letters"}[@view]}
+        {t(
+          @locale,
+          %{"jobs" => "Ready jobs", "scheduled" => "Schedule · UTC", "failed" => "Dead letters"}[
+            @view
+          ]
+        )}
       </h2>
       <button phx-click="inventory-page" phx-value-n={@page - 1} disabled={@page == 0}>
         {t(@locale, "Previous")}

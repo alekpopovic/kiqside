@@ -136,7 +136,7 @@ defmodule Kiqside.Web.Pages.Analytics do
           <tbody>
             <tr :for={bar <- @bars}>
               <th scope="row">{bar.time}</th>
-              <td>{bar.coverage}</td>
+              <td>{t(@locale, bar.coverage)}</td>
               <td>{display(bar, bar.total)}</td>
               <td>{display(bar, bar.dead)}</td>
             </tr>
