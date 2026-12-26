@@ -27,7 +27,7 @@ defmodule Kiqside.MixProject do
         links: %{"GitHub" => "https://github.com/alekpopovic/kiqside"}
       ],
       dialyzer: [plt_add_apps: [:mix]],
-      test_coverage: [summary: [threshold: 80]],
+      test_coverage: [summary: [threshold: 95]],
       elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,
       deps: deps()
