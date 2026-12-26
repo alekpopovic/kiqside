@@ -194,6 +194,23 @@ defmodule Kiqside.Processor do
   def order([_] = queues, _), do: queues
 
   def order(queues, n) do
+    if Config.get(:starvation_seconds, nil) && alternate?() do
+      case Kiqside.Policy.oldest(queues) do
+        nil -> normal_order(queues, n)
+        oldest -> [oldest | List.delete(queues, oldest)]
+      end
+    else
+      normal_order(queues, n)
+    end
+  end
+
+  defp alternate? do
+    promote = !Process.get(:kiqside_promote)
+    Process.put(:kiqside_promote, promote)
+    promote
+  end
+
+  defp normal_order(queues, n) do
     case Config.get(:queue_weights, %{}) do
       weights when map_size(weights) > 0 -> weighted(queues, weights)
       _ -> rotate(queues, n)

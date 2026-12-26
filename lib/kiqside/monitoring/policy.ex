@@ -6,6 +6,7 @@ defmodule Kiqside.Policy do
   @impl true
   def init(id) do
     Kiqside.Tenant.bind(id)
+    {:ok, _} = Registry.register(Kiqside.Tenants, {__MODULE__, id}, nil)
     {:ok, MapSet.new(), 5000}
   end
 
@@ -21,6 +22,19 @@ defmodule Kiqside.Policy do
   end
 
   def tick(queues, seen) do
+    if seconds = Config.get(:starvation_seconds, nil) do
+      waiting =
+        for q <- queues,
+            q.size > 0,
+            !q.paused,
+            Map.get(q, :head_age, 0) >= seconds,
+            do: {q.name, q.head_age}
+
+      Registry.update_value(Kiqside.Tenants, key(), fn _ ->
+        {System.monotonic_time(:second), Enum.sort_by(waiting, &elem(&1, 1), :desc)}
+      end)
+    end
+
     nodes = if Config.get(:balance_nodes, false), do: node_count(), else: 1
 
     depth = Kiqside.Runtime.get("alert_depth") || Config.get(:alert_depth, :infinity)
@@ -35,6 +49,21 @@ defmodule Kiqside.Policy do
         acc
       end
     end)
+  end
+
+  defp key, do: {__MODULE__, Kiqside.Tenant.current()}
+
+  @doc false
+  def oldest(queues) do
+    cutoff = System.monotonic_time(:second) - 10
+
+    case Registry.lookup(Kiqside.Tenants, key()) do
+      [{_, {at, waiting}}] when at >= cutoff ->
+        List.first(for {q, _} <- waiting, q in queues, do: q)
+
+      _ ->
+        nil
+    end
   end
 
   defp node_count do

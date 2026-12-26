@@ -32,9 +32,10 @@ defmodule Kiqside.Tenant do
 
   def children(id) do
     policies =
-      if Config.get(:alert_depth, nil) || Config.get(:adaptive, nil),
-        do: [{Kiqside.Policy, id}],
-        else: []
+      if Config.get(:alert_depth, nil) || Config.get(:adaptive, nil) ||
+           Config.get(:starvation_seconds, nil),
+         do: [{Kiqside.Policy, id}],
+         else: []
 
     policies =
       if Config.get(:redis_notifications, false),
