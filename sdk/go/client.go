@@ -77,3 +77,8 @@ func (c *Client) Workflow(ctx context.Context, id string) ([]byte, error) {
 func (c *Client) Signal(ctx context.Context, id, name string) ([]byte, error) {
 	return c.request(ctx, "POST", true, "workflows", id, "signals", name)
 }
+
+// OpenAPI returns the server contract, including the current host version.
+func (c *Client) OpenAPI(ctx context.Context) ([]byte, error) {
+	return c.request(ctx, "GET", true, "openapi.json")
+}

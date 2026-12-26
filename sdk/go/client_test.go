@@ -39,3 +39,19 @@ func TestSignal(t *testing.T) {
 		t.Error("accepted plaintext")
 	}
 }
+
+func TestOpenAPI(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/openapi.json" || r.Header.Get("Authorization") != "Bearer fixture" {
+			t.Error("incorrect contract request")
+		}
+	}))
+	defer server.Close()
+	c, err := New(server.URL, "fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.OpenAPI(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
