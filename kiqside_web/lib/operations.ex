@@ -83,7 +83,7 @@ defmodule Kiqside.Web.Operations do
           </table>
         </div>
         <button :if={action in @controls and matches != []}>
-          {String.capitalize(action)} {t(@locale, "selected")}
+          {t(@locale, String.capitalize(action))} {t(@locale, "selected")}
         </button>
       </form>
     </section>
@@ -189,12 +189,11 @@ defmodule Kiqside.Web.Operations do
       <p :for={q <- @stats.queues}>
         <strong :if={@alert_depth != nil and q.size >= @alert_depth}>
           {t(@locale, "Depth warning ·")}
-        </strong> {q.name} · {q.size} {t(@locale, "pending · head age")} {q.head_age}s · {if q.head_age >=
-                                                                                               @threshold,
-                                                                                             do:
-                                                                                               "Over threshold",
-                                                                                             else:
-                                                                                               "Within threshold"}
+        </strong>
+        <span>{q.name} · {q.size} {t(@locale, "pending · head age")} {q.head_age}s ·</span>
+        <span>
+          {t(@locale, if(q.head_age >= @threshold, do: "Over threshold", else: "Within threshold"))}
+        </span>
       </p>
       <form :if={"alert_depth" in @controls and @alert_depth != nil} phx-submit="alert_depth">
         <label>

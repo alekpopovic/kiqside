@@ -1,6 +1,8 @@
 defmodule Kiqside.Web.I18n do
   @moduledoc "Dashboard labels. Keep submitted values and user-supplied data unchanged."
   @labels %{
+    "Over threshold" => {"Prekoračen prag", "Prekoračen prag"},
+    "Within threshold" => {"U granicama praga", "Unutar praga"},
     "Access denied" => {"Pristup odbijen", "Pristup odbijen"},
     "Invalid depth" => {"Neispravna dužina reda", "Neispravna duljina reda"},
     "Invalid request" => {"Neispravan zahtev", "Neispravan zahtjev"},
