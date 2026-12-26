@@ -12,6 +12,23 @@ defmodule FeedTest do
     Feed.draft("alice", {ref, [:step]})
     assert Feed.draft("alice", :read) == {ref, [:step]}
     assert Feed.draft("bob", :read) == nil
+    parent = self()
+
+    slow =
+      Task.async(fn ->
+        Feed.fetch(:slow, fn ->
+          send(parent, {:loading, self()})
+
+          receive do
+            :done -> :finished
+          end
+        end)
+      end)
+
+    assert_receive {:loading, loader}, 2000
+    assert :ok = Feed.fetch(:other, fn -> :ok end)
+    send(loader, :done)
+    assert :finished = Task.await(slow)
     send(pid, :tick)
     assert_receive :refresh
     refute Feed.fetch(:test, &make_ref/0) == ref
