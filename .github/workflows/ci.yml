@@ -10,6 +10,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  clients:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm exec --yes --package=typescript@5.9.3 -- bash scripts/check-sdk.sh
   build:
     runs-on: ubuntu-latest
     strategy:

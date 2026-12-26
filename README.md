@@ -14,7 +14,7 @@
 
 ## Explore the release candidate
 
-[Generate a worker](https://www.alekpopovic.com/kiqside/guide.html#worker) · [Try the API client](https://www.alekpopovic.com/kiqside/guide.html#api) · [Review upgrades](https://github.com/alekpopovic/kiqside/blob/main/UPGRADING.md)
+[Generate a worker](https://www.alekpopovic.com/kiqside/guide.html#worker) · [Try the API client](https://www.alekpopovic.com/kiqside/guide.html#api) · [Python, Go and TypeScript](https://github.com/alekpopovic/kiqside/tree/main/sdk) · [Review upgrades](https://github.com/alekpopovic/kiqside/blob/main/UPGRADING.md)
 
 Run `make doctor` to check local prerequisites. From the standalone dashboard press **Ctrl+K** or **⌘K** to jump to a page or filter history. Open a queue to inspect its head age, estimated drain time and recorded activity.
 
