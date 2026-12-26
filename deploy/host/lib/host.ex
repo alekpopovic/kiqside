@@ -20,16 +20,15 @@ defmodule KiqsideHost.Layout do
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="csrf-token" content={Plug.CSRFProtection.get_csrf_token()} />
-        <title>Kiqside</title>
+        <.live_title>{assigns[:page_title] || "Kiqside"}</.live_title>
+        <link rel="icon" href="/assets/mark.svg" />
         <script defer src="/assets/phoenix.min.js"></script>
         <script defer src="/assets/phoenix_live_view.min.js"></script>
         <script defer src="/assets/connect.js"></script>
       </head>
       <body style="margin:0">
-      <form :if={@conn.assigns[:actor]} action="/logout" method="post" style="text-align:right;font:14px system-ui;padding:8px">
-      {@conn.assigns.actor} · {@conn.assigns.role}
-      <input name="_csrf_token" type="hidden" value={Plug.CSRFProtection.get_csrf_token()}/>
-      <button>Sign out</button>
+      <form id="logout" action="/logout" method="post" hidden>
+        <input name="_csrf_token" type="hidden" value={Plug.CSRFProtection.get_csrf_token()}/>
       </form>
       {@inner_content}</body>
     </html>
@@ -206,6 +205,7 @@ defmodule KiqsideHost.Endpoint do
        else: conn
   end
 
+  plug(Plug.Static, at: "/assets", from: {:kiqside_web, "priv"}, only: ~w(mark.svg))
   plug(Plug.Static, at: "/assets", from: :phoenix, only: ~w(phoenix.min.js))
   plug(Plug.Static, at: "/assets", from: :phoenix_live_view, only: ~w(phoenix_live_view.min.js))
   plug(Plug.Static, at: "/assets", from: :kiqside_host, only: ~w(connect.js))

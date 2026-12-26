@@ -15,12 +15,32 @@ async function check() {
     await page.getByLabel('Password').fill(password);
     await page.getByText('Sign in', {exact:true}).click();
     await page.locator('.phx-connected').first().waitFor();
+    const navigate = async (view) => {
+      await page.locator('nav a[href$="view=' + view + '"]').click();
+      await page.locator('nav a[aria-current=page][href$="view=' + view + '"]').waitFor();
+    };
+    assert.equal((await page.request.get('/assets/mark.svg')).status(),200);
+    for (const view of ['queues','history','analytics','nodes','overview','workflows']) {
+      await navigate(view);
+      await page.setViewportSize({width:390,height:850});
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),view);
+      await page.setViewportSize({width:1360,height:900});
+    }
+    await page.reload();
+    await page.locator('.phx-connected #workflows').waitFor();
+    await navigate('history');
+    await navigate('workflows');
+    await page.locator('.phx-connected #workflows').waitFor();
     await page.getByLabel('Theme').selectOption('dark');
     await page.locator('#ks[data-theme=dark]').waitFor();
     await page.locator('[name=name]').first().fill('browser-probe');
     await page.locator('[name=args]').fill('["browser"]');
     await page.getByText('Add step',{exact:true}).click();
     await page.getByText('Stage 1',{exact:true}).waitFor();
+    await navigate('overview');
+    await page.goBack();
+    await page.getByText('Stage 1',{exact:true}).waitFor();
+    await page.locator('#ks[data-theme=dark]').waitFor();
     page.on('dialog',dialog => dialog.accept());
     await page.getByText('Run workflow',{exact:true}).click();
     await page.getByText(/Submitted /).first().waitFor();

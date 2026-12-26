@@ -121,7 +121,8 @@ defmodule KiqsideHost.Access do
   def on_mount(:default, _, session, socket) do
     case resolve(session["identity"]) do
       {name, role} ->
-        socket = Phoenix.Component.assign(socket, audit_actor: name, role: role)
+        socket =
+          Phoenix.Component.assign(socket, audit_actor: name, role: role, logout_form: "logout")
 
         {:cont,
          Phoenix.LiveView.attach_hook(socket, :expiry, :handle_info, fn _, s ->
@@ -159,8 +160,21 @@ defmodule KiqsideHost.Login do
 
     html(conn, """
     <!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · Kiqside</title>
-    <style>body{font:16px system-ui;color:#12333b;background:#edf5f3}main{max-width:350px;margin:10vh auto;background:white;border-radius:16px;padding:32px}input,button{display:block;box-sizing:border-box;width:100%;font:inherit;padding:12px;margin:6px 0 18px;border:1px solid #c6d5d4;border-radius:8px}button{background:#006859;color:white;cursor:pointer}</style>
-    <main><h1>Kiqside</h1><form action="/login" method="post">
+    <link rel="icon" href="/assets/mark.svg">
+    <style>
+    *{box-sizing:border-box}
+    body{margin:0;font:15px system-ui;color:#191a33;background:radial-gradient(ellipse at 15% 0,#38316c,transparent 60%),#131429;display:grid;place-items:center;min-height:100vh;padding:16px}
+    main{width:min(100%,408px);background:white;border-radius:22px;padding:clamp(20px,6vw,40px);box-shadow:0 20px 80px #0003}
+    header{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:750;letter-spacing:-1px}
+    h1{font-size:18px;margin:32px 0 24px}
+    label{color:#555b76;font-weight:500;font-size:14px}
+    input,button{display:block;width:100%;font:inherit;padding:13px;margin:7px 0 18px;border:1px solid #d4d7e5;border-radius:9px;outline-color:#6846ed}
+    button{background:#6846ed;color:white;cursor:pointer;font-weight:600;margin:28px 0 0}
+    </style>
+    <main><header><img src="/assets/mark.svg" width="42" height="42" alt="">Kiqside</header>
+    <h1>Sign in to your dashboard</h1>
+    <p role="alert">#{if conn.status == 401, do: "Sign-in failed. Check your credentials.", else: ""}</p>
+    <form action="/login" method="post">
     <input type="hidden" name="_csrf_token" value="#{token}">
     <label>Username<input name="username" autocomplete="username" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
@@ -172,7 +186,7 @@ defmodule KiqsideHost.Login do
   def login(conn, params) do
     case KiqsideHost.Access.authenticate(params["username"], params["password"], params["code"]) do
       nil ->
-        send_resp(conn, 401, "Sign-in failed")
+        form(put_status(conn, 401), %{})
 
       identity ->
         conn
