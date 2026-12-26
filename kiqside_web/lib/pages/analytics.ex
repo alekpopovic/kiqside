@@ -4,6 +4,10 @@ defmodule Kiqside.Web.Pages.Analytics do
   def activity(rows, now) do
     today = div(now, 86400)
     counts = Enum.frequencies_by(rows, fn row -> div(String.to_integer(row["at"]), 3600) end)
+    grid(counts, today)
+  end
+
+  defp grid(counts, today) do
     peak = Enum.max([1 | Map.values(counts)])
 
     for day <- (today - 6)..today do
@@ -17,11 +21,113 @@ defmodule Kiqside.Web.Pages.Analytics do
     end
   end
 
+  def buckets(rows, days, now) do
+    step = if days == 1, do: 1, else: 24
+    last = div(now, 3600 * step)
+    data = Enum.group_by(rows, &div(&1.hour, step))
+
+    for key <- (last - div(days * 24, step) + 1)..last do
+      group = Map.get(data, key, [])
+      time = DateTime.from_unix!(key * step * 3600)
+
+      %{
+        time: Calendar.strftime(time, if(step == 1, do: "%Y-%m-%d %H:00", else: "%Y-%m-%d")),
+        total: Enum.sum(Enum.map(group, & &1.attempts)),
+        dead: Enum.sum(Enum.map(group, & &1.dead))
+      }
+    end
+  end
+
+  defp download(rows, :csv),
+    do: "utc,attempts,dead\n" <> Enum.map_join(rows, "\n", &"#{&1.time},#{&1.total},#{&1.dead}")
+
+  defp download(rows, :json), do: Jason.encode!(rows)
+
+  defp trend(assigns) do
+    bars = buckets(assigns.rows, assigns.days, System.system_time(:second))
+
+    assigns =
+      assign(assigns,
+        bars: bars,
+        peak: Enum.max([1 | Enum.map(bars, & &1.total)]),
+        total: Enum.sum(Enum.map(bars, & &1.total)),
+        dead: Enum.sum(Enum.map(bars, & &1.dead))
+      )
+
+    ~H"""
+    <section id="activity-trend">
+      <h2>Recorded activity · UTC</h2>
+      <form phx-change="days">
+        <label>
+          Period
+          <select name="days">
+            <option :for={day <- [1, 7, 30, 90]} selected={@days == day} value={day}>
+              {if day == 1, do: "24 hours", else: "#{day} calendar days"}
+            </option>
+          </select>
+        </label>
+        <a
+          :for={fmt <- [:csv, :json]}
+          download={"activity.#{fmt}"}
+          href={"data:text/plain;base64,"<>Base.encode64(download(@bars,fmt))}
+        >
+          Export {fmt}
+        </a>
+        <button type="button" id="print-analytics">Print / PDF</button>
+      </form>
+      <strong>{@total} attempts · {@dead} terminal failures</strong>
+      <p>
+        Worker observations since collection started. Empty intervals can include gaps in reporting.
+      </p>
+      <div class="trend-scroll">
+        <div class="trend-bars" style={"min-width:#{length(@bars)*10}px"}>
+          <button
+            :for={bar <- @bars}
+            type="button"
+            style={"height:#{max(2,100*bar.total/@peak)}%"}
+            data-value={"#{bar.time} UTC · #{bar.total} attempts · #{bar.dead} dead"}
+            aria-label={"#{bar.time} UTC · #{bar.total} attempts · #{bar.dead} dead"}
+          >
+          </button>
+        </div>
+      </div>
+      <p role="status" id="bar-info" phx-update="ignore">Focus or tap a bar for details</p>
+      <details>
+        <summary>Show data table</summary>
+        <table>
+          <thead>
+            <tr>
+              <th>UTC</th>
+              <th>Attempts</th>
+              <th>Dead</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :for={bar <- @bars}>
+              <th scope="row">{bar.time}</th>
+              <td>{bar.total}</td>
+              <td>{bar.dead}</td>
+            </tr>
+          </tbody>
+        </table>
+      </details>
+    </section>
+    """
+  end
+
+  defp heat(rows, _) when is_list(rows) do
+    today = div(System.system_time(:second), 86400)
+    counts = for r <- rows, div(r.hour, 24) >= today - 6, into: %{}, do: {r.hour, r.attempts}
+    grid(counts, today)
+  end
+
+  defp heat(_, sample), do: activity(sample, System.system_time(:second))
+
   def panel(assigns) do
     ~H"""
     <form :if={@view == "analytics"} phx-change="range">
       <label>
-        History window
+        Recent attempts window
         <select name="range">
           <option
             :for={
@@ -44,7 +150,12 @@ defmodule Kiqside.Web.Pages.Analytics do
         <select name="analytics_queue">
           <option selected={@analytics_queue == ""} value="">All queues</option>
           <option
-            :for={q <- Enum.sort(Enum.uniq([@analytics_queue | Enum.map(@history, & &1["queue"])]))}
+            :for={
+              q <-
+                Enum.sort(
+                  Enum.uniq([@analytics_queue | @queue_names ++ Enum.map(@history, & &1["queue"])])
+                )
+            }
             :if={q not in [nil, ""]}
             selected={q == @analytics_queue}
             value={q}
@@ -54,6 +165,10 @@ defmodule Kiqside.Web.Pages.Analytics do
         </select>
       </label>
     </form>
+    <.trend :if={is_list(@recorded)} days={@days} rows={@recorded} />
+    <p :if={@recorded == :unavailable} role="alert">
+      Recorded activity unavailable. Showing recent attempts.
+    </p>
     <% scoped = Enum.filter(@history, &(@analytics_queue == "" or &1["queue"] == @analytics_queue)) %>
     <% sample =
       if @range == "all",
@@ -80,7 +195,9 @@ defmodule Kiqside.Web.Pages.Analytics do
       </div>
       <h2>Hourly activity · UTC</h2>
       <p>
-        Seven days ending today, limited to the selected sample. Darker cells indicate more attempts.
+        {if is_list(@recorded),
+          do: "Most recent seven days within the selected period.",
+          else: "Limited to the selected sample."} Darker cells indicate more attempts.
       </p>
       <div class="heat-scroll">
         <table class="heat">
@@ -91,7 +208,7 @@ defmodule Kiqside.Web.Pages.Analytics do
             </tr>
           </thead>
           <tbody>
-            <tr :for={{date, hours} <- activity(sample, System.system_time(:second))}>
+            <tr :for={{date, hours} <- heat(@recorded, sample)}>
               <th scope="row">{Calendar.strftime(date, "%d %b")}</th>
               <td
                 :for={{h, n, level} <- hours}

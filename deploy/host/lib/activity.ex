@@ -98,7 +98,12 @@ defmodule KiqsideHost.Activity do
              FROM kiqside_hourly WHERE tenant=$1 AND hour BETWEEN $2 AND $3 AND ($4='' OR queue=$4)
              GROUP BY hour ORDER BY hour
            """,
-           [Tenant.prefix(), hour() - 24 * days + 1, hour(), queue]
+           [
+             Tenant.prefix(),
+             if(days == 1, do: hour() - 23, else: (div(hour(), 24) - days + 1) * 24),
+             hour(),
+             queue
+           ]
          ) do
       {:ok, result} -> for [h, n, dead] <- result.rows, do: %{hour: h, attempts: n, dead: dead}
       _ -> :unavailable

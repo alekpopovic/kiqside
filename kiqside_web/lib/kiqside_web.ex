@@ -83,6 +83,7 @@ defmodule Kiqside.Web do
      assign(socket,
        locale: locale,
        analytics_queue: "",
+       days: 7,
        range: "all",
        threshold: 60,
        archive_hits: [],
@@ -178,6 +179,15 @@ defmodule Kiqside.Web do
         {[], false}
       end
 
+    recorded =
+      if view == "analytics" do
+        if store = Application.get_env(:kiqside_web, :activity) do
+          days = socket.assigns[:days] || 7
+          queue = socket.assigns[:analytics_queue] || ""
+          Feed.fetch({:recorded, days, queue}, fn -> store.read(days, queue) end)
+        end
+      end
+
     accounts = Application.get_env(:kiqside_web, :accounts)
 
     manager =
@@ -199,6 +209,7 @@ defmodule Kiqside.Web do
       stats: Feed.fetch(:stats, fn -> value(Kiqside.stats(), nil) end),
       snapshot: snapshot,
       history: history,
+      recorded: recorded,
       nodes:
         if(view in ~w(overview nodes workers alerts),
           do: Feed.fetch(:nodes, fn -> value(Kiqside.Nodes.list(), []) end),
@@ -270,6 +281,10 @@ defmodule Kiqside.Web do
   def handle_event("navigation_language", %{"locale" => lang}, socket) when lang in ~w(en sr hr),
     do: {:noreply, assign(socket, locale: lang)}
 
+  def handle_event("days", %{"days" => days}, socket) when days in ~w(1 7 30 90) do
+    {:noreply, refresh(assign(socket, days: String.to_integer(days)))}
+  end
+
   def handle_event("range", %{"range" => r} = params, socket) when r in ~w(all 300 3600 86400) do
     queue = Map.get(params, "analytics_queue", "")
 
@@ -277,7 +292,8 @@ defmodule Kiqside.Web do
      assign(socket,
        range: r,
        analytics_queue: if(is_binary(queue), do: String.slice(queue, 0, 128), else: "")
-     )}
+     )
+     |> refresh()}
   end
 
   def handle_event("selection", %{"op" => action, "ids" => ids}, socket)
@@ -619,7 +635,9 @@ defmodule Kiqside.Web do
           timeline: [],
           locale: "en",
           analytics_queue: "",
+          days: 7,
           range: "all",
+          recorded: nil,
           css: @styles,
           views: @views,
           view: "overview",
@@ -834,6 +852,9 @@ defmodule Kiqside.Web do
               detail={@detail}
               history={@history}
               analytics_queue={@analytics_queue}
+              queue_names={Enum.map(@stats.queues, & &1.name)}
+              days={@days}
+              recorded={@recorded}
               range={@range}
               snapshot={@snapshot}
               view={@view}

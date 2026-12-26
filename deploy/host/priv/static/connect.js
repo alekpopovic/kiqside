@@ -157,3 +157,11 @@ document.addEventListener('click', async event => {
   } catch { status.textContent = 'Notifications unavailable or blocked'; }
 });
 window.setInterval(checkDeadJobs, 2000);
+
+for (const type of ['focusin','pointerover','click']) {
+  document.addEventListener(type, event => {
+    const bar = event.target.closest('.trend-bars [data-value]');
+    if (bar) document.getElementById('bar-info').textContent = bar.dataset.value;
+    if (type === 'click' && event.target.id === 'print-analytics') window.print();
+  });
+}

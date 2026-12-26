@@ -128,5 +128,6 @@ defmodule Kiqside.Web.Feed do
 
   defp fallback({_, :stats}), do: nil
   defp fallback({_, :snapshot}), do: %{active: [], audit: [], redis_bytes: nil}
+  defp fallback({_, {:recorded, _, _}}), do: :unavailable
   defp fallback(_), do: []
 end

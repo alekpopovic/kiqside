@@ -109,3 +109,8 @@
 #ks .heat td[data-level="2"]{background:#a78bfa}
 #ks .heat td[data-level="3"]{background:#7c3aed}
 #ks .heat td[data-level="4"]{background:#5b21b6}
+#ks .trend-scroll{overflow:auto;padding:4px}
+#ks .trend-bars{display:flex;align-items:end;gap:3px;height:165px;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 33px)}
+#ks .trend-bars button{flex:1;min-width:5px;min-height:3px;padding:0;background:var(--accent);border:0;border-radius:4px 4px 0 0}
+#ks .trend-bars button:is(:hover,:focus){background:var(--good)}
+@media print{#ks :is(.rail,header,button:not(.trend-bars button),form,aside){display:none}#ks .shell{display:block}#ks section{box-shadow:none;break-inside:avoid}#ks *{print-color-adjust:exact}}
