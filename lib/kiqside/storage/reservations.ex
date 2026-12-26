@@ -39,7 +39,8 @@ defmodule Kiqside.Storage.Reservations do
   @body File.read!(hd(@external_resource))
   @external_resource Path.expand("../../../priv/lua/dependents.lua", __DIR__)
   @finish Kiqside.Storage.Adapter.script(
-            "local batch_time=nil\n" <> File.read!(hd(@external_resource)) <> @body
+            "local batch_time,batch,idx=nil,nil,nil\n" <>
+              File.read!(hd(@external_resource)) <> @body
           )
   def finish(token, result), do: finish(token, result, 0)
   def finish(token, :ok, us), do: finish(token, "ack", "", 0, us)
@@ -98,12 +99,29 @@ defmodule Kiqside.Storage.Reservations do
 
   @acks Adapter.script("""
         local batch_time=redis.call("TIME")
-        local function ack(ARGV, batch_time)
+        local prefix=ARGV[#ARGV]
+        local tokens={}
+        for i=4,#ARGV-1,2 do table.insert(tokens,ARGV[i]) end
+        local batch={seen={}, entries={}, meta={}, done={},
+          payloads=redis.call("HMGET",KEYS[1],unpack(tokens)),
+          scores=redis.call("ZMSCORE",KEYS[2],unpack(tokens)),
+          slots=redis.call("HMGET",prefix.."owners",unpack(tokens))}
+        local function ack(ARGV, batch_time, idx)
         #{File.read!(hd(@external_resource)) <> @body}
         end
         local rows={}
         for i=4,#ARGV-1,2 do
-          rows[#rows+1]=ack({ARGV[i],'ack','',0,ARGV[1],ARGV[2],ARGV[i+1],ARGV[3],ARGV[#ARGV]},batch_time)
+          rows[#rows+1]=ack({ARGV[i],'ack','',0,ARGV[1],ARGV[2],ARGV[i+1],ARGV[3],ARGV[#ARGV]},batch_time,#rows+1)
+        end
+        if #batch.entries>0 then
+          redis.call("LPUSH",prefix.."history",unpack(batch.entries))
+          redis.call("LTRIM",prefix.."history",0,ARGV[3]-1)
+          redis.call("HINCRBY",prefix.."counts","ack",#batch.entries)
+          redis.call("HDEL",prefix.."meta",unpack(batch.meta))
+        end
+        if #batch.done>0 then
+          redis.call("ZREM",KEYS[2],unpack(batch.done))
+          redis.call("HDEL",KEYS[1],unpack(batch.done))
         end
         return rows
         """)

@@ -90,4 +90,20 @@ defmodule ReservationsTest do
     Kiqside.Heartbeat.start(task, "expired", 30_000, System.monotonic_time(:millisecond) - 16_000)
     assert_receive {:DOWN, _, :process, _, :killed}, 1000
   end
+
+  test "mixed batch counts valid owners exactly once and preserves history order" do
+    Kiqside.Tenant.bind("ack-order")
+
+    for id <- 1..3 do
+      Redis.command(["LPUSH", Config.key("queue:batch"), Jason.encode!(%{id: to_string(id)})])
+    end
+
+    {:ok, [[a, _], [b, _], [c, _]]} = Reservations.reserve_many(["batch"], 3)
+    Redis.command(["ZADD", Config.key("expires"), 0, b])
+    assert {:ok, [1, 0, 0, 0, 1]} = Reservations.ack_many([a, b, a, "missing", c])
+    assert {:ok, "2"} = Redis.command(["HGET", Config.key("counts"), "ack"])
+    {:ok, entries} = Redis.command(["LRANGE", Config.key("history"), 0, -1])
+    assert Enum.map(entries, &Jason.decode!(&1)["id"]) == ["3", "1"]
+    assert {:ok, [b]} = Redis.command(["HKEYS", Config.key("active")])
+  end
 end
