@@ -57,28 +57,32 @@ seconds = String.to_integer(System.get_env("SECONDS_TO_RUN", "86400"))
 jobs = String.to_integer(System.get_env("JOBS", "0"))
 size = String.to_integer(System.get_env("WINDOW", "10000"))
 true = jobs >= 0 and size > 0 and seconds > 0
-deadline = System.monotonic_time(:millisecond) + seconds * 1000
+started_at = System.monotonic_time(:millisecond)
+deadline = started_at + seconds * 1000
 
-Stream.iterate(1, &(&1 + size))
-|> Enum.reduce_while(0, fn first, done ->
-  cond do
-    jobs > 0 and first > jobs ->
-      {:halt, done}
+verified =
+  Stream.iterate(1, &(&1 + size))
+  |> Enum.reduce_while(0, fn first, done ->
+    cond do
+      jobs > 0 and first > jobs ->
+        {:halt, done}
 
-    jobs == 0 and System.monotonic_time(:millisecond) >= deadline ->
-      {:halt, done}
+      jobs == 0 and System.monotonic_time(:millisecond) >= deadline ->
+        {:halt, done}
 
-    true ->
-      last = if jobs > 0, do: min(jobs, first + size - 1), else: first + size - 1
-      Endurance.run(first, last, size)
+      true ->
+        last = if jobs > 0, do: min(jobs, first + size - 1), else: first + size - 1
+        Endurance.run(first, last, size)
 
-      if jobs == 0,
-        do: Process.sleep(min(5000, max(0, deadline - System.monotonic_time(:millisecond))))
+        if jobs == 0,
+          do: Process.sleep(min(5000, max(0, deadline - System.monotonic_time(:millisecond))))
 
-      {:cont, last}
-  end
-end)
-|> IO.inspect(label: "Verified jobs")
+        {:cont, last}
+    end
+  end)
+
+IO.puts("Elapsed seconds: #{div(System.monotonic_time(:millisecond) - started_at, 1000)}")
+IO.puts("Verified jobs: #{verified}")
 
 true =
   Enum.any?(1..200, fn _ ->
