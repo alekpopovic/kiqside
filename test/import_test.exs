@@ -7,7 +7,7 @@ if System.get_env("KIQ_TEST_PG") do
     end
 
     alias Ecto.Adapters.SQL
-    alias Kiqside.Storage.Import
+    alias Kiqside.Storage.{Import, Schema}
 
     test "offline v3 migration rejects active leases and never restores consumed jobs" do
       start_supervised!({Repo, url: System.fetch_env!("KIQ_TEST_PG"), log: false})
@@ -43,7 +43,7 @@ if System.get_env("KIQ_TEST_PG") do
       ])
 
       # The rejected import also rolls back schema creation on a fresh database.
-      :ok = Kiqside.Storage.Schema.migrate(Repo)
+      :ok = Schema.migrate(Repo)
       SQL.query!(Repo, "INSERT INTO kiqside_meta VALUES ($1,'in-use','true')", [ns])
       assert {:error, :destination_in_use} = Import.run(Repo)
       assert [["in-use"]] = SQL.query!(Repo, "SELECT k FROM kiqside_meta WHERE ns=$1", [ns]).rows
