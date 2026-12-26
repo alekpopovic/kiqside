@@ -49,3 +49,20 @@ document.addEventListener('drop', e => {
   form.elements.child.value = target.dataset.step;
   form.requestSubmit();
 });
+
+window.addEventListener('phx:clear-secrets', () => {
+  document.querySelectorAll('#ks input[type=password]').forEach(el => { el.value = ''; });
+});
+let focusSearch = false;
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    const input = document.querySelector('#ks input[name=q]');
+    if (input) input.focus();
+    else { focusSearch = true; document.querySelector('#search-jobs')?.click(); }
+  }
+});
+window.addEventListener('phx:page-loading-stop', () => {
+  if (focusSearch) document.querySelector('#ks input[name=q]')?.focus();
+  focusSearch = false;
+});

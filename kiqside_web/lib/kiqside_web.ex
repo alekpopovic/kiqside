@@ -20,6 +20,8 @@ defmodule Kiqside.Web do
     {"workers", "Workers", "M3 4h18v16H3z M5 12h3l2-5 4 10 2-5h3"},
     {"logs", "Live log", "M3 5h18v14H3z M7 9l3 3-3 3 M13 15h4"},
     {"audit", "Audit log", "M5 4h14v17H5z M8 12l3 3 5-6"},
+    {"users", "Users", "M8 11a4 4 0 1 1 0-8 4 4 0 1 1 0 8 M2 21v-3q6-8 12 0v3 M18 8v6 M15 11h6"},
+    {"settings", "Settings", "M3 6h18 M3 12h18 M3 18h18 M7 4v4 M15 10v4 M11 16v4"},
     {"alerts", "Alerts", "M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 21h4"}
   ]
 
@@ -55,6 +57,7 @@ defmodule Kiqside.Web do
 
     {:ok,
      assign(socket,
+       range: "all",
        threshold: 60,
        archive_hits: [],
        draft: [],
@@ -136,7 +139,14 @@ defmodule Kiqside.Web do
     inventory =
       if kind, do: Feed.fetch(kind, fn -> value(Kiqside.Inventory.list(kind), []) end), else: []
 
+    accounts = Application.get_env(:kiqside_web, :accounts)
+
+    manager =
+      accounts != nil and socket.assigns.tenant == nil and allowed?(socket, "accounts", nil)
+
     assign(socket,
+      manager: manager,
+      accounts: if(manager and view == "users", do: accounts.list()),
       inventory: inventory,
       controls:
         Enum.filter(
@@ -191,6 +201,29 @@ defmodule Kiqside.Web do
   end
 
   @impl true
+  def handle_event("account", params, socket) do
+    mod = Application.get_env(:kiqside_web, :accounts)
+
+    if mod != nil and socket.assigns[:tenant] == nil and allowed?(socket, "accounts", nil) do
+      message = mod.change(params)
+
+      Kiqside.Insights.audit(
+        "account",
+        params["name"] || "session",
+        message,
+        socket.assigns[:audit_actor]
+      )
+
+      {:noreply,
+       assign(socket, notice: message, accounts: mod.list()) |> push_event("clear-secrets", %{})}
+    else
+      {:noreply, assign(socket, notice: "Access denied")}
+    end
+  end
+
+  def handle_event("range", %{"range" => r}, socket) when r in ~w(all 300 3600 86400),
+    do: {:noreply, assign(socket, range: r)}
+
   def handle_event("selection", %{"op" => action, "ids" => ids}, socket)
       when is_list(ids) and action in ~w(cancel retry) do
     mutate(socket, action, ids |> Enum.filter(&is_binary/1) |> Enum.uniq() |> Enum.take(100), nil)
@@ -472,6 +505,9 @@ defmodule Kiqside.Web do
           outbox: [],
           inventory: [],
           threshold: 60,
+          accounts: nil,
+          manager: false,
+          range: "all",
           css: @styles,
           views: @views,
           view: "overview",
@@ -509,7 +545,7 @@ defmodule Kiqside.Web do
           <nav aria-label="Dashboard">
             <.link
               :for={{key, label, icon} <- @views}
-              :if={key != "audit" or "audit" in @controls}
+              :if={(key != "audit" or "audit" in @controls) and (key != "users" or @manager)}
               patch={@path <> "?view=" <> key}
               aria-current={if @view == key, do: "page"}
               class="flex items-center gap-3 rounded-lg px-3 py-3"
@@ -545,6 +581,7 @@ defmodule Kiqside.Web do
               <h1>{@title}</h1>
             </div>
             <div class="flex flex-wrap items-center gap-3">
+              <.link id="search-jobs" patch={@path <> "?view=jobs"}>Search · Ctrl K</.link>
               <span :if={@stats} class="pill"><i></i> Live · 2s</span>
               <form phx-change="theme">
                 <label>
@@ -565,6 +602,14 @@ defmodule Kiqside.Web do
               </form>
             </div>
           </header>
+          <Kiqside.Web.Admin.render :if={@view == "users" and @manager} data={@accounts} />
+          <section :if={@view == "settings"}>
+            <h2>Runtime settings</h2>
+            <p>Store · {inspect(Kiqside.Storage.backend())}</p>
+            <p>Batch size · {Kiqside.Config.get(:batch_size, 1)}</p>
+            <p>Workflow result retention · {Kiqside.Config.get(:result_ttl, 86400)} seconds</p>
+            <.link patch={@path <> "?view=queues"}>Configure queue capacity and limits →</.link>
+          </section>
           <aside aria-live="polite">
             <p :if={@notice} role="status">{@notice}</p>
             <p :if={@stats && @stats.dead > 0}>
@@ -774,14 +819,44 @@ defmodule Kiqside.Web do
                 </p>
               </section>
             </div>
-            <Panels.overview :if={@view == "analytics"} rows={@history} snapshot={@snapshot} />
+            <form :if={@view == "analytics"} phx-change="range">
+              <label>
+                History window
+                <select name="range">
+                  <option
+                    :for={
+                      {n, label} <- [
+                        {"all", "Last 1,000 attempts"},
+                        {"300", "5 minutes"},
+                        {"3600", "1 hour"},
+                        {"86400", "24 hours"}
+                      ]
+                    }
+                    selected={@range == n}
+                    value={n}
+                  >
+                    {label}
+                  </option>
+                </select>
+              </label>
+            </form>
+            <% sample =
+              if @range == "all",
+                do: @history,
+                else:
+                  Enum.filter(
+                    @history,
+                    &(String.to_integer(&1["at"]) >=
+                        System.system_time(:second) - String.to_integer(@range))
+                  ) %>
+            <Panels.overview :if={@view == "analytics"} rows={sample} snapshot={@snapshot} />
             <pre :if={@view == "analytics" and @detail != nil}>{inspect(@detail,pretty: true)}</pre>
             <section :if={@view == "analytics"}>
               <h2>Recent duration · microseconds</h2>
               <div class="chart">
-                <% peak = Enum.max([1 | Enum.map(Enum.take(@history, 60), & &1["duration_us"])]) %>
+                <% peak = Enum.max([1 | Enum.map(Enum.take(sample, 60), & &1["duration_us"])]) %>
                 <i
-                  :for={r <- Enum.reverse(Enum.take(@history, 60))}
+                  :for={r <- Enum.reverse(Enum.take(sample, 60))}
                   title={"#{r["id"]} · #{r["duration_us"]} μs"}
                   style={"height:#{100*r["duration_us"]/peak}%"}
                 >
