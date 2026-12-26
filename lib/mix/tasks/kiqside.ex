@@ -31,6 +31,28 @@ defmodule Kiqside.CLI do
     """)
   end
 
+  def run("gen.plugin", [name]) do
+    unless Regex.match?(~r/\A[A-Z]\w*(\.[A-Z]\w*)*\z/, name), do: Mix.raise("Invalid module")
+
+    Mix.Generator.create_file("lib/#{Macro.underscore(name)}.ex", """
+    defmodule #{name} do
+      use GenServer
+      def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
+      @impl true
+      def init(opts) do
+        :telemetry.detach(__MODULE__)
+        :ok = :telemetry.attach(__MODULE__, [:kiqside, :job, :stop], &__MODULE__.event/4, self())
+        {:ok, %{opts: opts, completed: 0}}
+      end
+      def event(_,_,_,pid), do: send(pid, :completed)
+      @impl true
+      def handle_info(:completed,state), do: {:noreply, Map.update!(state,:completed,&(&1+1))}
+      @impl true
+      def terminate(_, _), do: :telemetry.detach(__MODULE__)
+    end
+    """)
+  end
+
   def run(cmd, args) do
     Mix.Task.run("loadpaths")
     Mix.Task.run("app.config")
@@ -117,6 +139,13 @@ defmodule Kiqside.CLI do
     end
   end
 
+  def execute("doctor", ["--full"]), do: Kiqside.Tools.doctor()
+  def execute("top", []), do: Kiqside.Tools.top()
+  def execute("inspect", [id]), do: Kiqside.Tools.inspect_job(id)
+  def execute("replay", [id]), do: Kiqside.retry_dead(id)
+  def execute("replay", [flow, step]), do: Kiqside.Flow.replay(flow, step)
+  def execute("export", [path, "--include-args" | ids]), do: Kiqside.Tools.export(path, ids)
+
   def execute("doctor", []) do
     :ok = Config.validate!()
 
@@ -155,7 +184,7 @@ defmodule Kiqside.CLI do
 end
 
 for cmd <-
-      ~w(install gen.workflow workflows workers outbox cleanup metrics health config profile stats queues jobs retry cancel pause resume dead migrate doctor benchmark) do
+      ~w(install gen.plugin top inspect replay export gen.workflow workflows workers outbox cleanup metrics health config profile stats queues jobs retry cancel pause resume dead migrate doctor benchmark) do
   defmodule Module.concat(Mix.Tasks, "Kiqside." <> Macro.camelize(String.replace(cmd, ".", "/"))) do
     use Mix.Task
     @cmd cmd
