@@ -11,6 +11,13 @@ async function check() {
     page.on('pageerror', e => errors.push(e.message));
     page.setDefaultTimeout(15000);
     await page.goto('/login');
+    await page.selectOption('#login-language', 'sr');
+    await page.getByRole('heading', {name:'Prijava na kontrolnu tablu'}).waitFor();
+    await page.reload();
+    await page.getByLabel('Korisničko ime').waitFor();
+    await page.selectOption('#login-language', 'hr');
+    await page.getByRole('heading', {name:'Prijava na nadzornu ploču'}).waitFor();
+    await page.selectOption('#login-language', 'en');
     await page.getByLabel('Username').fill('admin');
     await page.getByLabel('Password').fill(password);
     await page.getByText('Sign in', {exact:true}).click();

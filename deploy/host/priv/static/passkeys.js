@@ -12,7 +12,7 @@
     button.onclick = async () => {
       const kind = button.dataset.passkey;
       const enroll = kind === 'register';
-      if(enroll && (!form.reportValidity() || !confirm('Replace the passkey for this managed account?'))) return;
+      if(enroll && (!form.reportValidity() || !confirm(kiqsideLabel('Replace the passkey for this managed account?')))) return;
       button.disabled = true;
       try {
         const params = enroll ? Object.fromEntries(new FormData(form)) : {};
@@ -29,7 +29,7 @@
           {object:encode(response.attestationObject)} :
           {id:encode(credential.rawId),data:encode(response.authenticatorData),user:encode(response.userHandle),signature:encode(response.signature)})});
         location.replace('/');
-      } catch { document.querySelector('[role=alert]').textContent = 'Passkey operation failed or cancelled.'; }
+      } catch { document.querySelector('[role=alert]').textContent = kiqsideLabel('Passkey operation failed or cancelled.'); }
       finally { button.disabled=false; }
     };
   }

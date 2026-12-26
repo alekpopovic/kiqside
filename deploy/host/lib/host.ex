@@ -25,6 +25,7 @@ defmodule KiqsideHost.Layout do
         <link rel="icon" href="/assets/mark.svg" />
         <script defer src="/assets/phoenix.min.js"></script>
         <script defer src="/assets/phoenix_live_view.min.js"></script>
+        <script defer src="/assets/labels.js"></script>
         <script defer src="/assets/connect.js"></script>
       </head>
       <body style="margin:0">
@@ -224,7 +225,7 @@ defmodule KiqsideHost.Endpoint do
   plug(Plug.Static,
     at: "/assets",
     from: :kiqside_host,
-    only: ~w(connect.js passkeys.js manifest.webmanifest)
+    only: ~w(labels.js connect.js passkeys.js manifest.webmanifest)
   )
 
   plug(Plug.Session, @session)

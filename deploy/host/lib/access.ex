@@ -259,7 +259,7 @@ defmodule KiqsideHost.Login do
 
     html(conn, """
     <!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · Kiqside</title>
-    <link rel="icon" href="/assets/mark.svg">
+    <link rel="icon" href="/assets/mark.svg"><script src="/assets/labels.js" defer></script>
     <style>
     *{box-sizing:border-box}
     body{margin:0;font:15px system-ui;color:#191a33;background:radial-gradient(ellipse at 15% 0,#38316c,transparent 60%),#131429;display:grid;place-items:center;min-height:100vh;padding:16px}
@@ -271,13 +271,16 @@ defmodule KiqsideHost.Login do
     button{background:#6846ed;color:white;cursor:pointer;font-weight:600;margin:28px 0 0}
     </style>
     <main><header><img src="/assets/mark.svg" width="42" height="42" alt="">Kiqside</header>
+    <label style="display:block;margin-top:16px"><span>Language</span>
+      <select id="login-language"><option value="en">English</option><option value="sr">Srpski</option><option value="hr">Hrvatski</option></select>
+    </label>
     <h1>Sign in to your dashboard</h1>
     <p role="alert">#{if conn.status == 401, do: "Sign-in failed. Check your credentials.", else: ""}</p>
     <form action="/login" method="post">
     <input type="hidden" name="_csrf_token" value="#{token}">
-    <label>Username<input name="username" autocomplete="username" required></label>
-    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-    <label>Verification or recovery code (if enabled)<input name="code" type="password" autocomplete="one-time-code"></label>
+    <label><span>Username</span><input name="username" autocomplete="username" required></label>
+    <label><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+    <label><span>Verification or recovery code (if enabled)</span><input name="code" type="password" autocomplete="one-time-code"></label>
     <button>Sign in</button></form>#{passkeys}#{if KiqsideHost.OIDC.settings(), do: ~s(<a href="/auth/oidc">Single sign-on</a>), else: ""}</main></html>
     """)
   end

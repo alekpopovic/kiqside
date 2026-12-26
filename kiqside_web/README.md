@@ -56,4 +56,4 @@ Export a version 1 workflow definition from the editor. Convert between JSON and
 
 ## Dashboard languages
 
-Choose English, Srpski or Hrvatski in Settings. The LiveView renders localized navigation, controls, chart labels, confirmations and accessible names. The browser remembers the selection. Queue names, IDs, event payloads and submitted action values stay unchanged. The host sign-in page and some runtime messages remain in English.
+Choose English, Srpski or Hrvatski in Settings. The LiveView renders localized navigation, controls, chart labels, confirmations and accessible names. The browser remembers the selection. Queue names, IDs, event payloads and submitted action values stay unchanged. The Compose host also remembers this language on the sign-in page. Technical codes and some runtime messages remain in English.

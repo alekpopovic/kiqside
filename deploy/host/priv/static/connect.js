@@ -20,7 +20,7 @@ document.addEventListener("drop", (event) => {
   const form = document.getElementById("transfer");
   if (!row || !ids || !form || ids !== form.elements.job_id.value.trim()) return;
   event.preventDefault();
-  if (!confirm("Move selected jobs to the front of " + row.dataset.dropQueue + "?")) return;
+  if (!confirm(kiqsideLabel("Move selected jobs to the front of ") + row.dataset.dropQueue + "?")) return;
   form.elements.queue.value = row.dataset.dropQueue;
   form.elements.position.value = "front";
   form.requestSubmit();
@@ -61,12 +61,12 @@ function openCommands() {
   if (!links.length || document.querySelector('#ks-commands')) return;
   const dialog = document.createElement('dialog');
   dialog.id = 'ks-commands';
-  dialog.setAttribute('aria-label', 'Go to page or filter history');
+  dialog.setAttribute('aria-label', kiqsideLabel('Go to page or filter history'));
   const input = document.createElement('input');
   input.name = 'q';
   input.type = 'search';
-  input.placeholder = 'Page, queue:default, job ID…';
-  input.setAttribute('aria-label', 'Go to page or filter history');
+  input.placeholder = kiqsideLabel('Page, queue:default, job ID…');
+  input.setAttribute('aria-label', kiqsideLabel('Go to page or filter history'));
   const list = document.createElement('div');
   dialog.append(input, list);
   dialog.onclose = () => dialog.remove();
@@ -87,7 +87,7 @@ function openCommands() {
       }
     }
     const history = links.find(link => link.href.endsWith('view=history'));
-    if (query && history) option('Filter history · ' + query, () => {
+    if (query && history) option(kiqsideLabel('Filter history · ') + query, () => {
       const apply = () => {
         const field = document.querySelector('#ks[data-view=history] input[name=q]');
         if (!field) return;
@@ -158,25 +158,25 @@ document.addEventListener("click", event => {
   try {
     if (action === "widget") {
       const hidden = Array.from(root.querySelectorAll("#layout-preference input:not(:checked)"), el => el.value);
-      if (hidden.length === 4) { message.textContent = "Keep at least one metric visible"; return; }
+      if (hidden.length === 4) { message.textContent = kiqsideLabel("Keep at least one metric visible"); return; }
       localStorage.setItem(preferenceKey(root, "hidden"), JSON.stringify(hidden));
       localStorage.setItem(preferenceKey(root, "widget"), root.querySelector("#leading-widget").value);
-      message.textContent = "Layout saved on this browser";
+      message.textContent = kiqsideLabel("Layout saved on this browser");
     } else if (action === "save") {
       localStorage.setItem(key, field.value);
-      message.textContent = "Filter saved on this browser";
+      message.textContent = kiqsideLabel("Filter saved on this browser");
     } else if (action === "forget") {
       localStorage.removeItem(key);
-      message.textContent = "Saved filter removed";
+      message.textContent = kiqsideLabel("Saved filter removed");
     } else if (action === "load") {
       const saved = localStorage.getItem(key);
       if (saved !== null) {
         field.value = saved;
         field.dispatchEvent(new Event("input", {bubbles:true}));
       }
-      message.textContent = saved === null ? "No saved filter" : "Filter loaded";
+      message.textContent = saved === null ? kiqsideLabel("No saved filter") : kiqsideLabel("Filter loaded");
     }
-  } catch { message.textContent = "Browser storage unavailable"; }
+  } catch { message.textContent = kiqsideLabel("Browser storage unavailable"); }
 });
 window.addEventListener("phx:page-loading-stop", applyLayout);
 window.addEventListener("pageshow", applyLayout);
@@ -194,11 +194,11 @@ function checkDeadJobs() {
     const active = localStorage.getItem(key) === 'on' && window.Notification?.permission === 'granted';
     const button = root.querySelector('#notify-dead');
     if (button) {
-      const label = active ? 'Disable desktop alerts' : 'Enable desktop alerts';
+      const label = active ? kiqsideLabel('Disable desktop alerts') : kiqsideLabel('Enable desktop alerts');
       if (button.textContent !== label) button.textContent = label;
     }
     if (active && count > last && document.hidden) {
-      new Notification('Kiqside', {body: 'Dead jobs increased to ' + count, tag: 'kiqside-dead'});
+      new Notification('Kiqside', {body: kiqsideLabel('Dead jobs increased to ') + count, tag: 'kiqside-dead'});
     }
   } catch {}
 }
@@ -211,9 +211,9 @@ document.addEventListener('click', async event => {
     const enabled = localStorage.getItem(key) === 'on' && window.Notification?.permission === 'granted';
     if (!enabled && await Notification.requestPermission() !== 'granted') throw new Error();
     localStorage.setItem(key, enabled ? 'off' : 'on');
-    status.textContent = enabled ? 'Alerts off' : 'Alerts on while this tab is hidden';
+    status.textContent = enabled ? kiqsideLabel('Alerts off') : kiqsideLabel('Alerts on while this tab is hidden');
     checkDeadJobs();
-  } catch { status.textContent = 'Notifications unavailable or blocked'; }
+  } catch { status.textContent = kiqsideLabel('Notifications unavailable or blocked'); }
 });
 window.setInterval(checkDeadJobs, 2000);
 
