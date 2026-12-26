@@ -111,3 +111,18 @@ defmodule PeerTest do
     refute Access.restrict(Plug.Test.conn(:get, "/health"), []).halted
   end
 end
+
+defmodule NetworkTest do
+  use ExUnit.Case
+  alias KiqsideHost.Access
+  test "exact and non-byte aligned IPv4/IPv6 networks" do
+    Application.put_env(:kiqside_host,:allowed_ips,Enum.map(["10.0.0.0/23","2001:db8::/33","127.0.0.1"], &Access.network!/1))
+    on_exit(fn -> Application.delete_env(:kiqside_host,:allowed_ips) end)
+    assert Access.allowed_ip?({10,0,1,255})
+    assert Access.allowed_ip?({127,0,0,1})
+    refute Access.allowed_ip?({10,0,2,0})
+    assert Access.allowed_ip?({0x2001,0xdb8,1,0,0,0,0,0})
+    refute Access.allowed_ip?({0x2001,0xdb8,0x8000,0,0,0,0,0})
+    assert_raise MatchError,fn -> Access.network!("192.168.1.1/33") end
+  end
+end

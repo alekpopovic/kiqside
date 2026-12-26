@@ -9,6 +9,8 @@ defmodule KiqsideHost.Accounts do
           "ALTER TABLE kiqside_keys ADD COLUMN IF NOT EXISTS expires timestamptz",
           "ALTER TABLE kiqside_accounts ADD COLUMN IF NOT EXISTS factor text",
           "ALTER TABLE kiqside_accounts ADD COLUMN IF NOT EXISTS recovery bytea",
+          "ALTER TABLE kiqside_accounts ADD COLUMN IF NOT EXISTS recovery_codes bytea[] NOT NULL DEFAULT '{}'",
+          "CREATE TABLE IF NOT EXISTS kiqside_login_failures(name text PRIMARY KEY,n integer NOT NULL,expires timestamptz NOT NULL)",
           "CREATE TABLE IF NOT EXISTS kiqside_limits(bucket text,minute bigint,n integer,primary key(bucket,minute))"
         ],
         do: Repo.query!(sql)
@@ -63,9 +65,48 @@ defmodule KiqsideHost.Accounts do
     end
   end
 
+  def unlocked?(name) do
+    limit = Application.get_env(:kiqside_host, :login_attempts, 10)
+
+    not is_pid(Process.whereis(Repo)) or
+      Repo.query!(
+        "SELECT 1 FROM kiqside_login_failures WHERE name=$1 AND expires>now() AND n>=$2",
+        [name, limit]
+      ).num_rows == 0
+  end
+
+  def login_result(name, ok) do
+    if Process.whereis(Repo) do
+      if ok do
+        Repo.query!("DELETE FROM kiqside_login_failures WHERE name=$1", [name])
+      else
+        Repo.query!(
+          """
+          INSERT INTO kiqside_login_failures AS f VALUES ($1,1,now()+interval '5 minutes')
+          ON CONFLICT(name) DO UPDATE SET
+          n=CASE WHEN f.expires<=now() THEN 1 ELSE LEAST(1000,f.n+1) END,
+          expires=CASE WHEN f.expires<=now() THEN excluded.expires ELSE f.expires END
+          """,
+          [name]
+        )
+      end
+    end
+  end
+
+  defp recovery_codes(input) when is_binary(input) and byte_size(input) <= 400 do
+    codes = String.split(input, ~r/[\s,]+/, trim: true)
+
+    if length(codes) <= 10 and Enum.uniq(codes) == codes and
+         Enum.all?(codes, &Regex.match?(~r/\A[0-9a-fA-F]{32}\z/, &1)),
+       do: {:ok, Enum.map(codes, &:crypto.hash(:sha256, &1))},
+       else: :invalid
+  end
+
+  defp recovery_codes(_), do: :invalid
+
   def recover(name, code) when is_binary(code) and byte_size(code) == 32 do
     Repo.query!(
-      "UPDATE kiqside_accounts SET recovery=NULL WHERE name=$1 AND factor IS NOT NULL AND recovery=$2",
+      "UPDATE kiqside_accounts SET recovery=NULL,recovery_codes=array_remove(recovery_codes,$2) WHERE name=$1 AND factor IS NOT NULL AND (recovery=$2 OR $2=ANY(recovery_codes))",
       [name, :crypto.hash(:sha256, code)]
     ).num_rows == 1
   end
@@ -126,19 +167,16 @@ defmodule KiqsideHost.Accounts do
     with key when is_binary(key) and byte_size(key) >= 64 <- System.get_env("SECRET_KEY_BASE"),
          {:ok, secret} <- Base.decode32(encoded, padding: false),
          true <- NimbleTOTP.valid?(secret, code),
-         backup = params["recovery_code"] || "",
-         true <-
-           is_binary(backup) and (backup == "" or Regex.match?(~r/\A[0-9a-fA-F]{32}\z/, backup)),
-         digest = if(backup != "", do: :crypto.hash(:sha256, backup)),
+         {:ok, digests} <- recovery_codes(params["recovery_code"] || ""),
          factor = Phoenix.Token.encrypt(key, "ks-mfa:" <> name, secret),
          %{num_rows: 1} <-
            Repo.query!(
-             "UPDATE kiqside_accounts SET factor=$1, revision=$2, recovery=$4 WHERE name=$3",
+             "UPDATE kiqside_accounts SET factor=$1, revision=$2, recovery=NULL,recovery_codes=$4 WHERE name=$3",
              [
                factor,
                random(),
                name,
-               digest
+               digests
              ]
            ) do
       Repo.query!("DELETE FROM kiqside_sessions WHERE name=$1", [name])
@@ -165,6 +203,7 @@ defmodule KiqsideHost.Accounts do
   defp apply_change("delete", name, _) do
     {:ok, _} =
       Repo.transaction(fn ->
+        Repo.query!("DELETE FROM kiqside_login_failures WHERE name=$1", [name])
         Repo.query!("DELETE FROM kiqside_accounts WHERE name=$1", [name])
         Repo.query!("DELETE FROM kiqside_sessions WHERE name=$1", [name])
         Repo.query!("DELETE FROM kiqside_drafts WHERE (owner::jsonb ->> 1)=$1", [name])

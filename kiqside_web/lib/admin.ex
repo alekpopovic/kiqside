@@ -69,8 +69,8 @@ defmodule Kiqside.Web.Admin do
           required
         />
         <label>
-          Optional single-use recovery code. Save 32 random hex digits in your password manager.
-          <input type="password" name="recovery_code" autocomplete="off" pattern="[0-9A-Fa-f]{32}" />
+          Up to ten single-use codes. Save each 32-digit random hex value and separate them with commas.
+          <input type="password" name="recovery_code" autocomplete="off" maxlength="400" />
         </label>
         <button>Verify and save</button>
       </form>

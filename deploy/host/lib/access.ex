@@ -93,9 +93,32 @@ defmodule KiqsideHost.Access do
 
   def session_seconds, do: Application.get_env(:kiqside_host, :session_seconds, 28_800)
 
+  def network!(entry) do
+    [address | mask] = String.split(String.trim(entry), "/", parts: 2)
+    {:ok, ip} = :inet.parse_strict_address(String.to_charlist(address))
+    bits = if tuple_size(ip) == 4, do: 32, else: 128
+    prefix = if mask == [], do: bits, else: String.to_integer(hd(mask))
+    true = prefix in 0..bits
+    {ip, prefix}
+  end
+
+  defp contains?({network, prefix}, ip)
+       when is_tuple(network) and is_tuple(ip) and tuple_size(network) == tuple_size(ip) do
+    <<left::bits-size(prefix), _::bits>> = packed(network)
+    <<right::bits-size(prefix), _::bits>> = packed(ip)
+    left == right
+  end
+
+  defp contains?(network, ip), do: network == ip
+
+  defp packed(ip) do
+    width = if tuple_size(ip) == 4, do: 8, else: 16
+    for part <- Tuple.to_list(ip), into: <<>>, do: <<part::size(width)>>
+  end
+
   def allowed_ip?(ip) do
     allowed = Application.get_env(:kiqside_host, :allowed_ips, [])
-    allowed == [] or ip in allowed
+    allowed == [] or Enum.any?(allowed, &contains?(&1, ip))
   end
 
   def restrict(conn, _) do
@@ -106,11 +129,18 @@ defmodule KiqsideHost.Access do
 
   def authenticate(name, password, code) when is_binary(name) and is_binary(password) do
     with %{password: pass, totp: secret, revision: rev} <- user(name),
+         true <- KiqsideHost.Accounts.unlocked?(name),
          true <- matches?(pass, password),
          true <- verify(name, secret, code) do
+      KiqsideHost.Accounts.login_result(name, true)
       [name, rev, System.system_time(:second) + session_seconds()]
     else
-      _ -> nil
+      false ->
+        KiqsideHost.Accounts.login_result(name, false)
+        nil
+
+      _ ->
+        nil
     end
   end
 
@@ -247,7 +277,17 @@ defmodule KiqsideHost.Login do
   end
 
   def login(conn, params) do
-    case KiqsideHost.Access.authenticate(params["username"], params["password"], params["code"]) do
+    result =
+      KiqsideHost.Access.authenticate(params["username"], params["password"], params["code"])
+
+    Kiqside.Insights.audit(
+      "login",
+      "browser",
+      if(result, do: "success", else: "denied"),
+      if(result, do: hd(result), else: "anonymous")
+    )
+
+    case result do
       nil ->
         form(put_status(conn, 401), %{})
 

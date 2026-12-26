@@ -54,10 +54,16 @@ defmodule DraftsTest do
     assert Accounts.user(name).totp == secret
     recovery = Base.encode16(:crypto.strong_rand_bytes(16))
     params = Map.put(params, "code", NimbleTOTP.verification_code(secret))
-    assert "MFA enabled" = Accounts.change(Map.put(params, "recovery_code", recovery))
+    other=Base.encode16(:crypto.strong_rand_bytes(16))
+    assert "MFA enabled" = Accounts.change(Map.put(params, "recovery_code", recovery<>","<>other))
     refute KiqsideHost.Access.authenticate(name, "wrong", recovery)
     assert [^name, _, _] = KiqsideHost.Access.authenticate(name, token, recovery)
     refute KiqsideHost.Access.authenticate(name, token, recovery)
+    assert [^name, _, _] = KiqsideHost.Access.authenticate(name,token,other)
+    for _ <- 1..10, do: Accounts.login_result(name,false)
+    refute Accounts.unlocked?(name)
+    Repo.query!("UPDATE kiqside_login_failures SET expires=now() WHERE name=$1",[name])
+    assert Accounts.unlocked?(name)
 
     assert "API key saved" =
              Accounts.change(%{

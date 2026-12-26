@@ -69,6 +69,7 @@ services:
     extends: {service: worker}
     environment:
       KIQSIDE_ROLE: web
+      KIQSIDE_LOGIN_ATTEMPTS: "${KIQSIDE_LOGIN_ATTEMPTS:-10}"
       KIQSIDE_SESSION_SECONDS: "${KIQSIDE_SESSION_SECONDS:-28800}"
       KIQSIDE_ALLOWED_IPS: "${KIQSIDE_ALLOWED_IPS:-}"
       KIQSIDE_SCOPES: ${KIQSIDE_SCOPES:-}

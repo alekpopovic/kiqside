@@ -7,11 +7,18 @@ true = seconds in 300..86400
 
 ips =
   for ip <- String.split(System.get_env("KIQSIDE_ALLOWED_IPS", ""), ",", trim: true) do
-    {:ok, address} = :inet.parse_strict_address(String.to_charlist(String.trim(ip)))
-    address
+    KiqsideHost.Access.network!(ip)
   end
 
-config :kiqside_host, role: role, session_seconds: seconds, allowed_ips: ips
+attempts = String.to_integer(System.get_env("KIQSIDE_LOGIN_ATTEMPTS", "10"))
+true = attempts in 1..1000
+
+config :kiqside_host,
+  login_attempts: attempts,
+  role: role,
+  session_seconds: seconds,
+  allowed_ips: ips
+
 tenants = String.split(System.get_env("KIQSIDE_TENANTS", ""), ",", trim: true)
 config :kiqside, tenants: tenants
 
