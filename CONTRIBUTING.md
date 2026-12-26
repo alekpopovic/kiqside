@@ -45,3 +45,7 @@ also use local ports in the 17400 and 17500 ranges. The script exercises
 storage failures, installs both archives in a fresh Phoenix app, builds the
 versioned image locally and runs a browser test. It removes the temporary
 project on exit. No image or package is published.
+
+## Triage
+
+Use [Discussions](https://github.com/alekpopovic/kiqside/discussions) for questions. Include a minimal reproduction with bug reports. Label issues by area using `storage`, `dashboard`, `performance` or `operations`. Track release blockers in the [8.0.0 milestone](https://github.com/alekpopovic/kiqside/milestone/1). Review dependency changes before merging, including updates to browser tools and the host image.

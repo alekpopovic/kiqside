@@ -1,0 +1,24 @@
+name: Feature request
+description: Propose a use case and a way to verify it
+labels:
+- enhancement
+body:
+- type: markdown
+  attributes:
+    value: Remove credentials, job arguments and tenant identifiers. Follow SECURITY.md
+      for private reports.
+- type: textarea
+  attributes:
+    label: Use case and current limitation
+  validations:
+    required: true
+- type: textarea
+  attributes:
+    label: Proposed behavior and acceptance test
+  validations:
+    required: true
+- type: textarea
+  attributes:
+    label: Impact on existing jobs and upgrades
+  validations:
+    required: true

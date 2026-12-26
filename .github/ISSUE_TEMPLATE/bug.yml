@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a reproducible queue or dashboard problem
+labels:
+- bug
+body:
+- type: markdown
+  attributes:
+    value: Remove credentials, job arguments and tenant identifiers. Follow SECURITY.md
+      for private reports.
+- type: dropdown
+  attributes:
+    label: Storage
+    options:
+    - Redis
+    - PostgreSQL
+    - ETS
+    - Other
+  validations:
+    required: true
+- type: textarea
+  attributes:
+    label: Kiqside, Elixir, OTP and backend versions
+  validations:
+    required: true
+- type: textarea
+  attributes:
+    label: Minimal reproduction with queue and lease settings
+  validations:
+    required: true
+- type: textarea
+  attributes:
+    label: Expected and actual behavior
+  validations:
+    required: true

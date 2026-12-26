@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        path: ['.', kiqside_web]
+        path: ['.', kiqside_web, deploy/host]
     steps:
       - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
@@ -19,3 +19,9 @@ jobs:
           otp-version: '28'
       - run: mix deps.get && mix hex.audit
         working-directory: ${{ matrix.path }}
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm audit --audit-level=high
+        working-directory: scripts/browser
