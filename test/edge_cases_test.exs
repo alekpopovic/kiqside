@@ -74,6 +74,7 @@ defmodule EdgeCasesTest do
     assert {:ok, 1} = RedisBackend.finish(t, :ok, 0)
     assert 1 = Archiver.sweep(0)
     assert :ok = Archiver.check(id)
+    assert [%{"name" => "one"}] = Enum.to_list(Archiver.search(j))
     assert {:error, :archived} = Flow.signal(id, "blocked")
     assert {:error, :archived} = Flow.append(id, 1, [{"two", Work, [], []}])
 

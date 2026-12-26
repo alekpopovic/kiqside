@@ -123,6 +123,11 @@ defmodule Kiqside.Storage.State do
     end
   end
 
+  defp step(s, {:flows, _}, _) do
+    keys = for {"flow:" <> _ = key, _} <- s["meta"], do: key
+    {{:ok, keys, :done}, s}
+  end
+
   defp step(s, {:get, k}, _), do: {{:ok, s["meta"][k]}, s}
 
   defp step(s, {:put, k, old, v}, _) do

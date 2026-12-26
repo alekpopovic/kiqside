@@ -11,6 +11,7 @@ defmodule Kiqside.Web do
     {:ok,
      refresh(
        assign(socket,
+         archive_hits: [],
          draft: [],
          timeline: [],
          selected: "",
@@ -33,6 +34,7 @@ defmodule Kiqside.Web do
     if tenant && not allowed?(socket, "tenant", tenant) do
       load(
         assign(socket,
+          archive_hits: [],
           draft: [],
           timeline: [],
           selected: "",
@@ -111,6 +113,7 @@ defmodule Kiqside.Web do
       {:noreply,
        refresh(
          assign(socket,
+           archive_hits: [],
            draft: [],
            timeline: [],
            selected: "",
@@ -124,6 +127,14 @@ defmodule Kiqside.Web do
     else
       {:noreply, assign(socket, notice: "Access denied")}
     end
+  end
+
+  def handle_event("archive", %{"query" => q}, socket)
+      when is_binary(q) and byte_size(q) in 3..128 do
+    hits = scoped(socket, fn -> Kiqside.Archiver.search(q) |> Enum.take(50) end)
+    {:noreply, assign(socket, archive_hits: hits)}
+  rescue
+    _ -> {:noreply, assign(socket, notice: "Archive unavailable")}
   end
 
   def handle_event("filter", %{"q" => q}, socket) when is_binary(q),
@@ -294,6 +305,7 @@ defmodule Kiqside.Web do
     assigns =
       Map.merge(
         %{
+          archive_hits: [],
           editor: false,
           outbox: [],
           css: @styles,
@@ -407,6 +419,17 @@ defmodule Kiqside.Web do
         </p>
       </section>
       <Editor.panel :if={@editor} draft={@draft} timeline={@timeline} selected={@selected} />
+      <section>
+        <h2>Workflow archive</h2>
+        <form phx-submit="archive">
+          <input name="query" placeholder="Step name or ID" minlength="3" maxlength="128" required /><button>
+            Search archive
+          </button>
+        </form>
+        <p :for={step <- @archive_hits}>
+          {step["workflow_id"]} · {step["name"]} · {step["id"]} · {step["status"]}
+        </p>
+      </section>
       <Panels.overview rows={@history} snapshot={@snapshot} />
       <p :if={!@stats} role="alert">Statistics unavailable. Retrying…</p>
       <div :if={@stats}>

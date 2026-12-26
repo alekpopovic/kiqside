@@ -79,6 +79,17 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
       perform(op)
     end
 
+    defp perform({:flows, cursor}) do
+      keys =
+        rows(
+          "SELECT k FROM kiqside_meta WHERE ns=$1 AND k LIKE 'flow:%' AND k>$2 ORDER BY k LIMIT 50",
+          [cursor || ""]
+        )
+        |> List.flatten()
+
+      {:ok, keys, if(length(keys) == 50, do: List.last(keys), else: :done)}
+    end
+
     defp perform({:get, k}),
       do:
         {:ok,

@@ -17,9 +17,25 @@ defmodule Kiqside.Archiver do
   end
 
   def sweep(age) when is_integer(age) and age >= 0 do
-    with {:ok, ids} <- Flow.list() do
-      before = System.system_time(:second) - age
-      Enum.count(ids, fn id -> archive(id, before) == :ok end)
+    before = System.system_time(:second) - age
+    Enum.count(Meta.flow_keys(), fn "flow:" <> id -> archive(id, before) == :ok end)
+  end
+
+  @doc "Search redacted archived steps by name or job and workflow IDs. Stream results without loading all definitions."
+  def search(text) when is_binary(text) do
+    q = String.downcase(text)
+    Meta.flow_keys() |> Stream.flat_map(&matches(&1, q))
+  end
+
+  defp matches("flow:" <> id, q) do
+    case Flow.get(id) do
+      {:ok, %{"state" => "archived", "steps" => steps}} ->
+        for step <- steps,
+            String.contains?(String.downcase(Enum.join([id, step["id"], step["name"]], " ")), q),
+            do: Map.put(step, "workflow_id", id)
+
+      _ ->
+        []
     end
   end
 

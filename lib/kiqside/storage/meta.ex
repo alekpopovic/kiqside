@@ -28,6 +28,37 @@ defmodule Kiqside.Storage.Meta do
     end
   end
 
+  @doc "Stream workflow keys in storage pages. Redis scans can yield duplicates during changes."
+  def flow_keys do
+    Stream.resource(fn -> nil end, &page/1, fn _ -> :ok end)
+  end
+
+  defp page(:done), do: {:halt, :done}
+
+  defp page(cursor) do
+    case scan(Storage.backend(), cursor) do
+      {:ok, keys, next} -> {keys, next}
+      {:error, reason} -> raise "Workflow scan failed: #{inspect(reason)}"
+    end
+  end
+
+  defp scan(Storage.RedisBackend, cursor) do
+    with {:ok, [next, entries]} <-
+           Adapter.command([
+             "HSCAN",
+             Config.key("meta"),
+             cursor || "0",
+             "MATCH",
+             "flow:*",
+             "COUNT",
+             50
+           ]) do
+      {:ok, Enum.take_every(entries, 2), if(next == "0", do: :done, else: next)}
+    end
+  end
+
+  defp scan(backend, cursor), do: backend.metadata({:flows, cursor})
+
   def fetch(k) do
     case Storage.backend() do
       Storage.RedisBackend -> Adapter.command(["HGET", Config.key("meta"), k])
