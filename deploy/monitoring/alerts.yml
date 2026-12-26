@@ -2,7 +2,7 @@ groups:
   - name: kiqside
     rules:
       - alert: KiqsideDown
-        expr: up{job="kiqside"} == 0
+        expr: up{job="kiqside"} == 0 or absent(up{job="kiqside"})
         for: 2m
         labels: {severity: critical}
         annotations:

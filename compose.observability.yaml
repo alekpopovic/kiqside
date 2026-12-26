@@ -24,7 +24,7 @@ services:
     image: prom/alertmanager:v0.28.1
     command: ["--config.file=/etc/alertmanager/config.yml", "--storage.path=/alertmanager", "--cluster.listen-address="]
     volumes:
-      - ./deploy/monitoring/alertmanager.yml:/etc/alertmanager/config.yml:ro
+      - ${ALERTMANAGER_CONFIG:-./deploy/monitoring/alertmanager.yml}:/etc/alertmanager/config.yml:ro
       - alert-data:/alertmanager
     restart: unless-stopped
   prometheus:

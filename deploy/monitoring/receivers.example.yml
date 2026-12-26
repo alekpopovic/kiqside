@@ -1,0 +1,19 @@
+# Copy outside the checkout and replace placeholders before selecting this file.
+global:
+  smtp_smarthost: smtp.example.com:587
+  smtp_from: alerts@example.com
+  smtp_auth_username: alerts@example.com
+  smtp_auth_password: REPLACE_ME
+route:
+  receiver: operators
+  group_by: [alertname, queue]
+  repeat_interval: 4h
+receivers:
+  - name: operators
+    email_configs:
+      - to: operators@example.com
+    slack_configs:
+      - api_url: https://hooks.slack.com/services/REPLACE_ME
+        channel: '#operations'
+    discord_configs:
+      - webhook_url: https://discord.com/api/webhooks/REPLACE_ME
