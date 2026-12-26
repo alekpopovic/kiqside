@@ -3,6 +3,26 @@ defmodule Kiqside.Checkpoint do
   alias Kiqside.{Result, Worker}
   alias Kiqside.Storage.Meta
 
+  @doc "Request a cooperative pause at the next yield point. Resume with resume/1."
+  def pause(id) when is_binary(id), do: set_pause(id, true)
+  def resume(id) when is_binary(id), do: set_pause(id, false)
+
+  defp set_pause(id, paused) do
+    Meta.update("paused_jobs", %{}, fn jobs ->
+      next = if paused, do: Map.put(jobs, id, true), else: Map.delete(jobs, id)
+      if map_size(next) <= 1000, do: {:ok, next}, else: {:error, :limit}
+    end)
+  end
+
+  @doc "Save progress. Propagate a snooze to relinquish the lease when a pause is requested."
+  def yield_at(cursor) do
+    with {:ok, job, _} <- context(),
+         :ok <- save(cursor),
+         {:ok, paused} <- Meta.read("paused_jobs", %{}) do
+      if paused[job.id], do: {:snooze, 5}, else: :ok
+    end
+  end
+
   def save(value) do
     with {:ok, job, fence} <- context(),
          {:value, raw} <- Result.encode(job, value),
