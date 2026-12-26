@@ -71,10 +71,20 @@ jobs:
         with:
           elixir-version: '1.19'
           otp-version: '28'
-      - name: Install local Redis binaries for disposable cluster and Sentinel tests
+      - name: Install disposable Redis tooling and match dashboard reference fonts
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y redis-server redis-tools
+          sudo apt-get install -y redis-server redis-tools fontconfig fonts-noto-core
+          mkdir -p "$HOME/.config/fontconfig/conf.d"
+          cat > "$HOME/.config/fontconfig/conf.d/01-kiqside.conf" <<'XML'
+          <fontconfig>
+            <alias binding="strong">
+              <family>system-ui</family>
+              <prefer><family>Noto Sans</family></prefer>
+            </alias>
+          </fontconfig>
+          XML
+          fc-match system-ui
           helm version --short
       - run: mix archive.install hex phx_new --force
       - name: Verify host, database migrations, Compose recovery and browser accessibility
