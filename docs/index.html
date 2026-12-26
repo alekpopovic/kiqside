@@ -15,7 +15,7 @@
 <body>
 <header><nav aria-label="Main">
 <a href="./"><img src="assets/inverse.svg" width="153" height="41" alt="Kiqside"></a>
-<a href="demo.html">Demo</a><a href="demo.html#guide">Docs</a><a href="#start">Quickstart</a>
+<a href="demo.html">Demo</a><a href="guide.html">Docs</a><a href="#start">Quickstart</a>
 <a href="https://github.com/alekpopovic/kiqside">GitHub ↗</a>
 </nav></header>
 <main>
@@ -33,11 +33,12 @@
 <small>Dashboard</small>
 <h2>From queue depth to a single job</h2>
 <div class="features">
-<article><b>01</b><h3>Queues and capacity</h3><p>See which queues are filling up. Pause processing, move ready jobs or adjust the processor count per node.</p></article>
-<article><b>02</b><h3>History and analytics</h3><p>Filter attempts by worker, duration or outcome. Inspect retries, compare execution times and export the matching history.</p></article>
-<article><b>03</b><h3>Workflow editor</h3><p>Link steps, choose a branch for failures and request approval before a step runs. Follow progress on the timeline.</p></article>
+<article><img src="assets/queues.svg" alt=""><h3>Queues and capacity</h3><p>See which queues are filling up. Pause processing, move ready jobs or adjust the processor count per node.</p></article>
+<article><img src="assets/metrics.svg" alt=""><h3>History and analytics</h3><p>Filter attempts by worker, duration or outcome. Inspect retries, compare execution times and export the matching history.</p></article>
+<article><img src="assets/workflow.svg" alt=""><h3>Workflow editor</h3><p>Link steps, choose a branch for failures and request approval before a step runs. Follow progress on the timeline.</p></article>
 </div>
 </section>
+<div class="wrap"><a href="guide.html#benchmarks">Explore latency charts →</a></div>
 <section id="start" class="wrap">
 <div><small>Quickstart</small><h2>Run locally</h2>
 <p>Use Docker Compose to start the web app, worker, Redis, PostgreSQL, Prometheus and Grafana.</p>

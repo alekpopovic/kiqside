@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Developer guides &amp; API · Kiqside</title>
+<meta name="description" content="Choose a queue backend, explore the host API and compare two Redis workloads.">
+<link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="site.css">
+<script defer src="guides.js"></script><script defer src="guide.js"></script>
+</head>
+<body>
+<header><nav aria-label="Main">
+<a href="./"><img src="assets/inverse.svg" width="153" height="41" alt="Kiqside home"></a>
+<a href="demo.html">Simulator</a><a href="#api">API</a><a href="#benchmarks">Benchmarks</a><a href="https://github.com/alekpopovic/kiqside">GitHub ↗</a>
+</nav></header>
+<main class="wrap handbook">
+<section><small>Developer guides</small><h1>From enqueue to <em>ack.</em></h1>
+<p>Find an example, inspect a request or trace a job through the worker lifecycle.</p>
+<label for="query">Search documentation</label>
+<input id="query" type="search" placeholder="Try “workflow”, “backup” or “rate limits”">
+<div id="matches" aria-live="polite"></div>
+<div class="features">
+<a href="https://github.com/alekpopovic/kiqside#example"><img src="assets/worker.svg" alt="">Write a worker <span>Run your first job in Elixir ↗</span></a>
+<a href="https://github.com/alekpopovic/kiqside/blob/main/ARCHITECTURE.md"><img src="assets/queues.svg" alt="">Choose storage <span>Compare Redis, ETS and PostgreSQL ↗</span></a>
+<a href="https://github.com/alekpopovic/kiqside/blob/main/OPERATIONS.md"><img src="assets/receipt.svg" alt="">Recover a job <span>Check leases, retries and receipts ↗</span></a>
+</div></section>
+<section><small>Execution model</small><h2>When a lease expires</h2>
+<p>Work returns to the queue if the worker stops renewing its lease. Use a stable business ID to keep a second attempt from repeating a payment or email.</p>
+<a href="assets/lifecycle.svg"><img src="assets/lifecycle.svg" alt="Submit, queue, execute under a lease, then acknowledge. Open the full diagram."></a>
+</section>
+<section id="api"><small>Host API</small><h2>Build a request</h2>
+<p>Choose an endpoint to preview a local command. This page never sends requests to your host or asks for credentials.</p>
+<label for="endpoint">Endpoint</label><select id="endpoint"></select>
+<div id="parameters"></div><p id="summary" aria-live="polite"></p>
+<pre><code id="command"></code></pre>
+<button id="copy" type="button">Copy command</button> <a href="openapi.json">OpenAPI 3.1 ↗</a>
+</section>
+<section id="benchmarks"><small>Performance · Redis</small><h2>How quickly does work start?</h2>
+<p>Both samples used 32 workers and 5,000 jobs on a shared machine. In the burst test, the producer submitted every job in 186 ms. Queue wait increased as the backlog grew.</p>
+<a href="assets/latency.svg"><img src="assets/latency.svg" alt="P95 wait was 1.399 ms at 200 jobs/s and 876.302 ms during a burst that averaged 4,634 jobs/s. Open chart."></a>
+<div class="actions"><a href="assets/runs/paced.json">Paced JSON ↓</a><a href="assets/runs/burst.json">Burst JSON ↓</a><a href="https://github.com/alekpopovic/kiqside/blob/main/BENCHMARKS.md">Test history and methodology ↗</a></div>
+</section></main>
+<footer class="wrap"><a href="./">Kiqside home</a><a href="demo.html">Try the simulator</a></footer>
+</body></html>

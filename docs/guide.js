@@ -1,0 +1,54 @@
+const el = id => document.getElementById(id);
+el('query').oninput = () => {
+  const query = el('query').value.trim().toLowerCase();
+  const results = window.guides.filter(g => query.split(/\s+/).every(q => g.text.toLowerCase().includes(q)));
+  const links = results.slice(0,12).map(g => {
+    const a = document.createElement('a');
+    a.href = 'https://github.com/alekpopovic/kiqside/blob/main/' + g.file + '#' + g.anchor;
+    a.textContent = g.title + ' · ' + g.file;
+    return a;
+  });
+  el('matches').replaceChildren(...(query ? links.length ? links : ['No matching guides'] : []));
+};
+const endpoint = el('endpoint');
+function render() {
+  const [method, route] = endpoint.value.split(' ');
+  const op = window.api.paths[route][method.toLowerCase()];
+  el('summary').textContent = op.summary;
+  el('parameters').replaceChildren();
+  for (const param of op.parameters || []) {
+    const label = document.createElement('label');
+    const field = document.createElement('input');
+    field.name = param.name;
+    field.placeholder = param.name;
+    field.oninput = preview;
+    label.append(param.name, field);
+    el('parameters').append(label);
+  }
+  function preview() {
+    let path = route;
+    for (const field of el('parameters').querySelectorAll('input')) {
+      path = path.replace('{' + field.name + '}', encodeURIComponent(field.value || field.name).replaceAll("'",'%27'));
+    }
+    const auth = (op.security || window.api.security).length ? ' -u admin -H "X-Kiqside-Client: api"' : '';
+    el('command').textContent = "curl -fsS -X " + method + auth + " 'http://localhost:4000" + path + "'";
+    el('copy').textContent = 'Copy command';
+  }
+  preview();
+}
+for (const [path, methods] of Object.entries(window.api.paths)) {
+  for (const method of Object.keys(methods)) {
+    endpoint.add(new Option(method.toUpperCase() + ' ' + path));
+  }
+}
+endpoint.value = 'GET /stats';
+endpoint.onchange = render;
+render();
+el('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(el('command').textContent);
+    el('copy').textContent = 'Copied';
+  } catch {
+    el('copy').textContent = 'Select and copy the command above';
+  }
+};

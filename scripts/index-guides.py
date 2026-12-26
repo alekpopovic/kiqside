@@ -4,10 +4,14 @@ from pathlib import Path
 import re
 
 guides = []
-for file in ["README.md", "OPERATIONS.md", "UPGRADING.md", "kiqside_web/README.md", "deploy/COMPOSE.md"]:
+for file in ["README.md", "ARCHITECTURE.md", "BENCHMARKS.md", "OPERATIONS.md", "UPGRADING.md", "kiqside_web/README.md", "deploy/COMPOSE.md"]:
     source = re.sub(r"```.*?```", "", Path(file).read_text(), flags=re.S)
     parts = re.split(r"^#{1,3} (.+)$", source, flags=re.M)
     for title, body in zip(parts[1::2], parts[2::2]):
         anchor = re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
         guides.append(dict(file=file, title=title, anchor=anchor, text=title+" "+body.strip()))
 Path("docs/guides.js").write_text("window.guides="+json.dumps(guides)+";\n")
+spec = Path("deploy/host/priv/openapi.json").read_text()
+Path("docs/openapi.json").write_text(spec)
+with Path("docs/guides.js").open("a") as file:
+    file.write("window.api=" + json.dumps(json.loads(spec)) + ";\n")
