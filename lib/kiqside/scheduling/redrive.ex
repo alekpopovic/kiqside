@@ -47,6 +47,8 @@ defmodule Kiqside.Redrive do
              _ -> {:error, :claimed}
            end) do
       result = Kiqside.retry_dead(id)
+      # Admission failed atomically. Keep the receipt for all uncertain outcomes.
+      if result == {:error, :overloaded}, do: Meta.delete("redrive:" <> id)
       Kiqside.Insights.audit("redrive", id, elem(result, 0), "system")
       result
     else
