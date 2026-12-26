@@ -41,6 +41,28 @@ defmodule ManyTest do
     end
   end
 
+  test "multi-queue producer preserves FIFO across internal chunk boundaries" do
+    Kiqside.Tenant.bind("many-bulk")
+
+    rows =
+      for n <- 1..600 do
+        queue = if rem(n, 2) == 0, do: "aa", else: "bb"
+        {queue, Jason.encode!(%{id: to_string(n)})}
+      end
+
+    keys = Enum.flat_map(rows, fn {q, _} -> ["queue:" <> q, "unused"] end)
+    args = Enum.flat_map(rows, fn {_, raw} -> [0, raw] end)
+    script = File.read!("priv/lua/bulk.lua")
+    assert {:ok, 1} = Adapter.eval(script, keys, args ++ [0])
+
+    for {q, first} <- [{"aa", 2}, {"bb", 1}] do
+      assert {:ok, ids} = Adapter.command(["LRANGE", Kiqside.Config.key("queue:" <> q), 0, -1])
+      assert Enum.reverse(ids) == Enum.map(first..600//2, &"@#{&1}")
+    end
+
+    assert {:ok, 600} = Adapter.command(["HLEN", Kiqside.Config.key("jobs")])
+  end
+
   test "batching matches idle processors and keeps ownership separate" do
     Process.register(self(), __MODULE__)
     Application.put_env(:kiqside, :batch_size, 8)
