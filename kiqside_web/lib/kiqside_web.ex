@@ -541,6 +541,24 @@ defmodule Kiqside.Web do
                   label
                 )}
               </label>
+              <div
+                :for={{label, index} <- Enum.with_index(~w(Running Scheduled Dead Nodes))}
+                data-layout-row={label}
+              >
+                <b>{t(@locale, label)}</b>
+                <label>
+                  {t(@locale, "Position")}<select data-order>
+                  <option
+                      :for={n <- 1..4}
+                      selected={index + 1 == n}
+                      value={n}
+                    >{n}</option>
+                </select>
+                </label>
+                <label>
+                  {t(@locale, "Width")}<select data-span><option value="1">1×</option><option value="2">2×</option></select>
+                </label>
+              </div>
               <button type="button" data-preference="widget">{t(@locale, "Save layout")}</button>
             </form>
           </section>

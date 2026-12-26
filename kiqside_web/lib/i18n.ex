@@ -1,6 +1,7 @@
 defmodule Kiqside.Web.I18n do
   @moduledoc "Dashboard labels. Keep submitted values and user-supplied data unchanged."
   @labels %{
+    "Width" => {"Širina", "Širina"},
     "Drag to move. Select a parent and then a child to connect." =>
       {"Prevucite korak da ga pomerite. Izaberite prethodni pa naredni korak da ih povežete.",
        "Povucite korak za pomicanje. Odaberite prethodni pa sljedeći korak za povezivanje."},

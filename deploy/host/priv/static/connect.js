@@ -140,11 +140,18 @@ function applyLayout() {
     const label = localStorage.getItem(preferenceKey(root, "widget")) || "Running";
     const picker = root.querySelector("#leading-widget");
     const hidden = JSON.parse(localStorage.getItem(preferenceKey(root, "hidden")) || "[]");
+    const layout = JSON.parse(localStorage.getItem(preferenceKey(root, "layout")) || "{}");
     if (picker) picker.value = label;
+    for(const row of root.querySelectorAll("[data-layout-row]")){
+      const entry = layout[row.dataset.layoutRow];
+      if(entry){row.querySelector("[data-order]").value=entry.order;row.querySelector("[data-span]").value=entry.span;}
+    }
     for (const field of root.querySelectorAll("#layout-preference input")) field.checked = !hidden.includes(field.value);
     for (const item of root.querySelectorAll(".metrics article")) {
       item.hidden = hidden.includes(item.querySelector(".metric")?.dataset.label);
-      item.style.order = item.querySelector(".metric")?.dataset.label === label ? "-1" : "";
+      const id=item.querySelector(".metric")?.dataset.label;
+      item.style.order = id===label ? "-1" : layout[id]?.order || "";
+      item.style.gridColumn = layout[id]?.span==="2" ? "span 2" : "";
     }
   } catch { /* Private browsing can disable persistence. */ }
 }
@@ -159,6 +166,11 @@ document.addEventListener("click", event => {
     if (action === "widget") {
       const hidden = Array.from(root.querySelectorAll("#layout-preference input:not(:checked)"), el => el.value);
       if (hidden.length === 4) { message.textContent = kiqsideLabel("Keep at least one metric visible"); return; }
+      const layout = {};
+      for(const row of root.querySelectorAll("[data-layout-row]")){
+        layout[row.dataset.layoutRow]={order:row.querySelector("[data-order]").value,span:row.querySelector("[data-span]").value};
+      }
+      localStorage.setItem(preferenceKey(root,"layout"),JSON.stringify(layout));
       localStorage.setItem(preferenceKey(root, "hidden"), JSON.stringify(hidden));
       localStorage.setItem(preferenceKey(root, "widget"), root.querySelector("#leading-widget").value);
       message.textContent = kiqsideLabel("Layout saved on this browser");
