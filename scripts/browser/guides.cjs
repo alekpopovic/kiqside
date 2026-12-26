@@ -23,9 +23,14 @@ const {pathToFileURL} = require("node:url");
     page.on("pageerror", error => errors.push(error.message));
     for(const width of [360,1280]) {
       await page.setViewportSize({width,height:900});
-      for (const file of ["index","demo","plugins","guide"]) {
+      for (const file of ["index","demo","start","plugins","guide"]) {
         await page.goto(pathToFileURL(require("node:path").resolve(__dirname, "../../docs", file+".html")).href);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && [...document.images].every(img=>img.naturalWidth)),file);
+        if(file === "start"){
+          await page.selectOption("#path","compose");
+          await page.click("#next");
+          assert.match(await page.textContent("#snippet"),/make dev/);
+        }
         if (file === "plugins") {
           await page.fill("#query", "counters");
           assert.equal(await page.locator("article:visible").count(), 1);

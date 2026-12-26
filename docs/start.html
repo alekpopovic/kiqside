@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>First run · Kiqside</title><link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="site.css">
+<script defer src="start.js"></script></head><body>
+<header><nav aria-label="Main"><a href="./"><img src="assets/inverse.svg" width="153" height="41" alt="Kiqside home"></a>
+<a href="guide.html">Guides</a><a href="demo.html">Simulator</a></nav></header>
+<main class="wrap handbook"><section><small>First run</small><h1>Launch a <em>queue.</em></h1>
+<label for="path">Choose your starting point</label>
+<select id="path"><option value="demo">Browser only</option><option value="compose">Docker Compose</option><option value="library">Elixir project</option></select>
+<p><progress max="3" value="0"></progress> <output id="count" aria-live="polite"></output></p>
+<article><h2 id="action"></h2><p id="hint"></p><pre id="snippet"></pre><a id="resource"></a></article>
+<p><button id="back">Back</button><button id="next">Mark complete →</button></p>
+</section></main></body></html>
