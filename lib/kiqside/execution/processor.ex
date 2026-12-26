@@ -71,6 +71,7 @@ defmodule Kiqside.Processor do
       {:ok, job} ->
         job = %{job | started_at: System.system_time(:second)}
         Process.put(:kiqside_job, job.id)
+        Process.put(:kiqside_started, System.monotonic_time(:second))
         Kiqside.Telemetry.emit(:start, job)
         start = System.monotonic_time()
         tenant = Kiqside.Tenant.current()
@@ -117,6 +118,7 @@ defmodule Kiqside.Processor do
 
   defp poll(state, delay) do
     Process.delete(:kiqside_job)
+    Process.delete(:kiqside_started)
 
     timer =
       if delay == 0 do

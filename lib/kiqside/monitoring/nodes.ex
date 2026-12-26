@@ -22,12 +22,24 @@ defmodule Kiqside.Nodes do
     {:ok, host} = :inet.gethostname()
     active = for {_, pid, _, _} <- children, is_pid(pid), j = job_id(pid), do: j
 
+    slow =
+      for {id, elapsed} <- active, elapsed >= Kiqside.Config.get(:slow_job_seconds, 60), do: id
+
+    if slow != [],
+      do:
+        :telemetry.execute([:kiqside, :jobs, :slow], %{count: length(slow)}, %{
+          tenant: Kiqside.Tenant.current(),
+          jobs: slow
+        })
+
     data = %{
       id: id,
       node: node(),
       hostname: to_string(host),
       processors: length(children),
-      active: active,
+      active: Enum.map(active, &elem(&1, 0)),
+      slow: slow,
+      cpu: cpu(),
       memory: :erlang.memory(:total),
       version: to_string(Application.spec(:kiqside, :vsn)),
       at: System.system_time(:second)
@@ -43,10 +55,29 @@ defmodule Kiqside.Nodes do
     end
   end
 
+  defp cpu do
+    ms = System.monotonic_time(:millisecond)
+    {cpu, _} = :erlang.statistics(:runtime)
+
+    case Process.put(:cpu_sample, {ms, cpu}) do
+      {then_ms, previous} when ms > then_ms ->
+        Float.round(100 * (cpu - previous) / (ms - then_ms), 1)
+
+      _ ->
+        nil
+    end
+  end
+
   defp job_id(pid) do
     case Process.info(pid, :dictionary) do
-      {:dictionary, dict} -> Keyword.get(dict, :kiqside_job)
-      _ -> nil
+      {:dictionary, dict} ->
+        if id = Keyword.get(dict, :kiqside_job) do
+          now = System.monotonic_time(:second)
+          {id, now - Keyword.get(dict, :kiqside_started, now)}
+        end
+
+      _ ->
+        nil
     end
   end
 

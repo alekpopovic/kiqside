@@ -9,7 +9,8 @@ defmodule Kiqside.Web.Operations do
       </h2>
       <p>Up to 100 jobs · Search the sample or look up a pending ID</p>
       <form phx-change="filter" phx-submit="lookup">
-        <input aria-label="Search jobs" name="q" value={@q} placeholder="Job ID, worker or queue" /><button>
+        <input aria-label="Search jobs" name="q" value={@q} placeholder="Job ID, worker or queue" />
+        <button>
           Inspect ID
         </button>
       </form>
@@ -76,8 +77,10 @@ defmodule Kiqside.Web.Operations do
       <p :if={@nodes == []}>No recent heartbeats</p>
       <article :for={n <- @nodes}>
         <b>{n["hostname"]}</b>
-        · {n["processors"]} processors · {div(n["memory"], 1_048_576)} MiB · CPU {n["cpu"] || "—"}%
-        <p :for={id <- n["active"] || []}>{id}</p>
+        · {n["processors"]} processors · {div(n["memory"], 1_048_576)} MiB · VM CPU {n["cpu"] || "—"}%
+        <p :for={id <- n["active"] || []}>
+          {id} {if id in (n["slow"] || []), do: "· running beyond threshold"}
+        </p>
       </article>
     </section>
     <section :if={@view == "logs"}>
@@ -100,6 +103,9 @@ defmodule Kiqside.Web.Operations do
     </section>
     <section :if={@view == "alerts"}>
       <h2>Queue and worker health</h2>
+      <p :for={node <- @nodes} :if={node["slow"] not in [nil, []]}>
+        Long-running jobs on {node["hostname"]} · {Enum.join(node["slow"], ", ")}
+      </p>
       <p>{@stats.dead} dead jobs · {length(@nodes)} reporting nodes</p>
       <p :for={q <- @stats.queues}>
         {q.name} · {q.size} pending · head age {q.head_age}s · {if q.head_age >= @threshold,
