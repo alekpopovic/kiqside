@@ -36,7 +36,7 @@ try do
 
   {:ok, token, "sample"} = Kiqside.Storage.Reservations.reserve(["probe"])
   post.("/jobs", %{enabled: false})
-  Process.sleep(250)
+  Process.sleep(String.to_integer(System.get_env("PARTITION_MS", "250")))
   {:error, _} = Kiqside.health()
   {:error, _} = Kiqside.Storage.Reservations.finish(token, :ok)
   started = System.monotonic_time(:millisecond)
