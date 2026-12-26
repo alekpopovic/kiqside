@@ -25,4 +25,42 @@ defmodule Kiqside.Template do
 
     Kiqside.Flow.append(id, version, steps)
   end
+
+  @doc "Build a sequential template from {name,worker,args} entries."
+  def sequence(entries) do
+    Enum.map_reduce(entries, nil, fn {name, worker, args}, previous ->
+      {{name, worker, args, [after: List.wrap(previous)]}, name}
+    end)
+    |> elem(0)
+  end
+
+  @doc "Return success and failure handlers for a named upstream step."
+  def branch(parent, {ok, args}, {error, other}) do
+    [
+      {"#{parent}-success", ok, args, [after: [parent]]},
+      {"#{parent}-failure", error, other, [after: [parent], condition: "failure"]}
+    ]
+  end
+
+  @doc "Migrate a definition by appending only new steps after an identical versioned prefix."
+  def migrate(id, expected, template, from, to, inputs)
+      when is_integer(from) and is_integer(to) and to > from do
+    old = template.steps(from, inputs)
+    {prefix, extra} = Enum.split(template.steps(to, inputs), length(old))
+
+    with true <- prefix == old and extra != [],
+         {:ok, %{"request" => fp, "steps" => steps}} <- Kiqside.Flow.get(id),
+         true <- length(steps) == length(old) and fingerprint(old) == fp do
+      Kiqside.Flow.append(id, expected, extra)
+    else
+      false -> {:error, :incompatible_template}
+      error -> error
+    end
+  end
+
+  defp fingerprint(steps),
+    do:
+      Base.url_encode64(:crypto.hash(:sha256, :erlang.term_to_binary(steps, [:deterministic])),
+        padding: false
+      )
 end

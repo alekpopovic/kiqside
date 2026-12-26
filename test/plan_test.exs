@@ -24,4 +24,22 @@ defmodule PlanTest do
 
     assert {:error, :unknown_step} = Flow.child(id, "missing", steps, "key")
   end
+
+  def steps(1, _), do: Kiqside.Template.sequence([{"a", Work, []}, {"b", Work, []}])
+  def steps(2, i), do: steps(1, i) ++ Kiqside.Template.branch("b", {Work, []}, {Work, []})
+  def steps(3, _), do: [{"different", Work, [], []}]
+
+  test "template migration never rewrites scheduled steps" do
+    Kiqside.Tenant.bind("template-v6")
+    assert {:ok, %{"id" => id}} = Kiqside.Template.start(__MODULE__, 1, %{}, "key")
+
+    assert {:error, :incompatible_template} =
+             Kiqside.Template.migrate(id, 1, __MODULE__, 1, 3, %{})
+
+    assert {:ok, %{"version" => 2}} = Kiqside.Template.migrate(id, 1, __MODULE__, 1, 2, %{})
+    assert {:ok, %{"steps" => [_, _, _, _]}} = Flow.get(id)
+
+    assert {:error, :incompatible_template} =
+             Kiqside.Template.migrate(id, 2, __MODULE__, 1, 2, %{})
+  end
 end
