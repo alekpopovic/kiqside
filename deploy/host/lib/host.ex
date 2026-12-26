@@ -19,7 +19,7 @@ defmodule KiqsideHost.Access do
 
   def allowed?(_, action, nil),
     do:
-      action in ~w(pause resume retry cancel scale rate cron_on cron_off drain restart outbox outbox_retry)
+      action in ~w(pause resume retry cancel scale move rate cron_on cron_off drain restart outbox outbox_retry)
 
   def allowed?(_, _, _), do: false
 end

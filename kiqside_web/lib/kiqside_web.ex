@@ -47,7 +47,7 @@ defmodule Kiqside.Web do
       tenants: Enum.filter(Kiqside.Config.get(:tenants, []), &allowed?(socket, "tenant", &1)),
       admin:
         Enum.any?(
-          ~w(pause resume retry cancel scale rate cron_on cron_off drain restart outbox_retry),
+          ~w(pause resume retry cancel scale move rate cron_on cron_off drain restart outbox_retry),
           &allowed?(socket, &1, socket.assigns.tenant)
         )
     )
@@ -133,6 +133,10 @@ defmodule Kiqside.Web do
     mutate(socket, action, ids |> String.split() |> Enum.uniq() |> Enum.take(100), nil)
   end
 
+  def handle_event("move", %{"id" => id, "queue" => q, "position" => pos}, socket)
+      when is_binary(id) and is_binary(q) and pos in ["front", "back"],
+      do: mutate(socket, "move", [id], {q, pos})
+
   def handle_event("rate", %{"queue" => q, "target" => target}, socket) when is_binary(q),
     do: mutate(socket, "rate", [q], target)
 
@@ -140,7 +144,7 @@ defmodule Kiqside.Web do
     do: mutate(socket, "scale", [q], target)
 
   def handle_event(action, %{"id" => id} = params, socket)
-      when action in ~w(pause resume retry cancel scale rate cron_on cron_off drain restart outbox_retry) and
+      when action in ~w(pause resume retry cancel scale move rate cron_on cron_off drain restart outbox_retry) and
              is_binary(id) do
     mutate(socket, action, [id], params["target"])
   end
@@ -156,7 +160,7 @@ defmodule Kiqside.Web do
           Enum.count(ids, fn id ->
             result = operation(action, id, target)
             Kiqside.Insights.audit(action, id, elem(result, 0), actor)
-            match?({:ok, _}, result)
+            match?({:ok, _}, result) and result != {:ok, 0}
           end)
         end)
 
@@ -165,6 +169,11 @@ defmodule Kiqside.Web do
       {:noreply, assign(socket, notice: "Access denied")}
     end
   end
+
+  defp operation("move", id, {q, pos}),
+    do: Kiqside.move(id, q, if(pos == "front", do: :front, else: :back))
+
+  defp operation("move", _, _), do: {:error, :invalid_target}
 
   defp operation("rate", id, target) when is_binary(target) do
     case Integer.parse(target) do
@@ -257,6 +266,17 @@ defmodule Kiqside.Web do
             <option>cancel</option>
           </select>
           <button>Apply</button>
+        </form>
+        <form phx-submit="move">
+          <input name="id" placeholder="Ready job ID" required />
+          <select name="queue" aria-label="Target queue">
+            <option :for={q <- Kiqside.Config.queues()}>{q}</option>
+          </select>
+          <select name="position" aria-label="Position">
+            <option>front</option>
+            <option>back</option>
+          </select>
+          <button>Move job</button>
         </form>
         <form phx-submit="scale">
           <input name="queue" placeholder="Dedicated queue" required /><input

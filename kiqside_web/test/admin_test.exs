@@ -29,7 +29,7 @@ defmodule LegacyAccessTest do
     Application.put_env(:kiqside_web, :authorize, {__MODULE__, :legacy})
     on_exit(fn -> Application.delete_env(:kiqside_web, :authorize) end)
 
-    for action <- ~w(rate cron_on cron_off drain restart outbox_retry) do
+    for action <- ~w(move rate cron_on cron_off drain restart outbox_retry) do
       assert {:noreply, s} =
                Kiqside.Web.handle_event(action, %{"id" => "1"}, %Phoenix.LiveView.Socket{
                  assigns: %{__changed__: nil}
