@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.0.0-rc.3
+
+* Group bulk Redis writes and accelerate dead queue paging on Redis and PostgreSQL. Enforce a four-command budget for the 15,000-job burst.
+* Add first-wins coalescing, optional per-category retry limits and age-aware shared pool polling. Stop retries and snoozes that cannot meet a deadline.
+* Record hourly host activity by tenant and queue, link queue details to job history and analytics, and add keyboard navigation and layout preferences.
+* Import versioned workflow definitions, inspect step outcomes and replay from a selected step. Add CLI diagnostics, export and plugin tooling.
+* Support CIDR allowlists, login throttling and multiple single-use recovery codes. Add queue wait alerts and opt-in external backlog scaling.
+* Exercise disk and memory pressure, host integration and accessibility. Require matching endurance evidence before stable Hex publication.
+
 ## 8.0.0-rc.2
 
 * Continue automatic replay across changing dead queues and isolate cooperative controls by job. Retire associated records on acknowledgement and retention eviction.

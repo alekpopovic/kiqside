@@ -45,3 +45,11 @@ host account adapter, the default namespace and the accounts permission.
 The package embeds precompiled Tailwind CSS scoped to `#ks`. To edit styles,
 run `npm ci && npm run build` in `kiqside_web/assets` and commit the generated
 `priv/dashboard.css`. Rebuild after adding utility classes in templates.
+
+## Standalone host controls
+
+Follow `?view=queues&queue=default` to inspect a queue or `?view=analytics&queue=default` to export its activity. The host flushes counts every five seconds and retains up to 90 days in PostgreSQL. Charts use UTC and include worker observations since deployment. Empty intervals can represent missing data. Recent history and drain estimates still use the bounded event sample.
+
+Press Ctrl+K or Command+K for page shortcuts and history filters. Settings stores visible metrics and the leading metric per account and tenant on the current browser. Add the dashboard to the home screen using the web manifest. An online connection is required.
+
+Export a version 1 workflow definition from the editor. Convert between JSON and YAML with `python3 scripts/workflow.py yaml < flow.json > flow.yaml` or `python3 scripts/workflow.py json < flow.yaml > flow.json` from the repository root with PyYAML installed. Review arguments before saving or sharing files. The editor validates worker names against the host allowlist.

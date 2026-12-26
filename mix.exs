@@ -4,7 +4,7 @@ defmodule Kiqside.MixProject do
   def project do
     [
       app: :kiqside,
-      version: "8.0.0-rc.2",
+      version: "8.0.0-rc.3",
       name: "Kiqside",
       description:
         "Redis, ETS and PostgreSQL background jobs for Elixir with leased execution, retries and scheduling",

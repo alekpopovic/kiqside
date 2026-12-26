@@ -406,3 +406,19 @@ Run `bash scripts/endurance.sh smoke` for 1,000 jobs. Use `volume` for ten milli
 ### Shared queue weights
 
 For a shared processor pool, set `config :kiqside, queue_weights: %{"high" => 3, "default" => 2, "low" => 1}` to distribute first polls in a 3:2:1 ratio. Use integer weights from 1 to 100. Omitted queues receive weight 1. A nonempty map replaces periodic rotation. Empty or blocked queues still fall through to other queues. These are polling shares per processor, so job duration and batch sizes can affect completion shares. Dedicated single-queue pools keep their configured concurrency.
+
+## Polling and retry budgets
+
+For shared pools set `config :kiqside, starvation_seconds: 60` to give the oldest eligible queue every other first poll once its head reaches 60 seconds. The policy samples every five seconds. Samples expire after ten seconds. A nil fair_every keeps strict priority. Capacity, pause and rate limits still apply.
+
+```elixir
+config :kiqside, retry_policies: %{"invalid_return" => :discard, "timeout" => {2, 30}}
+```
+
+This allows at most two retries spaced 30 seconds apart on timeout, subject to the job's total retry budget. Explicit retry returns keep their requested delay. `Kiqside.enqueue_coalesced(MyWorker, [42], 60)` keeps the first submission and returns `:coalesced` for duplicate worker, queue and encoded arguments within the window. Execution is still at least once.
+
+## Operator tools
+
+Inspect a deployment with `mix kiqside.doctor --full` and `mix kiqside.top`. Inspect a job with `mix kiqside.inspect ID`. Review the external effects before `mix kiqside.replay ID` or `mix kiqside.replay FLOW STEP`. Export selected pending jobs with `mix kiqside.export PATH --include-args ID` only to protected storage. Treat the output as sensitive.
+
+Run `bash bench/pressure.sh` with Docker and redis-cli to exercise rejected writes, snapshot failure and simultaneous pauses in disposable containers. This checks single-host fault handling. Rehearse failover across independent hosts separately.

@@ -1,5 +1,11 @@
 # Upgrading to Kiqside 8
 
+## From 8.0.0-rc.2
+
+Back up the databases, then update the host, workers and dashboard together. The supplied host creates PostgreSQL tables for activity and login attempts and adds recovery code storage on startup. Keep SECRET_KEY_BASE stable. Existing single-use codes remain usable until consumed or replaced. Verify direct peer allowlists before restarting behind a proxy.
+
+Activity starts at deployment. A crash can lose unflushed observations. Exported charts are operational indicators and cannot reconstruct historical jobs. Queue scheduling and category policies are opt-in. A retry or snooze at or beyond a job deadline now enters the dead queue immediately with category `workflow_timeout`. Review dead-letter automation before rollout.
+
 ## From 8.0.0-rc.1
 
 Upgrade all worker nodes before issuing new pause and cancel commands. New workers honor legacy pause entries, but old workers cannot read individual controls. Drain or reconcile pending cancellations before rolling back. Automatic replay uses a new internal dead-page operation. Custom backends that enable this feature must implement `metadata({:dead_page, anchor})` and return up to 101 raw entries starting at the anchor, or an empty list if it disappeared. Per-job resume requires `metadata({:delete, key})`.
