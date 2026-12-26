@@ -367,10 +367,13 @@ jobs through `[:kiqside, :jobs, :slow]` and adjust `slow_job_seconds` (60 by
 default). Worker VM CPU is measured against one core and may exceed 100%.
 
 `redrive: %{MyApp.IdempotentWorker => 600}` permits one automatic replay
-after ten minutes for standalone worker errors among the 100 newest dead
-jobs. Attempts are checked every 30 seconds. A receipt is claimed before
-retry. Investigate uncertain results and older dead jobs manually.
-Keep receipts for as long as duplicate retries are possible.
+after ten minutes for standalone worker errors. Scans read up to 100 jobs
+per page and continue from the next unprocessed entry after 250 ms. If that
+entry disappears, the next sweep starts again at the head after 30 seconds.
+A receipt is claimed before retry. Reconcile uncertain results manually.
+Acknowledgement or eviction from the dead queue clears the individual
+receipt, checkpoint and pause records. Resume any abandoned control
+for an ID that was never submitted.
 `job_webhook` takes an HTTPS URL for best-effort job outcome events.
 Delivery uses at most 16 tasks per node. Expect drops during overload.
 

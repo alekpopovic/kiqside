@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.0.0-rc.2
+
+* Continue automatic replay across changing dead queues and isolate cooperative controls by job. Retire associated records on acknowledgement and retention eviction.
+* Batch Redis lease checks, history and queue operations. Add weighted polling and version-checked parallel workflow stages with ordered joins.
+* Encrypt host drafts, remove deleted accounts' drafts across tenants and support single-use managed MFA recovery, configurable sessions and IP restrictions.
+* Explore hourly activity by queue, switch navigation language and opt into desktop alerts for a rising dead count.
+* Add disposable PostgreSQL and Sentinel failover drills, rolling Helm updates and optional verified S3 uploads.
+* Expand CI through Elixir 1.20 and OTP 29. Add Redis command budgets, local cross-engine samples and longer endurance modes.
+
 ## 8.0.0-rc.1
 
 * Page inventories on Redis, PostgreSQL and ETS. Scan beyond the first 100 dead jobs.

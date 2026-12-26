@@ -1,5 +1,11 @@
 # Upgrading to Kiqside 8
 
+## From 8.0.0-rc.1
+
+Upgrade all worker nodes before issuing new pause and cancel commands. New workers honor legacy pause entries, but old workers cannot read individual controls. Drain or reconcile pending cancellations before rolling back. Automatic replay uses a new internal dead-page operation. Custom backends that enable this feature must implement `metadata({:dead_page, anchor})` and return up to 101 raw entries starting at the anchor, or an empty list if it disappeared. Per-job resume requires `metadata({:delete, key})`.
+
+Keep a persistent SECRET_KEY_BASE across web replicas and restarts. New drafts are encrypted. Legacy drafts remain readable until expiry. Rotating the key makes existing encrypted drafts and managed factors unreadable. The host adds a nullable recovery digest column. Re-enrolling a managed factor replaces any existing recovery code.
+
 ## From version 7
 
 Back up PostgreSQL and Redis and verify a restore first. Deploy matching core, host and dashboard versions. The example host creates a drafts table and adds nullable factor and expiry columns on boot. Existing keys stay valid until rotated. Test with a stable SECRET_KEY_BASE before enrolling managed MFA. Keep that key for future deployments. Stop older web replicas before using the new controls, as they cannot enforce factor or expiry settings.
