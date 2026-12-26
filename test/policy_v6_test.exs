@@ -40,4 +40,15 @@ defmodule PolicyV6Test do
     assert :ok = Kiqside.Circuit.call(job, fn -> :ok end)
     assert :ok = Kiqside.Circuit.call(job, fn -> :ok end)
   end
+
+  test "retry policies respect the worker cap" do
+    j = %{Job.new(Work, []) | retry_count: 15}
+    on_exit(fn -> Application.delete_env(:kiqside, :retry_delays) end)
+    assert :default = Kiqside.Backoff.delay(j, nil)
+
+    for {mode, range} <- [fixed: 2..2, linear: 10..10, full_jitter: 1..10] do
+      Application.put_env(:kiqside, :retry_delays, %{Work => {mode, 2, 10}})
+      assert Kiqside.Backoff.delay(j, nil) in range
+    end
+  end
 end
