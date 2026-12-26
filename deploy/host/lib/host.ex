@@ -79,6 +79,7 @@ defmodule KiqsideHost.Controller do
 
     case Ecto.Multi.new() |> Kiqside.Outbox.add(:probe, Probe, [id]) |> Repo.transaction() do
       {:ok, %{probe: job}} ->
+        Kiqside.Web.Feed.changed()
         Kiqside.Insights.audit("submit", job.id, "ok", conn.assigns.actor)
         conn |> put_status(202) |> json(%{id: job.id, probe: id})
 
@@ -92,6 +93,7 @@ defmodule KiqsideHost.Controller do
 
   def signal(conn, %{"id" => id, "name" => name}) do
     result = Kiqside.Flow.signal(id, name)
+    if result == :ok, do: Kiqside.Web.Feed.changed()
 
     Kiqside.Insights.audit(
       "signal",

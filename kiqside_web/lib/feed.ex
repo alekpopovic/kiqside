@@ -12,6 +12,26 @@ defmodule Kiqside.Web.Feed do
 
   defp schedule, do: Process.send_after(self(), :tick, 2000)
 
+  def changed do
+    if pid = Process.whereis(__MODULE__), do: send(pid, :changed)
+    :ok
+  end
+
+  def handle_info(:changed, state) do
+    unless Process.get(:pending_refresh) do
+      Process.put(:pending_refresh, Process.send_after(self(), :broadcast, 120))
+    end
+
+    {:noreply, state}
+  end
+
+  def handle_info(:broadcast, {bus, _} = state) do
+    Process.delete(:pending_refresh)
+    :ets.delete_all_objects(__MODULE__)
+    Phoenix.PubSub.broadcast(bus, "kiqside:refresh", :refresh)
+    {:noreply, state}
+  end
+
   def handle_info(:tick, {bus, _} = state) do
     :ets.delete_all_objects(__MODULE__)
 

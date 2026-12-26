@@ -29,6 +29,9 @@ defmodule FeedTest do
     assert :ok = Feed.fetch(:other, fn -> :ok end)
     send(loader, :done)
     assert :finished = Task.await(slow)
+    for _ <- 1..20, do: Feed.changed()
+    assert_receive :refresh, 1000
+    refute Feed.fetch(:test, &make_ref/0) == ref
     send(pid, :tick)
     assert_receive :refresh
     refute Feed.fetch(:test, &make_ref/0) == ref

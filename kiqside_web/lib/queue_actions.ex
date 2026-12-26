@@ -27,6 +27,7 @@ defmodule Kiqside.Web.QueueActions do
           end)
         end)
 
+      if count > 0, do: Kiqside.Web.Feed.changed()
       {:noreply, refresh(assign(socket, notice: "#{count} operations confirmed", detail: nil))}
     else
       {:noreply, assign(socket, notice: "Access denied")}
