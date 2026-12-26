@@ -151,6 +151,13 @@ defmodule Kiqside.Storage.State do
     {{:ok, jobs}, s}
   end
 
+  defp step(s, {:dead_page, anchor}, _) do
+    rows =
+      s["dead"] |> Enum.drop_while(&(anchor != nil and &1["raw"] != anchor)) |> Enum.take(101)
+
+    {{:ok, Enum.map(rows, & &1["raw"])}, s}
+  end
+
   defp step(s, {:dead}, _), do: {{:ok, Enum.map(Enum.take(s["dead"], 100), & &1["raw"])}, s}
 
   defp step(s, {:active}, _),

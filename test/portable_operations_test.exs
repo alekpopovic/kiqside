@@ -147,6 +147,7 @@ defmodule PortableOperationsTest do
     assert {:ok, 1} = Kiqside.cancel(b.id)
     assert [] = CLI.execute("dead", [])
     assert {:ok, []} = Inventory.list(:dead)
+    assert {:ok, [], nil} = Inventory.dead_page(nil)
     assert {:ok, future} = Worker.enqueue_in(["payload"], 600)
     assert {:ok, [item]} = Inventory.list(:scheduled)
     assert item["id"] == future.id

@@ -15,15 +15,13 @@ defmodule Kiqside.Redrive do
   end
 
   def handle_info(:timeout, state) do
-    page = state || 0
-
-    case Inventory.page(:dead, page) do
-      {:ok, jobs, more} ->
+    case Inventory.dead_page(state) do
+      {:ok, jobs, next} ->
         policy = Config.get(:redrive, %{})
         Enum.each(jobs, &retry(&1, policy))
 
-        if more do
-          {:noreply, page + 1, 250}
+        if next do
+          {:noreply, next, 250}
         else
           {:noreply, nil, 30_000}
         end

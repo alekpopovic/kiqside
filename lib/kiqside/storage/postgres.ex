@@ -76,6 +76,21 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
        )}
     end
 
+    defp perform({:dead_page, anchor}) do
+      {:ok,
+       List.flatten(
+         rows(
+           """
+           SELECT raw FROM kiqside_jobs WHERE ns=$1 AND state='dead'
+             AND ($2::text IS NULL OR pos <= (SELECT max(pos) FROM kiqside_jobs
+               WHERE ns=$1 AND state='dead' AND raw=$2))
+           ORDER BY pos DESC LIMIT 101
+           """,
+           [anchor]
+         )
+       )}
+    end
+
     defp perform({:dead}),
       do:
         {:ok,

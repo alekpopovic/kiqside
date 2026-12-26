@@ -28,8 +28,11 @@ defmodule InventoryTest do
     Redis.command(["LSET", Config.key("dead"), "0", "malformed"])
     assert {:ok, valid, true} = Inventory.page(:dead, 0)
     assert length(valid) == 99
-    assert {:noreply, 1, 250} = Kiqside.Redrive.handle_info(:timeout, nil)
-    assert {:noreply, nil, 30_000} = Kiqside.Redrive.handle_info(:timeout, 1)
+    assert {:noreply, anchor, 250} = Kiqside.Redrive.handle_info(:timeout, nil)
+    Redis.command(["LTRIM", Config.key("dead"), 100, -1])
+    assert {:ok, [%{"id" => "101"}], nil} = Inventory.dead_page(anchor)
+    assert {:noreply, nil, 30_000} = Kiqside.Redrive.handle_info(:timeout, anchor)
+    assert {:ok, [], nil} = Inventory.dead_page("removed")
     assert {:error, :invalid_page} = Inventory.list(:dead, -1)
   end
 end

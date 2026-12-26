@@ -35,20 +35,44 @@ defmodule Kiqside.Inventory do
   @doc "Return a redacted page and whether the raw store page was full, including invalid records."
   def page(kind, page) when kind in [:dead, :scheduled, :ready] and page in 0..10_000 do
     with {:ok, rows} <- load(Storage.backend(), kind, page * 100) do
-      jobs =
-        for raw <- rows,
-            {:ok, %{"id" => id} = j} when is_binary(id) <- [Jason.decode(raw)] do
-          Map.take(
-            j,
-            ~w(id worker queue created_at scheduled_at failed_at error_category retry_count workflow_id)
-          )
-        end
-
-      {:ok, jobs, length(rows) == 100 and page < 10_000}
+      {:ok, redact(rows), length(rows) == 100 and page < 10_000}
     end
   end
 
   def page(_, _), do: {:error, :invalid_page}
+
+  @dead_page Adapter.script("""
+               local first=0
+               if ARGV[1]=='1' then
+                 first=redis.call('LPOS',KEYS[1],ARGV[2])
+                 if not first then return {} end
+               end
+               return redis.call('LRANGE',KEYS[1],first,first+100)
+             """)
+
+  @doc false
+  def dead_page(anchor) do
+    with {:ok, rows} <- dead_rows(Storage.backend(), anchor) do
+      {batch, rest} = Enum.split(rows, 100)
+      next = List.first(rest)
+      {:ok, redact(batch), if(next != anchor, do: next)}
+    end
+  end
+
+  defp dead_rows(Storage.RedisBackend, anchor),
+    do: Adapter.eval(@dead_page, ["dead"], [if(anchor, do: 1, else: 0), anchor || ""])
+
+  defp dead_rows(b, anchor), do: b.metadata({:dead_page, anchor})
+
+  defp redact(rows) do
+    for raw <- rows,
+        {:ok, %{"id" => id} = j} when is_binary(id) <- [Jason.decode(raw)] do
+      Map.take(
+        j,
+        ~w(id worker queue created_at scheduled_at failed_at error_category retry_count workflow_id)
+      )
+    end
+  end
 
   defp load(Storage.RedisBackend, :dead, offset),
     do: Adapter.command(["LRANGE", Config.key("dead"), offset, offset + 99])
