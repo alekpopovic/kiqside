@@ -144,12 +144,16 @@ defmodule Kiqside.Web do
 
     kind = %{"jobs" => :ready, "failed" => :dead, "scheduled" => :scheduled}[view]
 
-    inventory =
+    {inventory, next_page} =
       if kind do
         page = socket.assigns[:inventory_page] || 0
-        Feed.fetch({kind, page}, fn -> value(Kiqside.Inventory.list(kind, page), []) end)
+
+        case Feed.fetch({kind, page}, fn -> Kiqside.Inventory.page(kind, page) end) do
+          {:ok, jobs, more} -> {jobs, more}
+          _ -> {[], false}
+        end
       else
-        []
+        {[], false}
       end
 
     accounts = Application.get_env(:kiqside_web, :accounts)
@@ -162,6 +166,7 @@ defmodule Kiqside.Web do
       manager: manager,
       accounts: if(manager and view == "users", do: accounts.list()),
       inventory: inventory,
+      next_page: next_page,
       controls:
         Enum.filter(
           ~w(alert_depth create_queue scale rate drain restart retry cancel stop_job move pause resume cron_write cron_on cron_off outbox_retry audit),
@@ -571,6 +576,7 @@ defmodule Kiqside.Web do
           editor: false,
           outbox: [],
           inventory: [],
+          next_page: false,
           threshold: 60,
           alert_depth: nil,
           accounts: nil,
@@ -704,6 +710,7 @@ defmodule Kiqside.Web do
               :if={@view in ~w(jobs failed scheduled)}
               view={@view}
               inventory={@inventory}
+              next_page={@next_page}
               page={@inventory_page}
               day={@day}
               controls={@controls}

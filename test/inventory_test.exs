@@ -25,6 +25,9 @@ defmodule InventoryTest do
       assert {:ok, [%{"id" => "101"}]} = Inventory.list(kind, 1)
     end
 
+    Redis.command(["LSET", Config.key("dead"), "0", "malformed"])
+    assert {:ok, valid, true} = Inventory.page(:dead, 0)
+    assert length(valid) == 99
     assert {:noreply, 1, 250} = Kiqside.Redrive.handle_info(:timeout, nil)
     assert {:noreply, nil, 30_000} = Kiqside.Redrive.handle_info(:timeout, 1)
     assert {:error, :invalid_page} = Inventory.list(:dead, -1)

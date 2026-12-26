@@ -15,7 +15,7 @@ defmodule Kiqside.Web.Operations do
       <button
         phx-click="inventory-page"
         phx-value-n={@page + 1}
-        disabled={length(@inventory) < 100 or @page >= 10_000}
+        disabled={not @next_page}
       >
         Next
       </button>

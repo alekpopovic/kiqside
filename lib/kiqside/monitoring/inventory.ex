@@ -28,22 +28,27 @@ defmodule Kiqside.Inventory do
 
   def list(kind), do: list(kind, 0)
 
-  def list(kind, page) when kind in [:dead, :scheduled, :ready] and page in 0..10_000 do
+  def list(kind, page) do
+    with {:ok, jobs, _} <- page(kind, page), do: {:ok, jobs}
+  end
+
+  @doc "Return a redacted page and whether the raw store page was full, including invalid records."
+  def page(kind, page) when kind in [:dead, :scheduled, :ready] and page in 0..10_000 do
     with {:ok, rows} <- load(Storage.backend(), kind, page * 100) do
-      {:ok,
-       for(
-         raw <- rows,
-         {:ok, %{"id" => _} = j} <- [Jason.decode(raw)],
-         do:
-           Map.take(
-             j,
-             ~w(id worker queue created_at scheduled_at failed_at error_category retry_count workflow_id)
-           )
-       )}
+      jobs =
+        for raw <- rows,
+            {:ok, %{"id" => id} = j} when is_binary(id) <- [Jason.decode(raw)] do
+          Map.take(
+            j,
+            ~w(id worker queue created_at scheduled_at failed_at error_category retry_count workflow_id)
+          )
+        end
+
+      {:ok, jobs, length(rows) == 100 and page < 10_000}
     end
   end
 
-  def list(_, _), do: {:error, :invalid_page}
+  def page(_, _), do: {:error, :invalid_page}
 
   defp load(Storage.RedisBackend, :dead, offset),
     do: Adapter.command(["LRANGE", Config.key("dead"), offset, offset + 99])
