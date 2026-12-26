@@ -1,0 +1,24 @@
+name: Independent runner lease recovery
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  claim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with: {elixir-version: '1.19', otp-version: '28'}
+      - run: MIX_ENV=test mix deps.get && bash bench/handoff.sh claim handoff
+      - uses: actions/upload-artifact@v7
+        with: {name: disposable-redis, path: handoff, retention-days: 1}
+  recover:
+    needs: claim
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with: {elixir-version: '1.19', otp-version: '28'}
+      - uses: actions/download-artifact@v8
+        with: {name: disposable-redis, path: handoff}
+      - run: MIX_ENV=test mix deps.get && bash bench/handoff.sh recover handoff
