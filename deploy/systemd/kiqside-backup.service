@@ -1,0 +1,7 @@
+[Unit]
+Description=Snapshot Kiqside stores and verify isolated restores
+[Service]
+Type=oneshot
+WorkingDirectory=%h/kiqside
+EnvironmentFile=-%h/.config/kiqside/backup.env
+ExecStart=/bin/bash scripts/backup-check.sh %h/.local/share/kiqside/backups

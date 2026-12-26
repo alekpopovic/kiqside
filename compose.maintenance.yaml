@@ -1,0 +1,43 @@
+services:
+  dev:
+    image: elixir:1.19
+    profiles: [dev]
+    working_dir: /src
+    volumes: [".:/src:ro", "dev-build:/build"]
+    environment:
+      MIX_BUILD_PATH: /build/dev
+      REDIS_URL: redis://redis:6379
+    command: ["sh", "-ec", "mix local.hex --force && mix local.rebar --force && mix compile && iex -S mix run --no-start"]
+    depends_on:
+      redis: {condition: service_healthy}
+  test:
+    image: elixir:1.19
+    profiles: [test]
+    working_dir: /src
+    volumes: [".:/src:ro"]
+    environment:
+      MIX_ENV: test
+      MIX_BUILD_PATH: /tmp/build
+      REDIS_URL: redis://test-redis:6379
+      KIQ_TEST_PG: postgres://postgres:test@test-db/postgres
+    command: ["sh", "-ec", "mix local.hex --force && mix local.rebar --force && mix test"]
+    depends_on:
+      test-redis: {condition: service_healthy}
+      test-db: {condition: service_healthy}
+  test-redis:
+    profiles: [test]
+    image: redis:8-alpine
+    tmpfs: [/data]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 2s
+  test-db:
+    profiles: [test]
+    image: postgres:17-alpine
+    environment: {POSTGRES_PASSWORD: test}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD","pg_isready","-h","127.0.0.1","-U","postgres"]
+      interval: 2s
+volumes:
+  dev-build:
