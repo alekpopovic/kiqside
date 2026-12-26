@@ -23,6 +23,6 @@ if [[ ${1:-} == --integration ]]; then
   mix run --no-start bench/restart.exs
   mix run --no-start bench/faults.exs
   mix run --no-start examples/postgres.exs
-  helm lint deploy/kiqside --set image=example/worker:4
+  helm lint deploy/kiqside --set image=example/worker:5
   docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/rules:ro" prom/prometheus:v3.5.0 check config /rules/prometheus.yml
 fi

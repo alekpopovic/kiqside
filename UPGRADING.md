@@ -1,0 +1,61 @@
+# Upgrading to Kiqside 5
+
+Version 5 is a development release. Use the same Git revision for the core
+and dashboard. The MIT license covers both packages. Public functions in
+Kiqside, Worker and Flow are the application interface. Treat storage keys,
+Lua scripts, internal modules and the example host API as implementation
+details. Pin a revision and test custom storage implementations before rollout.
+
+## From version 4
+
+1. Restore a backup into an isolated environment. Preserve namespace and tenant
+   settings, fences, encryption keys and registered worker names. Finish all ETS
+   work before shutdown because the tables are local and volatile. For older
+   stores follow the [migration instructions](OPERATIONS.md) first.
+2. Stop producers, cron and outbox publishers. Stop version 4 consumers after
+   their active leases finish. Older nodes do not enforce the new cluster
+   suspension or workflow gates. Avoid mixed writers. Keep pending work in the
+   original store. Switching engines does not migrate data.
+3. Install both packages. Existing version 4 queues use the same tables and
+   Redis namespace. Check the outbox with `Kiqside.Outbox.upgrade(MyApp.Repo)`
+   if used. For custom backends test `commit/2` for atomic metadata and job
+   changes, `metadata/1` for workflow scans and `move/3` for ready jobs.
+   The base storage behaviour alone does not verify those extensions.
+4. In each drained tenant compare counts and inspect old workflow IDs.
+   `Kiqside.Archiver.reconcile(id)` returns `{:ok, unresolved_ids}` after
+   checking the encoded steps. Active leases and expired results can appear
+   unresolved. Check external effects and backups before manual recovery.
+   The check never requeues a job. Legacy definitions without a submission
+   timestamp are skipped by automatic archival until extended.
+5. Start one new consumer. Verify a canary result, queue permissions, lease
+   recovery and monitoring. Resume traffic gradually. Before rolling back,
+   stop writes and reconcile effects since the backup. Version 4 can execute
+   gated jobs prematurely. Restore compatible data and binaries together.
+
+## Managed workflows
+
+`Kiqside.Flow.start(steps, request_key)` accepts a 1–256 byte key scoped to
+the tenant. Repeat the same key and steps after a lost reply. Changed steps
+return `{:error, :request_mismatch}`. A retry returns the initial submission
+version. Read `Flow.status/1` for current state. Use live storage to test
+these guarantees. Execution is still at least once.
+
+    steps = [
+      {"prepare", Prepare, [order_id], []},
+      {"send", SendOrder, [order_id], [after: ["prepare"], await: "approve:send"]}
+    ]
+    {:ok, %{"id" => id}} = Kiqside.Flow.start(steps, "send-order-#{order_id}")
+    :ok = Kiqside.Flow.approve(id, "send")
+
+Authorize the caller before approval or `Flow.signal(id, name)`. Signals
+are retained for that workflow. Use `Kiqside.Template.parallel/3` for ordered
+joins and `expand/4` to append branches with a version check. Use
+`Kiqside.Checkpoint.save/1` and `read/0` inside a worker to persist progress.
+Make downstream writes idempotent across a crash before the next checkpoint.
+
+`Kiqside.Archiver.archive(id)` compacts a running workflow only when every
+step has a retained acknowledgement. It removes encoded steps and event
+history. Replay and edits then become unavailable. Search by ID or step name
+with `Kiqside.Archiver.search/1`. Set `archive_after` in seconds since the
+last submission to opt into minute scans. Schedule compaction before results
+expire. Backups, checkpoints and job results have separate lifetimes.

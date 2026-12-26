@@ -4,7 +4,7 @@ defmodule KiqsideWeb.MixProject do
   def project do
     [
       app: :kiqside_web,
-      version: "4.0.0",
+      version: "5.0.0",
       elixir: "~> 1.18",
       description: "LiveView monitoring dashboard for Kiqside",
       package: [licenses: ["MIT"], links: %{"GitHub" => "https://github.com/alekpopovic/kiqside"}],
@@ -14,7 +14,7 @@ defmodule KiqsideWeb.MixProject do
 
   defp kiqside do
     if Mix.env() == :prod or not File.exists?(Path.expand("../lib/kiqside.ex", __DIR__)) do
-      {:kiqside, "~> 4.0"}
+      {:kiqside, "~> 5.0"}
     else
       {:kiqside, path: ".."}
     end
