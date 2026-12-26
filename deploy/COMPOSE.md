@@ -256,3 +256,7 @@ KIQSIDE_SCOPES='{"admin":{"tenants":["east","west"]}}'
 ```
 
 Use positive integers. Omit a limit to leave that dimension unrestricted by tenant quota. Outstanding jobs include active, delayed and dependency-blocked work. Concurrency counts active leases. Select a tenant on Overview or Queues to inspect usage. Configure tenant access separately with KIQSIDE_SCOPES. In Helm, set the tenants list and the tenantQuotas map to the same values.
+
+## Verify telemetry
+
+Build the host image and run `KIQSIDE_IMAGE=kiqside-host:local bash scripts/check-observability.sh` from the repository root. Reserve loopback ports 14875 and 13875 or set `VERIFY_PORT` and `VERIFY_GRAFANA_PORT`. The disposable project submits a job, queries Loki and Tempo through Grafana, then removes its own volumes.

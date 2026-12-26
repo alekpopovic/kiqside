@@ -57,3 +57,7 @@ Export a version 1 workflow definition from the editor. Convert between JSON and
 ## Dashboard languages
 
 Choose English, Srpski or Hrvatski in Settings. The LiveView renders localized navigation, controls, chart labels, confirmations and accessible names. The browser remembers the selection. Queue names, IDs, event payloads and submitted action values stay unchanged. The Compose host also remembers this language on the sign-in page. Technical codes and some runtime messages remain in English.
+
+## Workflow canvas
+
+Load the [Designer hook](https://github.com/alekpopovic/kiqside/blob/main/deploy/host/priv/static/designer.js) before creating the LiveSocket and merge `Designer` into its hooks. See the [host connection](https://github.com/alekpopovic/kiqside/blob/main/deploy/host/priv/static/connect.js) for registration. Keep the form controls available for keyboard navigation.

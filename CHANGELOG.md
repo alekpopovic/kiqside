@@ -1,5 +1,15 @@
 # Changelog
 
+## 8.0.0-rc.5
+
+* Enforce tenant limits on dead job replay across Redis, PostgreSQL and ETS. Retry automatic admission after capacity returns.
+* Batch PostgreSQL claims and completions and reduce Redis commands for independent jobs. Compare throughput, memory and GC across stores and concurrency levels.
+* Acknowledge tenant alerts, inspect jobs with audited payload access, customize metrics and edit workflows on a zoomable canvas.
+* Explore eight API routes with response examples and five SDKs. Follow the interactive setup guide and compare release measurements.
+* Add queue age scaling, a live Redis failover exercise, disk forecasts and an isolated Loki and Tempo check.
+
+This release candidate is for evaluation. Long-duration qualification is pending. Back up storage and deploy web and workers together.
+
 ## 8.0.0-rc.4
 
 * Measure ready queue wait from the due time and reset it on replay. Report outstanding tenant work, quota usage and stalled queues.

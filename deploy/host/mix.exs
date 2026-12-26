@@ -4,7 +4,7 @@ defmodule KiqsideHost.MixProject do
   def project do
     [
       app: :kiqside_host,
-      version: "8.0.0-rc.4",
+      version: "8.0.0-rc.5",
       elixir: "~> 1.18",
       deps: [
         {:kiqside, path: "../..", override: true},

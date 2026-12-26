@@ -10,7 +10,7 @@
 
 **Run background jobs and coordinate workflows in Elixir.** Schedule a job, follow each attempt in Phoenix LiveView and recover unfinished work after a worker stops.
 
-[Open the demo](https://www.alekpopovic.com/kiqside/demo.html) · [Documentation](https://www.alekpopovic.com/kiqside/guide.html) · [Install the library](#installation) · [Benchmarks](BENCHMARKS.md) · [Brand kit](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/kiqside-brand.zip)
+[Start here](https://www.alekpopovic.com/kiqside/start.html) · [Compare measurements](https://www.alekpopovic.com/kiqside/status.html) · [Open the demo](https://www.alekpopovic.com/kiqside/demo.html) · [Documentation](https://www.alekpopovic.com/kiqside/guide.html) · [Install the library](#installation) · [Benchmarks](BENCHMARKS.md) · [Brand kit](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/kiqside-brand.zip)
 
 ## Explore the release candidate
 

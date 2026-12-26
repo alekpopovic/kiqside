@@ -1,5 +1,9 @@
 # Upgrading to Kiqside 8
 
+## From 8.0.0-rc.4
+
+Back up storage and update workers and web together. Dead job retries now honor the outstanding quota. Handle `{:error, :overloaded}` by waiting for capacity. Automatic replay remains eligible after a quota rejection. Review administrator access before allowing operators to reveal job arguments or results. The host audits each reveal.
+
 ## From 8.0.0-rc.3
 
 Back up the databases and update workers and web replicas together. Allow the host to create passkey and activity reporting tables. Existing activity without a worker heartbeat has incomplete coverage. Compare queue wait after rollout against a new baseline because scheduled and retry delays no longer count as ready time.

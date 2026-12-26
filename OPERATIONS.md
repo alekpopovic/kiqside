@@ -428,9 +428,15 @@ Run `bash bench/pressure.sh` with Docker and redis-cli to exercise rejected writ
 Use a clean checkout of the revision that passed CI with Mix dependencies installed. Align both library versions, the dashboard dependency, host, Helm appVersion and both API documents first. Run the matching command with a **new** destination.
 
 ```sh
-bash scripts/prepare-release.sh v8.0.0-rc.4 tmp/rc4-assets
+bash scripts/prepare-release.sh v8.0.0-rc.5 tmp/rc5-assets
 # Only for a stable source revision after all four runs on that commit
 bash scripts/prepare-release.sh v8.0.0 tmp/stable-assets tmp/stable-evidence
 ```
 
 The script stages both Hex archives, the API document and checksums locally. Stable bundles also include the verified volume.log, stress.log, soak.log and week.log files. Attach all files to the corresponding GitHub release. The Hex publishing workflow skips prereleases and independently checks stable logs. Preparing files never publishes packages.
+
+## Capacity checks
+
+Run `bash scripts/check-scaling.sh` before installing the chart. Leave `queueScaling.headAgeSeconds` at zero until the external metrics adapter reports the oldest ready job age in seconds for the chosen queue. Verify the HPA targets with `kubectl describe hpa` after deployment.
+
+Run `bash bench/live_handoff.sh` on a disposable Docker host to exercise primary loss and replica promotion. Repeat across independent failure domains before relying on production recovery times.
