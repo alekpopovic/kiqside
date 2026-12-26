@@ -198,3 +198,5 @@ Set KIQSIDE_TENANTS on the worker and web services to a comma-separated list of 
 All users retain the default namespace view. A queues list limits mutations and leaves read access to the selected tenant intact. Scope rules only narrow role permissions. Scoped actors cannot write through the host API. Tenant controls never grant account or outbox administration.
 
 The supplied user timer stores snapshots in `~/.local/share/kiqside/daily` by default. It retains seven verified snapshots and skips a new run with an error below 3 GiB free. Keep a separate encrypted off-host copy for disaster recovery.
+
+For persistent MFA in the local stack, run `bash scripts/local-mfa.sh` once before `docker compose up -d --wait`. The optional ignored file `.kiqside.local.env` holds the web encryption key. Keep a private copy with your backup keys. Production continues to require an externally provided SECRET_KEY_BASE.

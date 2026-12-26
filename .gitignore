@@ -23,3 +23,4 @@ kiqside-*.tar
 /tmp/
 
 .env
+/.kiqside.local.env
