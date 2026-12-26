@@ -14,8 +14,12 @@ jobs:
         ports: ['6379:6379']
     env:
       MIX_ENV: test
+      REDIS_URL: redis://127.0.0.1:6379
+      REPORT_DIR: .
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: erlef/setup-beam@v1
         with:
           elixir-version: '1.19'
@@ -23,9 +27,9 @@ jobs:
       - run: mix deps.get
       - shell: bash
         run: |
-          REPORT=baseline.json mix run --no-start bench/load.exs 5000
-          BASELINE=baseline.json REPORT=sample.json mix run --no-start bench/load.exs 5000 | tee load.txt
+          bash scripts/compare.sh HEAD^ 10000 | tee load.txt
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: load
           path: |
