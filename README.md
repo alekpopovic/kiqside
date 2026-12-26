@@ -29,6 +29,8 @@ Open [the dashboard](http://localhost:4000/login) with `admin` and `local-exampl
 | ![Storage](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/worker.svg) | [Architecture](ARCHITECTURE.md) | Choose Redis, PostgreSQL or volatile ETS storage. |
 | ![Metrics](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/metrics.svg) | [Operations](OPERATIONS.md) | Diagnose backlogs, restore a snapshot and recover a workflow. |
 
+Moving from another queue? Follow the [Oban and Sidekiq migration guide](MIGRATION.md). For a standalone endpoint, run the [Phoenix example](https://github.com/alekpopovic/kiqside/blob/main/examples/phoenix.exs).
+
 ## How a job runs
 
 ![Job lifecycle from submission through queueing, execution and acknowledgement](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/lifecycle.svg)

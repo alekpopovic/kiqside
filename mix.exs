@@ -16,13 +16,14 @@ defmodule Kiqside.MixProject do
           "UPGRADING.md",
           "OPERATIONS.md",
           "ARCHITECTURE.md",
+          "MIGRATION.md",
           "BENCHMARKS.md",
           "CHANGELOG.md"
         ]
       ],
       package: [
         files:
-          ~w(lib priv mix.exs README.md UPGRADING.md OPERATIONS.md ARCHITECTURE.md BENCHMARKS.md CHANGELOG.md SECURITY.md LICENSE .formatter.exs),
+          ~w(lib priv mix.exs README.md UPGRADING.md OPERATIONS.md ARCHITECTURE.md MIGRATION.md BENCHMARKS.md CHANGELOG.md SECURITY.md LICENSE .formatter.exs),
         licenses: ["MIT"],
         links: %{"GitHub" => "https://github.com/alekpopovic/kiqside"}
       ],

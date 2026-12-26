@@ -1,6 +1,6 @@
 # Kiqside operations guide
 
-See [Upgrading to version 7](UPGRADING.md) for older stores and workflow recovery.
+See [Upgrading to version 8](UPGRADING.md) for older stores and workflow recovery.
 
 ## Upgrading from version 3
 
@@ -385,3 +385,17 @@ To enroll a managed account, configure the same persistent SECRET_KEY_BASE on ev
 Inventory pages show up to 100 redacted jobs. A page is a live view, so jobs can move between pages as queues change. Verify IDs before applying a bulk operation. The scheduled date picker filters the current page in UTC.
 
 Automatic replay checks one page at a time. Only enable it for idempotent workers. An uncertain claim stays recorded. Check the downstream result and audit trail before a manual retry. Set `KIQSIDE_DEAD_LIMIT` to control the maximum retained job count per namespace. The default is 10,000.
+
+## Worker controls
+
+Use `Kiqside.Group.enqueue_ranked("team", [{0, Urgent, [1]}, {8, Digest, [2]}])` to share priority bands across batches. Configure each target queue. The default shared processor group rotates the first queue every twentieth poll. Dedicated pools reserve capacity independently. Group labels are metadata. Use separate tenants for isolated customer capacity.
+
+Static cron options accept `timezone: "Europe/Belgrade"` when the host has configured a compatible Elixir time zone database. The bundled UTC database supports Etc/UTC. Skipped local minutes have no matching tick. Repeated wall-clock minutes have separate UTC slots.
+
+Call `Kiqside.Checkpoint.progress(50)` to report a percentage on a worker heartbeat. A long task should return the result of `Kiqside.Checkpoint.yield_at(cursor)` when it is not `:ok`. A requested stop discards the job at the next cooperative checkpoint. Check the terminal category before manual replay. Non-cooperative workers run until completion or timeout.
+
+Use `config :kiqside, plugins: [{MyApp.QueueObserver, []}]` to start an OTP child per live node. Subscribe to telemetry in the child and detach on termination. Kiqside.Middleware wraps individual executions.
+
+## Long-running verification
+
+Run `bash scripts/endurance.sh smoke` for 1,000 jobs. Use `volume` for ten million jobs and `soak` for 72 hours. Each command starts a private local Redis. Save stdout to a file and check it using `python3 scripts/endurance-report.py FILE`. A complete run must report drained as true.

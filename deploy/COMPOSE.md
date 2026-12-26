@@ -186,3 +186,15 @@ docker compose -f compose.yaml -f compose.observability.yaml --profile observabi
 Combine both overlay files and both profile flags in a single command to run everything. The observability overlay sends OTLP traces through a batching collector to Tempo and forwards execution events to Loki. Configure Alertmanager destinations before relying on notifications. The default six services use rotating logs. Set PROM_RETENTION_TIME, PROM_RETENTION_SIZE and KIQSIDE_DEAD_LIMIT to adjust storage budgets.
 
 Run `python3 scripts/build-cache.py` to inspect redundant Kiqside builder layers. Add `--apply` to remove the verified subset while keeping the newest two builds.
+
+## Dashboard scopes
+
+Set KIQSIDE_TENANTS on the worker and web services to a comma-separated list of additional namespaces. KIQSIDE_SCOPES is a JSON object keyed by dashboard actor. This example lets an operator pause or resume the default queue in the default namespace and the east tenant.
+
+```json
+{"operator1":{"tenants":["east"],"queues":["default"],"actions":["pause","resume"]}}
+```
+
+All users retain the default namespace view. A queues list limits mutations and leaves read access to the selected tenant intact. Scope rules only narrow role permissions. Scoped actors cannot write through the host API. Tenant controls never grant account or outbox administration.
+
+The supplied user timer stores snapshots in `~/.local/share/kiqside/daily` by default. It retains seven verified snapshots and skips a new run with an error below 3 GiB free. Keep a separate encrypted off-host copy for disaster recovery.

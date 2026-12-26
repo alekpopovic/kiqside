@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 
 guides = []
-for file in ["README.md", "ARCHITECTURE.md", "BENCHMARKS.md", "OPERATIONS.md", "UPGRADING.md", "kiqside_web/README.md", "deploy/COMPOSE.md"]:
+for file in ["README.md", "ARCHITECTURE.md", "MIGRATION.md", "BENCHMARKS.md", "OPERATIONS.md", "UPGRADING.md", "kiqside_web/README.md", "deploy/COMPOSE.md"]:
     source = re.sub(r"```.*?```", "", Path(file).read_text(), flags=re.S)
     parts = re.split(r"^#{1,3} (.+)$", source, flags=re.M)
     for title, body in zip(parts[1::2], parts[2::2]):

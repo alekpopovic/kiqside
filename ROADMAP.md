@@ -1,8 +1,7 @@
-# Follow-up work after the version 7 development milestone
+# Kiqside 8 release checks
 
-1. Measure progress toward 10,000 jobs/s and paced P95 below 5 ms on dedicated hardware. Profile both saturated and paced loads with realistic payloads across stores.
-2. Repeat network and replica lag tests across independent hosts. Record the final ten-million-job and 24-hour runs on a pinned release candidate.
-3. Extend upgrade fixtures for legacy submissions whose execution history has expired. Require evidence of the external outcome before replay.
-4. Verify package installation against the published core before publishing the dashboard. Keep publication separate from Git pushes.
-5. Verify OIDC with deployment-specific issuer credentials and run the chart on a real metrics-enabled cluster. Review admin sessions across web replicas.
-6. Extend the bounded inventory and history samples with indexed pagination. Evaluate queue-wide ranking beyond the current priority-sorted submission groups.
+- Repeat paced and saturated benchmarks on dedicated machines. Publish the hardware, payload, concurrency, P95 wait and Redis command count alongside each run.
+- Verify the 72-hour and ten-million-job logs for a drained queue before declaring the release stable.
+- Rehearse replica failover across independent hosts and check recovery of uncertain external effects.
+- Validate the configured OIDC provider, alert destinations and Kubernetes autoscaling in their deployment environments.
+- Verify the signed image and scan results, then install both published packages in a clean Phoenix project.
