@@ -422,7 +422,8 @@ defmodule Kiqside.Web do
       <section>
         <h2>Workflow archive</h2>
         <form phx-submit="archive">
-          <input name="query" placeholder="Step name or ID" minlength="3" maxlength="128" required /><button>
+          <input name="query" placeholder="Step name or ID" minlength="3" maxlength="128" required />
+          <button>
             Search archive
           </button>
         </form>
