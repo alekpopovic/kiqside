@@ -169,15 +169,18 @@ defmodule Kiqside.Config do
 
   defp valid_bounds?(_), do: false
 
-  defp validate_queues! do
-    names = queues()
+  defp validate_weights!(names) do
     weights = get(:queue_weights, %{})
 
     check(
       :queue_weights,
       is_map(weights) and Enum.all?(weights, fn {q, w} -> q in names and w in 1..100 end)
     )
+  end
 
+  defp validate_queues! do
+    names = queues()
+    validate_weights!(names)
     bands = get(:priority_queues, %{})
 
     check(
