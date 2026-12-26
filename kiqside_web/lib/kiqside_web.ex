@@ -516,6 +516,15 @@ defmodule Kiqside.Web do
                 <span class="metric" data-label={label}>{label}</span><strong>{count}</strong>
               </article>
             </div>
+            <section :if={@view in ~w(overview queues) and assigns[:quota] not in [nil, {0, 0}]}>
+              <h2>Tenant usage</h2>
+              <%= for {name,used,limit} <- [{"Outstanding",@stats[:outstanding],elem(@quota,0)},{"Concurrent",@stats.active,elem(@quota,1)}], limit>0 and is_integer(used) do %>
+                <p>
+                  {name} · {used} / {limit}
+                  <meter min="0" max={limit} value={min(used, limit)} aria-label={name}></meter>
+                </p>
+              <% end %>
+            </section>
             <Panels.activity :if={@view == "overview"} rows={@history} />
             <Kiqside.Web.Pages.Queues.panel
               :if={@view in ~w(overview queues)}

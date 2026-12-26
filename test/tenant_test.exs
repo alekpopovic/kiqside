@@ -11,6 +11,22 @@ defmodule TenantTest do
     end
   end
 
+  test "outstanding includes timers and limits stay tenant scoped" do
+    Application.put_env(:kiqside, :tenant_limits, %{"east" => 1})
+    on_exit(fn -> Application.delete_env(:kiqside, :tenant_limits) end)
+
+    Tenant.run("east", fn ->
+      assert {:ok, j} = Work.enqueue_in([], 300)
+      assert {:ok, %{outstanding: 1}} = Kiqside.stats()
+      assert {:error, :overloaded} = Work.enqueue_in([], 300)
+      assert {:ok, metrics} = Kiqside.Metrics.prometheus()
+      assert metrics =~ "kiqside_outstanding_limit 1"
+      assert {:ok, _} = Kiqside.cancel(j.id)
+    end)
+
+    assert 0 == Tenant.run("west", &Kiqside.Admission.limit/0)
+  end
+
   test "identical jobs and pause flags are isolated across tenants" do
     Process.register(self(), __MODULE__)
     on_exit(fn -> Tenant.run("east", fn -> Kiqside.resume(:emails) end) end)

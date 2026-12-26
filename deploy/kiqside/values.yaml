@@ -2,6 +2,8 @@ image: ""
 replicas: 2
 redisSecret: kiqside-redis
 concurrency: 8
+tenants: []
+tenantQuotas: {}
 graceSeconds: 90
 resources:
   requests: {cpu: 100m, memory: 128Mi}

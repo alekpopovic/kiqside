@@ -339,9 +339,9 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
     end
 
     defp perform({:stats}) do
-      [[active, scheduled, dead]] =
+      [[active, scheduled, dead, outstanding]] =
         rows(
-          "SELECT count(*) FILTER(WHERE state='active'),count(*) FILTER(WHERE state='scheduled'),count(*) FILTER(WHERE state='dead') FROM kiqside_jobs WHERE ns=$1"
+          "SELECT count(*) FILTER(WHERE state='active'),count(*) FILTER(WHERE state='scheduled'),count(*) FILTER(WHERE state='dead'),count(*) FILTER(WHERE state<>'dead') FROM kiqside_jobs WHERE ns=$1"
         )
 
       queues =
@@ -365,7 +365,14 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
           }
         end
 
-      {:ok, %{queues: queues, active: active, scheduled: scheduled, dead: dead}}
+      {:ok,
+       %{
+         queues: queues,
+         outstanding: outstanding,
+         active: active,
+         scheduled: scheduled,
+         dead: dead
+       }}
     end
 
     defp perform({:recover}) do

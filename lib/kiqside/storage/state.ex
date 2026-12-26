@@ -253,6 +253,7 @@ defmodule Kiqside.Storage.State do
     {{:ok,
       %{
         queues: queues,
+        outstanding: :ets.info(s["ready"].jobs, :size) + map_size(s["active"]),
         active: map_size(s["active"]),
         dead: length(s["dead"]),
         scheduled: :ets.info(s["ready"].timers, :size)

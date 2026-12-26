@@ -1,6 +1,6 @@
 defmodule ReadyTimeTest do
   use ExUnit.Case
-  alias Kiqside.{Queues, Config, Job}
+  alias Kiqside.{Config, Job, Queues}
   alias Kiqside.Storage.Adapter
 
   test "delay is excluded in Redis and portable age calculations" do

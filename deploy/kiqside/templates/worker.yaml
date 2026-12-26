@@ -41,6 +41,12 @@ spec:
             {{- if .Values.hostSecret }}
             - {name: KIQSIDE_ROLE, value: worker}
             {{- end }}
+            {{- if .Values.tenants }}
+            - name: KIQSIDE_TENANTS
+              value: {{ join "," .Values.tenants | quote }}
+            - name: KIQSIDE_TENANT_QUOTAS
+              value: {{ .Values.tenantQuotas | toJson | quote }}
+            {{- end }}
             - name: KIQSIDE_CONCURRENCY
               value: {{ .Values.concurrency | quote }}
             - name: REDIS_URL

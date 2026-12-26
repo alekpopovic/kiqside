@@ -35,7 +35,30 @@ config :kiqside_host,
   allowed_ips: ips
 
 tenants = String.split(System.get_env("KIQSIDE_TENANTS", ""), ",", trim: true)
-config :kiqside, tenants: tenants
+
+quotas =
+  Jason.decode!(
+    case System.get_env("KIQSIDE_TENANT_QUOTAS") do
+      v when v in [nil, ""] -> "{}"
+      value -> value
+    end
+  )
+
+true =
+  is_map(quotas) and
+    Enum.all?(quotas, fn {tenant, limits} ->
+      tenant in tenants and is_map(limits) and
+        Enum.all?(limits, fn {k, n} ->
+          k in ~w(outstanding concurrency) and is_integer(n) and n > 0
+        end)
+    end)
+
+quota = fn key -> for {tenant, limits} <- quotas, n = limits[key], into: %{}, do: {tenant, n} end
+
+config :kiqside,
+  tenants: tenants,
+  tenant_limits: quota.("outstanding"),
+  tenant_concurrency: quota.("concurrency")
 
 scopes =
   Jason.decode!(

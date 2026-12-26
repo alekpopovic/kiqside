@@ -41,6 +41,7 @@ services:
       redis: {condition: service_healthy}
       postgres: {condition: service_healthy}
     environment:
+      KIQSIDE_TENANT_QUOTAS: ${KIQSIDE_TENANT_QUOTAS:-}
       KIQSIDE_TENANTS: ${KIQSIDE_TENANTS:-}
       KIQSIDE_STORAGE: ${KIQSIDE_STORAGE:-redis}
       KIQSIDE_ROLE: worker

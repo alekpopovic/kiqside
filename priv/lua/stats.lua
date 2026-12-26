@@ -1,4 +1,4 @@
-local stats={redis.call('HLEN',KEYS[1]),redis.call('ZCARD',KEYS[2]),redis.call('LLEN',KEYS[3])}
+local stats={redis.call('HLEN',KEYS[1]),redis.call('ZCARD',KEYS[2]),redis.call('LLEN',KEYS[3]),redis.call('HLEN',ARGV[#ARGV]..'jobs')}
 local clock=redis.call("TIME")
 local now=clock[1]*1000+math.floor(clock[2]/1000)
 for i=5,#KEYS do

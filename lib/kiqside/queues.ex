@@ -61,7 +61,7 @@ defmodule Kiqside.Queues do
     Adapter.eval(@stats, keys, args)
   end
 
-  defp parse([active, scheduled, dead | rows]) do
+  defp parse([active, scheduled, dead, pending | rows]) do
     names = Config.queues()
 
     queues =
@@ -69,6 +69,12 @@ defmodule Kiqside.Queues do
         %{name: name, head_age: age, size: count, paused: paused == 1}
       end)
 
-    %{active: active, scheduled: scheduled, dead: dead, queues: queues}
+    %{
+      outstanding: active + pending,
+      active: active,
+      scheduled: scheduled,
+      dead: dead,
+      queues: queues
+    }
   end
 end

@@ -42,6 +42,19 @@ defmodule Kiqside.Metrics do
     end
   end
 
+  defp paused(true), do: 1
+  defp paused(false), do: 0
+
+  defp usage(stats) do
+    for {metric, n} <- [
+          outstanding: stats[:outstanding],
+          outstanding_limit: Kiqside.Admission.limit(),
+          concurrency_limit: Kiqside.Admission.concurrency()
+        ],
+        is_integer(n),
+        do: "kiqside_#{metric} #{n}\n"
+  end
+
   def prometheus do
     with {:ok, stats, values} <- snapshot(Kiqside.Storage.backend()) do
       gauges = for key <- [:active, :scheduled, :dead], do: "kiqside_#{key} #{stats[key]}\n"
@@ -49,7 +62,7 @@ defmodule Kiqside.Metrics do
       queues =
         for q <- stats.queues,
             do:
-              "kiqside_pending{queue=#{Jason.encode!(q.name)}} #{q.size}\nkiqside_head_age_seconds{queue=#{Jason.encode!(q.name)}} #{q.head_age}\nkiqside_paused{queue=#{Jason.encode!(q.name)}} #{if q.paused, do: 1, else: 0}\n"
+              "kiqside_pending{queue=#{Jason.encode!(q.name)}} #{q.size}\nkiqside_head_age_seconds{queue=#{Jason.encode!(q.name)}} #{q.head_age}\nkiqside_paused{queue=#{Jason.encode!(q.name)}} #{paused(q.paused)}\n"
 
       counters =
         Enum.zip_with(~w(ack dead schedule), values, fn label, v ->
@@ -61,6 +74,7 @@ defmodule Kiqside.Metrics do
          Kiqside.Distributions.render(),
          "kiqside_beam_bytes #{:erlang.memory(:total)}\n",
          gauges,
+         usage(stats),
          queues,
          "# TYPE kiqside_jobs_total counter\n",
          counters

@@ -101,6 +101,7 @@ defmodule Kiqside.Web.DashboardState do
       accounts != nil and socket.assigns.tenant == nil and allowed?(socket, "accounts", nil)
 
     assign(socket,
+      quota: {Kiqside.Admission.limit(), Kiqside.Admission.concurrency()},
       alert_depth: Kiqside.Runtime.get("alert_depth") || Kiqside.Config.get(:alert_depth, nil),
       manager: manager,
       accounts: if(manager and view == "users", do: accounts.list()),
