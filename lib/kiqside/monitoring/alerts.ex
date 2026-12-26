@@ -17,6 +17,20 @@ defmodule Kiqside.Alerts do
   def payload(:discord, q, n, t), do: %{content: message(q, n, t), allowed_mentions: %{parse: []}}
   defp message(q, n, t), do: "Kiqside queue #{q} has #{n} pending jobs in #{t || "default"}."
 
+  def outcome(event, job) do
+    if url = Config.get(:job_webhook, nil) do
+      payload = %{
+        id: job.id,
+        queue: job.queue,
+        event: event,
+        attempt: job.retry_count,
+        tenant: Kiqside.Tenant.current()
+      }
+
+      Task.Supervisor.start_child(Kiqside.Webhooks, fn -> deliver(url, payload) end)
+    end
+  end
+
   defp deliver(url, body) do
     opts = [
       timeout: 5000,

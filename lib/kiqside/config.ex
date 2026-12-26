@@ -86,6 +86,14 @@ defmodule Kiqside.Config do
     check(:worker_rates, valid_breakers?(get(:worker_rates, %{})))
     validate_modules!()
     validate_extensions!()
+    if url = get(:job_webhook, nil), do: check(:job_webhook, valid_alerts?(webhook: url))
+    rules = get(:redrive, %{})
+
+    check(
+      :redrive,
+      is_map(rules) and Enum.all?(rules, fn {w, n} -> is_atom(w) and is_integer(n) and n > 0 end)
+    )
+
     check(:alert_endpoints, valid_alerts?(get(:alert_endpoints, [])))
     :ok
   end

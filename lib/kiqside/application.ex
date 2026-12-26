@@ -25,6 +25,9 @@ defmodule Kiqside.Application do
               Kiqside.Distributions,
               Kiqside.Batch,
               Kiqside.Circuit,
+              Supervisor.child_spec({Task.Supervisor, name: Kiqside.Webhooks, max_children: 16},
+                id: Kiqside.Webhooks
+              ),
               {Task.Supervisor, name: Kiqside.Tasks}
             ] ++ Enum.flat_map([nil | tenants], &Kiqside.Tenant.children/1)
       end

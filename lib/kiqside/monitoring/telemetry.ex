@@ -3,6 +3,7 @@ defmodule Kiqside.Telemetry do
   def emit(event, job, measurements \\ %{count: 1}) do
     Kiqside.Distributions.observe(event, job, measurements)
     Kiqside.Logs.event(event, job, measurements)
+    if event in [:stop, :dead, :reschedule], do: Kiqside.Alerts.outcome(event, job)
 
     :telemetry.execute(
       [:kiqside, :job, event],

@@ -1,0 +1,48 @@
+defmodule Kiqside.Redrive do
+  @moduledoc """
+  Opt-in single automatic replay per job ID for explicitly idempotent workers.
+  Only standalone worker errors are eligible. A durable receipt is claimed
+  before retrying. An uncertain replay requires an operator to reconcile it.
+  """
+  use GenServer
+  alias Kiqside.{Config, Inventory, Tenant}
+  alias Kiqside.Storage.Meta
+  def start_link(id), do: GenServer.start_link(__MODULE__, id)
+
+  def init(id) do
+    Tenant.bind(id)
+    {:ok, nil, 30_000}
+  end
+
+  def handle_info(:timeout, _) do
+    with {:ok, jobs} <- Inventory.list(:dead) do
+      Enum.each(jobs, &retry(&1, Config.get(:redrive, %{})))
+    end
+
+    {:noreply, nil, 30_000}
+  end
+
+  def retry(
+        %{"error_category" => "worker_error", "id" => id, "failed_at" => at, "worker" => name} = j,
+        rules
+      )
+      when is_integer(at) and is_binary(id) do
+    with nil <- j["workflow_id"],
+         {_, delay} when is_integer(delay) and delay > 0 <-
+           Enum.find(rules, fn {w, _} -> Atom.to_string(w) == name end),
+         true <- System.system_time(:second) - at >= delay,
+         {:ok, _} <-
+           Meta.update("redrive:" <> id, nil, fn
+             nil -> {:ok, at}
+             _ -> {:error, :claimed}
+           end) do
+      result = Kiqside.retry_dead(id)
+      Kiqside.Insights.audit("redrive", id, elem(result, 0), "system")
+      result
+    else
+      _ -> :skip
+    end
+  end
+
+  def retry(_, _), do: :skip
+end

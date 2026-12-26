@@ -46,6 +46,9 @@ defmodule Kiqside.Tenant do
         do: [{Kiqside.Archiver, id} | policies],
         else: policies
 
+    policies =
+      if Config.get(:redrive, nil), do: [{Kiqside.Redrive, id} | policies], else: policies
+
     for {module, args} <-
           policies ++
             [
