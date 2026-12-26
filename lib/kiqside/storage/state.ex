@@ -293,6 +293,7 @@ defmodule Kiqside.Storage.State do
     retain = Jason.decode!(r["raw"])["retain_until"] || now
 
     ready = Index.release(s["ready"], id)
+    s = if status == "ack", do: update_in(s["meta"], &Map.delete(&1, "cursor:" <> id)), else: s
 
     put_in(%{s | "ready" => ready}, ["results", id], [
       status,

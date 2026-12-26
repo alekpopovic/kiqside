@@ -489,7 +489,11 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
     end
 
     defp finish(id, raw, outcome, _) do
-      query("DELETE FROM kiqside_jobs WHERE ns=$1 AND id=$2", [id])
+      query(
+        "WITH removed AS (DELETE FROM kiqside_jobs WHERE ns=$1 AND id=$2) DELETE FROM kiqside_meta WHERE ns=$1 AND k='cursor:' || $2",
+        [id]
+      )
+
       terminal(id, raw, "ack", if(outcome == :ok, do: nil, else: elem(outcome, 1)))
     end
 

@@ -24,6 +24,7 @@ if ARGV[2]~="schedule" then
     if type(j.retain_until)=="number" then ttl=math.max(ttl,math.ceil(j.retain_until/1000)-tonumber(now[1])+ttl) end
     redis.call("SET",KEYS[5]..j.id,ARGV[2],"EX",ttl)
     if ARGV[2]=="ack" and ARGV[3]~="" then redis.call("SET",prefix.."value:"..j.id,ARGV[3],"EX",ttl) end
+    if ARGV[2]=="ack" then redis.call("HDEL",prefix.."meta","cursor:"..j.id) end
     release(prefix,j.id)
   end
 end
