@@ -10,7 +10,17 @@ defmodule Kiqside.Retry do
   def outcome(job, {:retry, delay}) when is_integer(delay) and delay >= 0,
     do: retry(failed(job, :retry), delay)
 
-  def outcome(job, {:error, reason}), do: retry(failed(job, reason), delay(job, reason))
+  def outcome(job, {:error, reason}) do
+    failure = failed(job, reason)
+
+    case Map.get(Kiqside.Config.get(:retry_policies, %{}), failure.error_category) do
+      :discard -> dead(failure)
+      {limit, seconds} when job.retry_count < limit -> retry(failure, seconds)
+      {_, _} -> dead(failure)
+      nil -> retry(failure, delay(job, reason))
+    end
+  end
+
   def outcome(job, other), do: outcome(job, {:error, {:invalid_return, other}})
 
   defp retry(%{retry_count: n, max_retries: max} = job, delay) when n < max,
@@ -19,8 +29,15 @@ defmodule Kiqside.Retry do
   defp retry(job, _), do: dead(job)
   defp dead(job), do: {:dead, Kiqside.Codec.encode!(job)}
 
-  defp schedule(job, delay),
-    do: {:schedule, %{job | scheduled_at: System.system_time(:millisecond) / 1000 + delay}}
+  defp schedule(job, delay) do
+    due = System.system_time(:millisecond) + :timer.seconds(delay)
+
+    if job.deadline && due >= job.deadline do
+      dead(failed(job, :workflow_timeout))
+    else
+      {:schedule, %{job | scheduled_at: due / 1000}}
+    end
+  end
 
   defp category(reason)
        when reason in [

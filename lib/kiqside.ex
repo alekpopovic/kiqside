@@ -13,6 +13,20 @@ defmodule Kiqside do
   @spec enqueue(module(), list(), keyword()) :: enqueue_result()
   defdelegate enqueue(worker, args, opts \\ []), to: Kiqside.Client
 
+  @doc "Keep the first identical submission during the given window in seconds. Later submissions return :coalesced."
+  @spec enqueue_coalesced(module(), list(), pos_integer(), keyword()) ::
+          enqueue_result() | :coalesced
+  def enqueue_coalesced(worker, args, seconds, opts \\ [])
+
+  def enqueue_coalesced(worker, args, seconds, opts) when seconds in 1..31_536_000 do
+    case enqueue(worker, args, Keyword.put(opts, :unique_for, seconds)) do
+      {:error, :duplicate} -> :coalesced
+      result -> result
+    end
+  end
+
+  def enqueue_coalesced(_, _, _, _), do: {:error, :invalid_window}
+
   @doc "Schedule a job after a non-negative number of seconds."
   @spec enqueue_in(module(), list(), non_neg_integer()) :: enqueue_result()
   @spec enqueue_in(module(), list(), non_neg_integer(), keyword()) :: enqueue_result()

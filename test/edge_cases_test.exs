@@ -117,6 +117,34 @@ defmodule EdgeCasesTest do
     assert {:ok, 22} = Checkpoint.read()
   end
 
+  test "category limits respect the job budget and absolute deadline" do
+    setting(:retry_policies, %{"timeout" => :discard, "worker_error" => {1, 30}})
+    Config.validate!()
+    job = Job.new(Work, [])
+    assert {:dead, _} = Retry.outcome(job, {:error, :timeout})
+    assert {:schedule, next} = Retry.outcome(job, {:error, :busy})
+    assert_in_delta next.scheduled_at, System.system_time(:second) + 30, 2
+    assert {:dead, _} = Retry.outcome(next, {:error, :busy})
+    assert {:dead, _} = Retry.outcome(%{job | max_retries: 0}, {:error, :busy})
+
+    assert {:dead, raw} =
+             Retry.outcome(
+               %{job | deadline: System.system_time(:millisecond) + 5000},
+               {:snooze, 10}
+             )
+
+    assert Jason.decode!(raw)["error_category"] == "workflow_timeout"
+    Application.put_env(:kiqside, :retry_policies, %{"timeout" => {2, -1}})
+    assert_raise ArgumentError, fn -> Config.validate!() end
+  end
+
+  test "coalescing admits only the first equivalent job" do
+    payload = [System.unique_integer()]
+    assert {:ok, _} = Kiqside.enqueue_coalesced(Work, payload, 20)
+    assert :coalesced = Kiqside.enqueue_coalesced(Work, payload, 20)
+    assert {:error, :invalid_window} = Kiqside.enqueue_coalesced(Work, payload, 0)
+  end
+
   def delay(_, _), do: :invalid
 
   test "retry backoff stays capped when a strategy returns an invalid delay" do

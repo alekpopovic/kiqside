@@ -259,6 +259,8 @@ defmodule Kiqside.Config do
     check(:testing, get(:testing, :live) in [:live, :inline, :manual, :disabled])
 
     validate_notifications!()
+    policies = get(:retry_policies, %{})
+    check(:retry_policies, is_map(policies) and Enum.all?(policies, &valid_retry?/1))
     validate_plugins!()
   end
 
@@ -272,6 +274,17 @@ defmodule Kiqside.Config do
             Kiqside.Storage.backend() == Kiqside.Storage.RedisBackend
         )
   end
+
+  defp valid_retry?({category, policy})
+       when category in ~w(timeout invalid_return worker_error workflow_timeout operator_cancelled dependency_failed dependency_cancelled dependency_expired compensation_blocked missing_result) do
+    case policy do
+      :discard -> true
+      {limit, seconds} -> limit in 0..1_000_000 and seconds in 0..31_536_000
+      _ -> false
+    end
+  end
+
+  defp valid_retry?(_), do: false
 
   defp validate_plugins! do
     check(:auto_migrate, is_boolean(get(:auto_migrate, false)))
