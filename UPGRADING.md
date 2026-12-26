@@ -1,6 +1,14 @@
-# Upgrading to Kiqside 7
+# Upgrading to Kiqside 8
 
-Version 7 is a development release. Use the same Git revision for the core
+## From version 7
+
+Back up PostgreSQL and Redis and verify a restore first. Deploy matching core, host and dashboard versions. The example host creates a drafts table and adds nullable factor and expiry columns on boot. Existing keys stay valid until rotated. Test with a stable SECRET_KEY_BASE before enrolling managed MFA. Keep that key for future deployments. Stop older web replicas before using the new controls, as they cannot enforce factor or expiry settings.
+
+Verify the new memory limits against actual store usage before recreating services. Set KIQSIDE_REDIS_MEMORY and KIQSIDE_POSTGRES_MEMORY to suitable values. No queue payload migration is needed. Custom storage adapters exposing dashboard inventories need inventory(kind, offset) returning up to 100 raw rows.
+
+The shared dashboard feed now runs loads in separate processes. Do not rely on caller process state other than the bound tenant. Pending drafts from an older ETS-only deployment do not migrate. New host drafts expire after an hour.
+
+Version 8 is a release candidate. Use the same Git revision for the core
 and dashboard. The MIT license covers both packages. Public functions in
 Kiqside, Worker and Flow are the application interface. Treat storage keys,
 Lua scripts, internal modules and the example host API as implementation

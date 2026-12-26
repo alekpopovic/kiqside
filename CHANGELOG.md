@@ -1,6 +1,13 @@
 # Changelog
 
-## 7.0.0 — unreleased
+## 8.0.0-rc.1
+
+* Page inventories on Redis, PostgreSQL and ETS. Scan beyond the first 100 dead jobs.
+* Route ranked groups between priority bands and support cooperative stops, progress, zoned cron and supervised plugins.
+* Isolate dashboard reads, persist drafts, manage MFA and key expiry and scope operator actions.
+* Add infrastructure alerts, daily restore rehearsals and reproducible queue charts.
+
+## 7.0.0 — development milestone
 
 * Share dashboard reads, manage account sessions and inspect live job inventories. Add workflow simulations and keyed submissions.
 * Add grouped priorities, runtime schedules, cooperative pause points, optional dead-letter replay and job webhooks.
