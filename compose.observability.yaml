@@ -1,16 +1,26 @@
 services:
+  collector:
+    profiles: [observability]
+    image: otel/opentelemetry-collector:0.130.1
+    command: ["--config=/etc/otel.yaml"]
+    volumes: ["./deploy/monitoring/collector.yaml:/etc/otel.yaml:ro"]
+    restart: unless-stopped
+    logging: {driver: local, options: {max-size: "10m", max-file: "2"}}
   web:
     environment:
       KIQSIDE_OBSERVABILITY: "true"
+      KIQSIDE_OTLP: http://collector:4318
   worker:
     environment:
       KIQSIDE_OBSERVABILITY: "true"
+      KIQSIDE_OTLP: http://collector:4318
   loki:
     profiles: [observability]
     image: grafana/loki:3.5.3
     command: ["-config.file=/etc/loki/local-config.yaml"]
     volumes: ["loki-data:/loki"]
     restart: unless-stopped
+    logging: {driver: local, options: {max-size: "10m", max-file: "2"}}
   tempo:
     profiles: [observability]
     image: grafana/tempo:2.8.2
@@ -19,6 +29,7 @@ services:
       - ./deploy/monitoring/tempo.yaml:/etc/tempo.yaml:ro
       - tempo-data:/var/tempo
     restart: unless-stopped
+    logging: {driver: local, options: {max-size: "10m", max-file: "2"}}
   alertmanager:
     profiles: [observability]
     image: prom/alertmanager:v0.28.1
@@ -27,6 +38,7 @@ services:
       - ${ALERTMANAGER_CONFIG:-./deploy/monitoring/alertmanager.yml}:/etc/alertmanager/config.yml:ro
       - alert-data:/alertmanager
     restart: unless-stopped
+    logging: {driver: local, options: {max-size: "10m", max-file: "2"}}
   prometheus:
     volumes:
       - ./deploy/monitoring/prometheus-full.yml:/etc/prometheus/prometheus.yml:ro

@@ -173,3 +173,16 @@ for an interactive Elixir shell or replace both occurrences of `dev` with
 The test stores use tmpfs. Use a separate Compose project name for tests.
 `bash scripts/verify.sh` also stops and restarts its disposable stack
 while a committed outbox job awaits publication.
+
+## Optional infrastructure metrics
+
+Use the monitoring overlay on a trusted Linux Docker host. Node Exporter and cAdvisor receive read-only host mounts. Check the mount paths before enabling them. The stack does not mount the Docker API socket. Some container names and per-container metrics can be unavailable on restricted hosts. Production installations should set EXPORTER_DATABASE_URL to a dedicated monitoring account with pg_monitor access. The default URL targets the local demo only.
+
+```sh
+docker compose -f compose.yaml -f compose.monitoring.yaml --profile monitoring up -d
+docker compose -f compose.yaml -f compose.observability.yaml --profile observability up -d
+```
+
+Combine both overlay files and both profile flags in a single command to run everything. The observability overlay sends OTLP traces through a batching collector to Tempo and forwards execution events to Loki. Configure Alertmanager destinations before relying on notifications. The default six services use rotating logs. Set PROM_RETENTION_TIME, PROM_RETENTION_SIZE and KIQSIDE_DEAD_LIMIT to adjust storage budgets.
+
+Run `python3 scripts/build-cache.py` to inspect redundant Kiqside builder layers. Add `--apply` to remove the verified subset while keeping the newest two builds.

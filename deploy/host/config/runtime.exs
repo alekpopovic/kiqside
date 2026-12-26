@@ -85,7 +85,7 @@ if System.get_env("KIQSIDE_OBSERVABILITY") == "true" do
 
   config :opentelemetry_exporter,
     otlp_protocol: :http_protobuf,
-    otlp_endpoint: "http://tempo:4318"
+    otlp_endpoint: System.get_env("KIQSIDE_OTLP", "http://tempo:4318")
 
   config :kiqside, middleware: [Kiqside.Tracing]
   config :kiqside_host, logs: true

@@ -30,3 +30,23 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "Collector availability is below the daily 99.9% target"
+      - alert: KiqsideHostDiskLow
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.1
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "Less than 10% disk space available"}
+      - alert: KiqsideHostMemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Less than 10% memory available"}
+      - alert: KiqsideHostCPUBusy
+        expr: avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) < 0.1
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Sustained CPU usage above 90%"}
+      - alert: KiqsideExporterUnavailable
+        expr: up{job="infrastructure"} == 0 or redis_up == 0 or pg_up == 0
+        for: 3m
+        labels: {severity: warning}
+        annotations: {summary: "Exporter or monitored service unreachable"}
