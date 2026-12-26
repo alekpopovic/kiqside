@@ -1,6 +1,13 @@
 # Changelog
 
-## 4.0.0 — unreleased
+## 5.0.0 — unreleased
+
+* Commit workflow jobs and definitions together. Add keyed retries, signals, approvals, templates, fenced checkpoints and opt-in archival.
+* Coordinate tenant concurrency, worker rate limits and drains. Batch PostgreSQL reservations and acknowledgements, partition ETS and reduce Redis requests.
+* Add dashboard workflow editing, queue transfers, latency metrics, HTTPS notifications, import tools and failure tests.
+* Provide a Compose host with authenticated LiveView and a probe API, Redis, PostgreSQL, Grafana and Prometheus. See [UPGRADING.md](UPGRADING.md) before switching versions.
+
+## 4.0.0 — development milestone
 
 * PostgreSQL moves from namespace snapshots to indexed tables and concurrent reservations. Follow the offline migration instructions in OPERATIONS.md before starting workers.
 * Added indexed ETS queues, portable history, metrics and audit records, Redis batching, admission limits, fair scheduling and optional wakeups.

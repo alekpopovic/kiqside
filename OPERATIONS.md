@@ -1,11 +1,13 @@
-# Kiqside 4.0 operations guide
+# Kiqside operations guide
+
+See [Upgrading to version 5](UPGRADING.md) for version 4 stores and workflow recovery.
 
 ## Upgrading from version 3
 
 1. Rehearse against a restored backup. Keep the namespace, tenants, queue names,
    worker modules, encryption keys and fence counters unchanged. Stop producers,
    cron submissions and outbox publishers. Drain active leases and stop all old
-   consumers before importing. Keep all v4 consumers offline until verification.
+   consumers before importing. Keep new consumers offline until verification.
 2. For Redis, v2 and v3 pending references remain readable. Versionless job
    envelopes are accepted. For v1, perform the reference migration below.
    For ETS, finish all work before shutdown. Its data lives in memory.
@@ -51,7 +53,7 @@ the original JSON. Version 1 consumers cannot read the new references.
    Existing references are skipped. Running the command twice is safe while
    traffic is stopped. Invalid JSON is left for dead-letter handling.
 4. Verify representative IDs with `Kiqside.pending(id)`. Remove
-   `storage_only`, start version 4 workers, then resume producers.
+   `storage_only`, start the new workers, then resume producers.
    To roll back before live writes resume, restore the backup. After traffic
    resumes reconcile new work before restoring an older snapshot.
 
@@ -239,7 +241,7 @@ Configure `alert_depth: 500` to emit `[:kiqside, :alert]` when queue depth cross
 
 ## Version 4 controls
 
-`batch_size` ranges from 1 to 100. The default 1 disables Redis coalescing.
+`batch_size` ranges from 1 to 100. The default 1 disables Redis and PostgreSQL coalescing.
 `fair_every` periodically rotates first choice in shared priority groups.
 Standalone Redis can use `redis_notifications: true`. PostgreSQL uses LISTEN
 and NOTIFY. Polling remains available if a notification is missed.
@@ -267,12 +269,13 @@ dependencies. `Flow.append(id, version, steps)` rejects stale versions.
 `Flow.resume/1` releases the gate. `Flow.replay(id, "notify")` forks that step
 and its descendants with new IDs. Reconcile external side effects first.
 
-Use `Kiqside.Flow.status/1` and `history/1` for inspection. Definition updates,
-index updates and job submission use separate writes. On a submission error
-inspect the returned workflow ID and check pending and terminal jobs before
-retrying. The latest 1,000 IDs are indexed. Definitions can outlive results
+Use `Kiqside.Flow.status/1` and `history/1` for inspection. Live submissions on the built-in stores
+commit jobs, definition and recent IDs together. The event log is separate.
+A lost reply triggers a check against the recorded job IDs. For safe start
+retries reuse the original request key and steps. Inspect unresolved IDs
+before retrying unkeyed requests. The latest 1,000 IDs are indexed. Definitions can outlive results
 and contain encoded job arguments. Protect `get/1` and storage backups.
-Plan explicit archival. No automatic definition deletion is performed.
+Use the [archival procedure](UPGRADING.md#managed-workflows) before acknowledgements expire.
 The default workflow retention window is seven days followed by the result
 TTL. A deadline overrides this window. Expired external results cannot be
 recovered by replay. Deadlines are checked before execution and do not
@@ -296,3 +299,28 @@ See `deploy/monitoring` for scrape configuration, alerts and Grafana JSON.
 The outbox publisher periodically prunes confirmed rows older than
 `outbox_retention` seconds (default seven days). Inspect failures with
 `mix kiqside.outbox`. Use `mix kiqside.cleanup` for a bounded prune.
+
+## Capacity and operations in version 5
+
+Set `tenant_concurrency: %{"east" => 8}` for active reservations across
+queues in a tenant. Set `worker_rates: %{MyApp.Send => {10, 1000}}` to
+limit execution starts to ten per fixed one-second window per tenant.
+Limits are shared only by nodes using the same persistent store and namespace.
+`Kiqside.move(id, "default", :front)` changes ready order. Use `:back` for
+normal priority. A zero count means no ready job was moved.
+
+With `batch_size: 32`, enable `adaptive_batch: true` to vary the size
+up to that limit. Dedicated queue groups can use
+`adaptive: %{"default" => {1, 10}}, balance_nodes: true, scale_wait_seconds: 5`.
+Each node adjusts its own processor count. The next ready job's age can
+trigger growth. Queue moves mean that job may be younger than others.
+
+Configure `alert_depth` and `alert_endpoints` with a keyword list of
+`:webhook`, `:slack` or `:discord` HTTPS URLs from a secret store.
+Delivery is best effort and multiple nodes can report the same crossing.
+Monitor queue depth, retries, execution time, expired leases and memory.
+Set Grafana and Prometheus retention to cover the desired reporting window.
+
+For an interactive setup use `mix kiqside.setup`. Inspect a running store
+with `mix kiqside.console`. Run `mix kiqside.import jobs.jsonl` to validate
+a normalized file before adding `--apply`. Retain stable IDs for retries.

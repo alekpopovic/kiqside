@@ -1,6 +1,6 @@
-# Follow-up work after 4.0
+# Follow-up work after the version 5 development milestone
 
-1. Profile saturated Redis runs against the recorded burst and paced samples in BENCHMARKS.md. Compare realistic payload sizes and sustained capacity across all three backends.
-2. Add retention and archival for managed workflow definitions with a check for outstanding dependencies.
-3. Reconcile interrupted workflow submissions automatically using the recorded job IDs.
-4. Extend failure tests to prolonged network partitions and slow replicas across independent hosts.
+1. Recheck the five-worker throughput regression on dedicated hardware. Profile both saturated and paced loads with realistic payloads across stores.
+2. Repeat network and replica lag tests across independent hosts. Record the final ten-million-job and 24-hour runs on a pinned release candidate.
+3. Extend upgrade fixtures for legacy submissions whose execution history has expired. Require evidence of the external outcome before replay.
+4. Verify package installation against the published core before publishing the dashboard. Keep publication separate from Git pushes.

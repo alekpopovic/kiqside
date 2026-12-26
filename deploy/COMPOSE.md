@@ -44,3 +44,9 @@ Prometheus ports are internal. The host and Grafana are bound to loopback.
 
 Set `KIQSIDE_IMAGE` and use `--no-build` to use a compatible prebuilt
 release. The example is single-host. Arrange backups and test restores.
+
+The authenticated API also provides GET /stats, GET /workflows/{id},
+POST /workflows/{id}/signals/{name} and GET /openapi.json. Use the same
+client header as for /jobs. The example account has administrative access.
+Limit access to trusted operators and replace the sample authorization
+callback with your own identity and tenant checks for shared deployments.
