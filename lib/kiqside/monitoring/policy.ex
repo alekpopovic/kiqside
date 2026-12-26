@@ -21,8 +21,10 @@ defmodule Kiqside.Policy do
   end
 
   def tick(queues, seen) do
+    nodes = if Config.get(:balance_nodes, false), do: node_count(), else: 1
+
     Enum.reduce(queues, MapSet.new(), fn q, acc ->
-      adapt(q, Config.get(:adaptive, %{})[q.name])
+      adapt(%{q | size: ceil(q.size / nodes)}, Config.get(:adaptive, %{})[q.name])
 
       if q.size >= Config.get(:alert_depth, :infinity) do
         alert(seen, q)
@@ -31,6 +33,13 @@ defmodule Kiqside.Policy do
         acc
       end
     end)
+  end
+
+  defp node_count do
+    case Kiqside.Nodes.list() do
+      {:ok, rows} -> max(1, length(rows))
+      _ -> 1
+    end
   end
 
   defp alert(seen, q) do

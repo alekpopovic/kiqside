@@ -50,6 +50,8 @@ defmodule OperationsTest do
   test "adaptive scaling respects limits and pauses" do
     setting(:adaptive, %{"emails" => {1, 2}})
     setting(:alert_depth, 2)
+    setting(:balance_nodes, true)
+    setting(:scale_wait_seconds, 1)
     assert :ok = Config.validate!()
     start_supervised!({Policy, nil})
     q = %{name: "emails", size: 5, paused: false}

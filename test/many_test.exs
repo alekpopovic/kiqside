@@ -26,6 +26,8 @@ defmodule ManyTest do
   test "batching matches idle processors and keeps ownership separate" do
     Process.register(self(), __MODULE__)
     Application.put_env(:kiqside, :batch_size, 8)
+    Application.put_env(:kiqside, :adaptive_batch, true)
+    on_exit(fn -> Application.delete_env(:kiqside, :adaptive_batch) end)
     on_exit(fn -> Application.delete_env(:kiqside, :batch_size) end)
     {:ok, jobs} = Work.enqueue_bulk(Enum.map(1..20, &[&1]))
 

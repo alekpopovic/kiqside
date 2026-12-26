@@ -38,7 +38,7 @@ defmodule Kiqside.Batch do
 
     entries = [{from, value} | rows]
 
-    if length(entries) >= Config.get(:batch_size, 1) and Process.cancel_timer(timer) != false do
+    if length(entries) >= window(key) and Process.cancel_timer(timer) != false do
       flush(key, entries, Map.delete(state, key))
     else
       {:noreply, Map.put(state, key, {timer, entries})}
@@ -51,7 +51,21 @@ defmodule Kiqside.Batch do
     flush(key, rows, next)
   end
 
-  defp flush({tenant, op}, rows, next) do
+  defp window(key) do
+    max_batch = Config.get(:batch_size, 1)
+
+    if Config.get(:adaptive_batch, false),
+      do: min(max_batch, Process.get({:window, key}, 8)),
+      else: max_batch
+  end
+
+  defp flush({tenant, op} = key, rows, next) do
+    if Config.get(:adaptive_batch, false) do
+      current = window(key)
+      target = if length(rows) >= current, do: current + 2, else: max(2, div(current, 2))
+      Process.put({:window, key}, min(Config.get(:batch_size, 1), target))
+    end
+
     Tenant.bind(tenant)
 
     rows
