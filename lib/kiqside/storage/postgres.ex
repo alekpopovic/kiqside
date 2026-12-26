@@ -23,6 +23,19 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
           )
         )
 
+    defp job_values({j, raw, _, _}, ids) do
+      waits = j.depends_on |> Enum.uniq() |> Enum.filter(&MapSet.member?(ids, &1))
+
+      state =
+        cond do
+          waits != [] -> "waiting"
+          j.scheduled_at -> "scheduled"
+          true -> "ready"
+        end
+
+      [j.id, j.queue, raw, state, ceil((j.scheduled_at || 0) * 1000), waits]
+    end
+
     defp transaction(op) do
       case repo().transaction(fn -> perform(op) end) do
         {:ok, result} -> result
@@ -133,18 +146,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
       |> Enum.chunk_every(500)
       |> Enum.each(fn group ->
         values =
-          Enum.flat_map(group, fn {j, raw, _, _} ->
-            waits = j.depends_on |> Enum.uniq() |> Enum.filter(&MapSet.member?(ids, &1))
-
-            state =
-              cond do
-                waits != [] -> "waiting"
-                j.scheduled_at -> "scheduled"
-                true -> "ready"
-              end
-
-            [j.id, j.queue, raw, state, ceil((j.scheduled_at || 0) * 1000), waits]
-          end)
+          Enum.flat_map(group, &job_values(&1, ids))
 
         tuples =
           Enum.map_join(0..(length(group) - 1), ",", fn i ->

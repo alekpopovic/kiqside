@@ -30,15 +30,7 @@ defmodule Kiqside.Flow do
          :ok <- replayable(flow),
          {:ok, job} <- step_id(id, parent),
          {:ok, _} <- preview(steps) do
-      nested =
-        for {name, w, args, opts} <- steps do
-          opts =
-            if Keyword.get(opts, :after, []) == [],
-              do: Keyword.update(opts, :requires, [job], &[job | &1]),
-              else: opts
-
-          {name, w, args, opts}
-        end
+      nested = Enum.map(steps, &attach_parent(&1, job))
 
       with {:ok, %{"id" => child}} = reply <-
              start(nested, digest(:erlang.term_to_binary({id, parent, key}))) do
@@ -46,6 +38,15 @@ defmodule Kiqside.Flow do
         reply
       end
     end
+  end
+
+  defp attach_parent({name, w, args, opts}, job) do
+    opts =
+      if Keyword.get(opts, :after, []) == [],
+        do: Keyword.update(opts, :requires, [job], &[job | &1]),
+        else: opts
+
+    {name, w, args, opts}
   end
 
   @spec start([step()]) :: response()

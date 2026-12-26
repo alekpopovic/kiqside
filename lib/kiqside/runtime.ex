@@ -51,13 +51,7 @@ defmodule Kiqside.Runtime do
   def create_queue(name, n) when is_binary(name) and n in 1..100 do
     if Regex.match?(~r/\A[a-z][a-z0-9_-]{0,47}\z/, name) and name not in Config.queues() do
       with {:ok, data} <-
-             Meta.update("controls", %{}, fn controls ->
-               queues = Map.get(controls, "queues", %{})
-
-               if map_size(queues) < 64 and not Map.has_key?(queues, name),
-                 do: {:ok, Map.put(controls, "queues", Map.put(queues, name, n))},
-                 else: {:error, :queue_conflict}
-             end) do
+             Meta.update("controls", %{}, &insert_queue(&1, name, n)) do
         cache(data)
         {:ok, 1}
       end
@@ -67,6 +61,14 @@ defmodule Kiqside.Runtime do
   end
 
   def create_queue(_, _), do: {:error, :invalid_queue}
+
+  defp insert_queue(controls, name, n) do
+    queues = Map.get(controls, "queues", %{})
+
+    if map_size(queues) < 64 and not Map.has_key?(queues, name),
+      do: {:ok, Map.put(controls, "queues", Map.put(queues, name, n))},
+      else: {:error, :queue_conflict}
+  end
 
   @doc "Set processors per node for a dedicated queue. Applied on the next control refresh."
   def set_capacity(name, n) when is_binary(name) and n in 0..100 do
