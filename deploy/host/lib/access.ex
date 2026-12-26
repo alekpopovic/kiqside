@@ -104,8 +104,8 @@ defmodule KiqsideHost.Access do
 
   defp contains?({network, prefix}, ip)
        when is_tuple(network) and is_tuple(ip) and tuple_size(network) == tuple_size(ip) do
-    <<left::bits-size(prefix), _::bits>> = packed(network)
-    <<right::bits-size(prefix), _::bits>> = packed(ip)
+    <<left::bits-size(^prefix), _::bits>> = packed(network)
+    <<right::bits-size(^prefix), _::bits>> = packed(ip)
     left == right
   end
 
