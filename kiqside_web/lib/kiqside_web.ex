@@ -295,7 +295,7 @@ defmodule Kiqside.Web do
 
   defp operation("scale", id, target) do
     case Integer.parse(if(is_binary(target), do: target, else: "")) do
-      {n, ""} when n in 0..100 -> Kiqside.scale(id, n)
+      {n, ""} when n in 0..100 -> Kiqside.Runtime.set_capacity(id, n)
       _ -> {:error, :invalid_target}
     end
   end
@@ -448,7 +448,7 @@ defmodule Kiqside.Web do
                 min="0"
                 max="100"
                 required
-              /><button>Scale locally</button>
+              /><button>Scale per node</button>
             </form>
             <form phx-submit="rate">
               <select name="queue">
