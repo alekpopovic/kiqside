@@ -24,7 +24,7 @@ if ARGV[2]~="schedule" then
     if type(j.retain_until)=="number" then ttl=math.max(ttl,math.ceil(j.retain_until/1000)-tonumber(now[1])+ttl) end
     redis.call("SET",KEYS[5]..j.id,ARGV[2],"EX",ttl)
     if ARGV[2]=="ack" and ARGV[3]~="" then redis.call("SET",prefix.."value:"..j.id,ARGV[3],"EX",ttl) end
-    if ARGV[2]=="ack" then redis.call("HDEL",prefix.."meta","cursor:"..j.id) end
+    if ARGV[2]=="ack" then redis.call("HDEL",prefix.."meta","cursor:"..j.id,"pause:"..j.id,"redrive:"..j.id) end
     release(prefix,j.id)
   end
 end
@@ -33,7 +33,10 @@ if ARGV[2]=='dead' then
   local index=prefix..'dead-index'
   for _,raw in ipairs(redis.call('LRANGE',KEYS[3],ARGV[6],-1)) do
     local valid,j=pcall(cjson.decode,raw)
-    if valid and type(j)=='table' and type(j.id)=='string' then redis.call('HDEL',index,j.id) end
+    if valid and type(j)=='table' and type(j.id)=='string' then
+      redis.call('HDEL',index,j.id)
+      redis.call('HDEL',prefix.."meta","cursor:"..j.id,"pause:"..j.id,"redrive:"..j.id)
+    end
   end
   redis.call('LTRIM',KEYS[3],0,ARGV[6]-1)
   if ok and type(job)=='table' and type(job.id)=='string' then redis.call('HSET',index,job.id,ARGV[3]) end

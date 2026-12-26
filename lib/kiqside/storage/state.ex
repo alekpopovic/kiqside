@@ -128,6 +128,8 @@ defmodule Kiqside.Storage.State do
     {{:ok, keys, :done}, s}
   end
 
+  defp step(s, {:delete, k}, _), do: {{:ok, 1}, update_in(s["meta"], &Map.delete(&1, k))}
+
   defp step(s, {:get, k}, _), do: {{:ok, s["meta"][k]}, s}
 
   defp step(s, {:put, k, old, v}, _) do
@@ -308,16 +310,22 @@ defmodule Kiqside.Storage.State do
     do: %{s | "ready" => Index.add(s["ready"], [row(j, Codec.encode!(j))])}
 
   defp finish(s, r, {:dead, raw}, now) do
-    dead = Enum.take([%{r | "raw" => raw} | s["dead"]], Config.get(:dead_limit, 10_000))
+    {dead, evicted} =
+      Enum.split([%{r | "raw" => raw} | s["dead"]], Config.get(:dead_limit, 10_000))
+
+    s = Enum.reduce(evicted, s, &forget(&2, &1["id"]))
     record(%{s | "dead" => dead}, r, "dead", nil, now)
   end
+
+  defp forget(s, id),
+    do: update_in(s["meta"], &Map.drop(&1, ["cursor:" <> id, "pause:" <> id, "redrive:" <> id]))
 
   defp record(s, r, status, value, now) do
     id = r["id"]
     retain = Jason.decode!(r["raw"])["retain_until"] || now
 
     ready = Index.release(s["ready"], id)
-    s = if status == "ack", do: update_in(s["meta"], &Map.delete(&1, "cursor:" <> id)), else: s
+    s = if status == "ack", do: forget(s, id), else: s
 
     put_in(%{s | "ready" => ready}, ["results", id], [
       status,

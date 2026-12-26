@@ -39,6 +39,22 @@ defmodule GroupTest do
     assert_receive {:job_progress, "lease", 51}
   end
 
+  test "controls coexist with legacy pauses and exceed the former shared limit" do
+    Kiqside.Tenant.bind("many_controls")
+    j = Job.new(Work, [])
+    Process.put(:kiqside_running, j)
+    Process.put(:kiqside_fence, 1)
+    alias Kiqside.Storage.Meta
+    {:ok, _} = Meta.update("paused_jobs", %{}, fn _ -> {:ok, %{j.id => true}} end)
+    assert {:snooze, 5} = Checkpoint.yield_at(1)
+    assert {:ok, _} = Checkpoint.resume(j.id)
+    assert :ok = Checkpoint.yield_at(2)
+    for i <- 1..1001, do: assert({:ok, true} = Checkpoint.pause("job#{i}"))
+    assert {:ok, _} = Checkpoint.resume("job1001")
+    assert {:ok, nil} = Meta.fetch("pause:job1001")
+    assert {:error, :invalid_id} = Checkpoint.pause("")
+  end
+
   test "ranked submissions share global bands across batches" do
     queues = Application.fetch_env!(:kiqside, :queues)
     Application.delete_env(:kiqside, :queues)

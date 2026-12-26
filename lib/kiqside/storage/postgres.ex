@@ -131,6 +131,9 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
       {:ok, keys, if(length(keys) == 50, do: List.last(keys), else: :done)}
     end
 
+    defp perform({:delete, k}),
+      do: {:ok, query("DELETE FROM kiqside_meta WHERE ns=$1 AND k=$2", [k]).num_rows}
+
     defp perform({:get, k}),
       do:
         {:ok,
@@ -511,7 +514,15 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
       update(id, "dead", bad, 0)
 
       query(
-        "DELETE FROM kiqside_jobs WHERE ns=$1 AND id IN (SELECT id FROM kiqside_jobs WHERE ns=$1 AND state='dead' ORDER BY pos DESC OFFSET $2)",
+        """
+        WITH evicted AS (
+          DELETE FROM kiqside_jobs WHERE ns=$1 AND id IN
+            (SELECT id FROM kiqside_jobs WHERE ns=$1 AND state='dead' ORDER BY pos DESC OFFSET $2)
+          RETURNING id
+        )
+        DELETE FROM kiqside_meta m USING evicted e WHERE m.ns=$1
+          AND m.k IN ('cursor:' || e.id, 'pause:' || e.id, 'redrive:' || e.id)
+        """,
         [Config.get(:dead_limit, 10_000)]
       )
 
@@ -520,7 +531,7 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
 
     defp finish(id, raw, outcome, _) do
       query(
-        "WITH removed AS (DELETE FROM kiqside_jobs WHERE ns=$1 AND id=$2) DELETE FROM kiqside_meta WHERE ns=$1 AND k='cursor:' || $2",
+        "WITH removed AS (DELETE FROM kiqside_jobs WHERE ns=$1 AND id=$2) DELETE FROM kiqside_meta WHERE ns=$1 AND k IN ('cursor:' || $2, 'pause:' || $2, 'redrive:' || $2)",
         [id]
       )
 

@@ -24,19 +24,39 @@ defmodule Kiqside.Checkpoint do
 
   def progress(_), do: {:error, :invalid_progress}
 
-  defp set_pause(id, paused) do
-    Meta.update("paused_jobs", %{}, fn jobs ->
-      next = if paused, do: Map.put(jobs, id, paused), else: Map.delete(jobs, id)
-      if map_size(next) <= 1000, do: {:ok, next}, else: {:error, :limit}
-    end)
+  defp set_pause(id, _) when byte_size(id) not in 1..128, do: {:error, :invalid_id}
+
+  defp set_pause(id, false) do
+    with {:ok, legacy} <- Meta.read("paused_jobs", %{}),
+         :ok <- clear_legacy(legacy, id) do
+      Meta.delete("pause:" <> id)
+    end
+  end
+
+  defp set_pause(id, value), do: Meta.update("pause:" <> id, nil, fn _ -> {:ok, value} end)
+
+  defp clear_legacy(jobs, id) when is_map_key(jobs, id) do
+    with {:ok, _} <- Meta.update("paused_jobs", %{}, &{:ok, Map.delete(&1, id)}), do: :ok
+  end
+
+  defp clear_legacy(_, _), do: :ok
+
+  defp control(id) do
+    with {:ok, raw} <- Meta.fetch_pair("pause:" <> id, "paused_jobs") do
+      case raw do
+        [nil, nil] -> {:ok, nil}
+        [nil, legacy] -> {:ok, Jason.decode!(legacy)[id]}
+        [value, _] -> Jason.decode(value)
+      end
+    end
   end
 
   @doc "Save progress. Propagate a snooze to relinquish the lease when a pause is requested."
   def yield_at(cursor) do
     with {:ok, job, _} <- context(),
          :ok <- save(cursor),
-         {:ok, paused} <- Meta.read("paused_jobs", %{}) do
-      case paused[job.id] do
+         {:ok, paused} <- control(job.id) do
+      case paused do
         "cancel" -> {:discard, :operator_cancelled}
         true -> {:snooze, 5}
         _ -> :ok

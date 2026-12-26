@@ -67,6 +67,14 @@ defmodule Kiqside.Storage.Meta do
     end
   end
 
+  @doc false
+  def delete(k) do
+    case Storage.backend() do
+      Storage.RedisBackend -> Adapter.command(["HDEL", Config.key("meta"), k])
+      backend -> backend.metadata({:delete, k})
+    end
+  end
+
   def fetch(k) do
     case Storage.backend() do
       Storage.RedisBackend -> Adapter.command(["HGET", Config.key("meta"), k])
