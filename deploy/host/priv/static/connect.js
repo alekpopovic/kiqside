@@ -87,11 +87,11 @@ function openCommands() {
       }
     }
     const history = links.find(link => link.href.endsWith('view=history'));
-    if (query && history) option(kiqsideLabel('Filter history · ') + query, () => {
+    const search = term => {
       const apply = () => {
         const field = document.querySelector('#ks[data-view=history] input[name=q]');
         if (!field) return;
-        field.value = query;
+        field.value = term;
         field.dispatchEvent(new Event('input', {bubbles:true}));
         field.focus();
       };
@@ -100,7 +100,13 @@ function openCommands() {
         window.addEventListener('phx:page-loading-stop', apply, {once:true});
         history.click();
       }
-    });
+    };
+    if(query && history){
+      option(kiqsideLabel('Filter history · ') + query,()=>search(query));
+      for(const key of ['id','worker','queue','workflow_id']){
+        option(key+' · '+query,()=>search(key+':'+query));
+      }
+    }
   }
   input.oninput = render;
   dialog.onkeydown = event => {
