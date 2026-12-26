@@ -244,3 +244,14 @@ For opt-in weekly rotation, copy the two kiqside-rotate@ units from deploy/syste
 ## Disk maintenance
 
 The optional kiqside-disk user timer checks the Docker filesystem hourly. Below 10% free space or 3 GiB it calls scripts/build-cache.py to remove unused private build records for older Kiqside releases, keeping the two newest builds. Images, volumes and backups are excluded. Persistent pressure fails the service and triggers a desktop warning when available. Check `journalctl --user -u kiqside-disk`. Adjust WorkingDirectory if the checkout is outside ~/kiqside.
+
+## Tenant quotas
+
+Configure the same tenant names and limits on every web and worker node. For example, add the following to the Compose environment file.
+
+```dotenv
+KIQSIDE_TENANTS=east,west
+KIQSIDE_TENANT_QUOTAS='{"east":{"outstanding":100,"concurrency":2},"west":{"concurrency":4}}'
+```
+
+Use positive integers. Omit a limit to leave that dimension unrestricted by tenant quota. Outstanding jobs include active, delayed and dependency-blocked work. Concurrency counts active leases. Select a tenant on Overview or Queues to inspect usage. Configure tenant access separately with KIQSIDE_SCOPES. In Helm, set the tenants list and the tenantQuotas map to the same values.

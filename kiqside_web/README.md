@@ -53,3 +53,7 @@ Follow `?view=queues&queue=default` to inspect a queue or `?view=analytics&queue
 Press Ctrl+K or Command+K for page shortcuts and history filters. Settings stores visible metrics and the leading metric per account and tenant on the current browser. Add the dashboard to the home screen using the web manifest. An online connection is required.
 
 Export a version 1 workflow definition from the editor. Convert between JSON and YAML with `python3 scripts/workflow.py yaml < flow.json > flow.yaml` or `python3 scripts/workflow.py json < flow.yaml > flow.json` from the repository root with PyYAML installed. Review arguments before saving or sharing files. The editor validates worker names against the host allowlist.
+
+## Dashboard languages
+
+Choose English, Srpski or Hrvatski in Settings. The LiveView renders localized navigation, controls, chart labels, confirmations and accessible names. The browser remembers the selection. Queue names, IDs, event payloads and submitted action values stay unchanged. The host sign-in page and some runtime messages remain in English.

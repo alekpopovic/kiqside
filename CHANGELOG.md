@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.0.0-rc.4
+
+* Measure ready queue wait from the due time and reset it on replay. Report outstanding tenant work, quota usage and stalled queues.
+* Show live workflow dependencies and add bounded undo and redo. Distinguish missing and partial activity from observed zeroes.
+* Translate dashboard controls, charts and confirmations into Serbian and Croatian. Add optional managed passkeys and scheduled key rotation.
+* Link workflow operations to OpenTelemetry spans. Add Python, Go and TypeScript clients, a searchable plugin catalog and versioned guides.
+* Exercise abrupt worker loss and snapshot recovery across independent runners. Prepare checksummed release bundles and validate stable evidence before packaging.
+
 ## 8.0.0-rc.3
 
 * Group bulk Redis writes and accelerate dead queue paging on Redis and PostgreSQL. Enforce a four-command budget for the 15,000-job burst.
