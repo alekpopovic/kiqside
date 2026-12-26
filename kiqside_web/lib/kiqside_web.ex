@@ -177,7 +177,7 @@ defmodule Kiqside.Web do
 
   def handle_event("move", %{"job_id" => id, "queue" => q, "position" => pos}, socket)
       when is_binary(id) and is_binary(q) and pos in ["front", "back"],
-      do: mutate(socket, "move", [id], {q, pos})
+      do: mutate(socket, "move", id |> String.split() |> Enum.uniq() |> Enum.take(100), {q, pos})
 
   def handle_event("rate", %{"queue" => q, "target" => target}, socket) when is_binary(q),
     do: mutate(socket, "rate", [q], target)
@@ -399,7 +399,7 @@ defmodule Kiqside.Web do
               </tr>
             </thead>
             <tbody>
-              <tr :for={q <- @stats.queues}>
+              <tr :for={q <- @stats.queues} data-drop-queue={q.name}>
                 <td>{q.name}</td>
                 <td>{if q.paused, do: "Paused", else: "Open"}</td>
                 <td>{q.size}</td>
@@ -427,8 +427,8 @@ defmodule Kiqside.Web do
               </select>
               <button>Apply</button>
             </form>
-            <form phx-submit="move">
-              <input name="job_id" placeholder="Ready job ID" required />
+            <form id="transfer" phx-submit="move">
+              <input name="job_id" placeholder="Ready job IDs" required />
               <select name="queue" aria-label="Target queue">
                 <option :for={q <- Kiqside.Config.queues()}>{q}</option>
               </select>
@@ -437,6 +437,9 @@ defmodule Kiqside.Web do
                 <option>back</option>
               </select>
               <button>Move job</button>
+              <span :if={@admin} draggable="true" id="priority-handle">
+                Drag IDs to a queue above to move to front
+              </span>
             </form>
             <form phx-submit="scale">
               <input name="queue" placeholder="Dedicated queue" required /><input
