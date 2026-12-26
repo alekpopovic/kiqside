@@ -54,7 +54,10 @@ defmodule KiqsideHost.OIDC do
          %{revision: rev} <- identity(name) do
       conn
       |> configure_session(renew: true)
-      |> put_session("identity", KiqsideHost.Accounts.issue([name, rev, now + 28800]))
+      |> put_session(
+        "identity",
+        KiqsideHost.Accounts.issue([name, rev, now + KiqsideHost.Access.session_seconds()])
+      )
       |> redirect(to: "/")
     else
       _ -> send_resp(conn, 403, "Sign-in denied")

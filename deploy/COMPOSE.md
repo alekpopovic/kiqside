@@ -200,3 +200,9 @@ All users retain the default namespace view. A queues list limits mutations and 
 The supplied user timer stores snapshots in `~/.local/share/kiqside/daily` by default. It retains seven verified snapshots and skips a new run with an error below 3 GiB free. Keep a separate encrypted off-host copy for disaster recovery.
 
 For persistent MFA in the local stack, run `bash scripts/local-mfa.sh` once before `docker compose up -d --wait`. The optional ignored file `.kiqside.local.env` holds the web encryption key. Keep a private copy with your backup keys. Production continues to require an externally provided SECRET_KEY_BASE.
+
+### Session and network controls
+
+Set `KIQSIDE_SESSION_SECONDS` to 300–86400 seconds for new password and OIDC sessions. The default is eight hours. `KIQSIDE_ALLOWED_IPS` accepts exact comma-separated IPv4 and IPv6 peer addresses. Leave it empty to allow all peers. Only /health bypasses the list. Include monitoring peers and enforce client restrictions on a trusted reverse proxy because the application sees the direct connection and ignores forwarded headers.
+
+For a managed account, store the output of `openssl rand -hex 16` in a password manager and enter it in the optional recovery field during MFA enrollment. Sign in with the normal password and that single-use code if the authenticator is unavailable. Enrolling again replaces the code. Leaving the field empty clears it. Static administrator credentials are managed through the environment.

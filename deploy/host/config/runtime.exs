@@ -2,7 +2,16 @@ import Config
 secret = System.get_env("SECRET_KEY_BASE") || Base.encode64(:crypto.strong_rand_bytes(64))
 role = System.get_env("KIQSIDE_ROLE", "both")
 true = role in ~w(worker web both)
-config :kiqside_host, role: role
+seconds = String.to_integer(System.get_env("KIQSIDE_SESSION_SECONDS", "28800"))
+true = seconds in 300..86400
+
+ips =
+  for ip <- String.split(System.get_env("KIQSIDE_ALLOWED_IPS", ""), ",", trim: true) do
+    {:ok, address} = :inet.parse_strict_address(String.to_charlist(String.trim(ip)))
+    address
+  end
+
+config :kiqside_host, role: role, session_seconds: seconds, allowed_ips: ips
 tenants = String.split(System.get_env("KIQSIDE_TENANTS", ""), ",", trim: true)
 config :kiqside, tenants: tenants
 

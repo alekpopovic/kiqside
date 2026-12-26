@@ -68,6 +68,10 @@ defmodule Kiqside.Web.Admin do
           aria-label="Verification code"
           required
         />
+        <label>
+          Optional single-use recovery code. Save 32 random hex digits in your password manager.
+          <input type="password" name="recovery_code" autocomplete="off" pattern="[0-9A-Fa-f]{32}" />
+        </label>
         <button>Verify and save</button>
       </form>
     </section>

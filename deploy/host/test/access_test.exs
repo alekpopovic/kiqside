@@ -98,3 +98,16 @@ defmodule OIDCRequestTest do
     refute Access.allowed?(scoped,"retry",nil)
   end
 end
+
+defmodule PeerTest do
+  use ExUnit.Case
+  alias KiqsideHost.Access
+  test "only trusted direct peers can reach the login endpoint" do
+    Application.put_env(:kiqside_host,:allowed_ips,[{10,0,0,1}])
+    on_exit(fn -> Application.delete_env(:kiqside_host,:allowed_ips) end)
+    conn = Plug.Test.conn(:get, "/login") |> Plug.Conn.put_req_header("x-forwarded-for","10.0.0.1")
+    assert Access.restrict(conn, []).status == 403
+    refute Access.restrict(%{conn | remote_ip: {10,0,0,1}}, []).halted
+    refute Access.restrict(Plug.Test.conn(:get, "/health"), []).halted
+  end
+end

@@ -199,8 +199,13 @@ end
 defmodule KiqsideHost.Endpoint do
   use Phoenix.Endpoint, otp_app: :kiqside_host
   @session [store: :cookie, key: "_kiqside", signing_salt: "kiqside-session", same_site: "Lax"]
-  socket("/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session]])
+  socket("/live", Phoenix.LiveView.Socket,
+    websocket: [connect_info: [:peer_data, session: @session]]
+  )
+
   plug(:restrict_worker)
+  plug(:restrict_ip)
+  defp restrict_ip(conn, opts), do: KiqsideHost.Access.restrict(conn, opts)
 
   defp restrict_worker(conn, _) do
     if Application.get_env(:kiqside_host, :role) == "worker" and

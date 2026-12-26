@@ -8,6 +8,7 @@ defmodule KiqsideHost.Accounts do
           "CREATE TABLE IF NOT EXISTS kiqside_keys(name text primary key,role text not null,digest bytea not null unique)",
           "ALTER TABLE kiqside_keys ADD COLUMN IF NOT EXISTS expires timestamptz",
           "ALTER TABLE kiqside_accounts ADD COLUMN IF NOT EXISTS factor text",
+          "ALTER TABLE kiqside_accounts ADD COLUMN IF NOT EXISTS recovery bytea",
           "CREATE TABLE IF NOT EXISTS kiqside_limits(bucket text,minute bigint,n integer,primary key(bucket,minute))"
         ],
         do: Repo.query!(sql)
@@ -62,6 +63,13 @@ defmodule KiqsideHost.Accounts do
     end
   end
 
+  def recover(name, code) when is_binary(code) and byte_size(code) == 32 do
+    Repo.query!(
+      "UPDATE kiqside_accounts SET recovery=NULL WHERE name=$1 AND factor IS NOT NULL AND recovery=$2",
+      [name, :crypto.hash(:sha256, code)]
+    ).num_rows == 1
+  end
+
   defp random, do: Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
 
   def issue([name, revision, expires]) do
@@ -113,18 +121,26 @@ defmodule KiqsideHost.Accounts do
 
   def change(_), do: "Invalid request"
 
-  defp apply_change("factor", name, %{"secret" => encoded, "code" => code})
+  defp apply_change("factor", name, %{"secret" => encoded, "code" => code} = params)
        when is_binary(encoded) and byte_size(encoded) == 32 and is_binary(code) do
     with key when is_binary(key) and byte_size(key) >= 64 <- System.get_env("SECRET_KEY_BASE"),
          {:ok, secret} <- Base.decode32(encoded, padding: false),
          true <- NimbleTOTP.valid?(secret, code),
+         backup = params["recovery_code"] || "",
+         true <-
+           is_binary(backup) and (backup == "" or Regex.match?(~r/\A[0-9a-fA-F]{32}\z/, backup)),
+         digest = if(backup != "", do: :crypto.hash(:sha256, backup)),
          factor = Phoenix.Token.encrypt(key, "ks-mfa:" <> name, secret),
          %{num_rows: 1} <-
-           Repo.query!("UPDATE kiqside_accounts SET factor=$1, revision=$2 WHERE name=$3", [
-             factor,
-             random(),
-             name
-           ]) do
+           Repo.query!(
+             "UPDATE kiqside_accounts SET factor=$1, revision=$2, recovery=$4 WHERE name=$3",
+             [
+               factor,
+               random(),
+               name,
+               digest
+             ]
+           ) do
       Repo.query!("DELETE FROM kiqside_sessions WHERE name=$1", [name])
       "MFA enabled"
     else

@@ -91,17 +91,38 @@ defmodule KiqsideHost.Access do
     end
   end
 
-  def authenticate(name, password, code) do
+  def session_seconds, do: Application.get_env(:kiqside_host, :session_seconds, 28_800)
+
+  def allowed_ip?(ip) do
+    allowed = Application.get_env(:kiqside_host, :allowed_ips, [])
+    allowed == [] or ip in allowed
+  end
+
+  def restrict(conn, _) do
+    if conn.request_path == "/health" or allowed_ip?(conn.remote_ip),
+      do: conn,
+      else: conn |> send_resp(403, "Forbidden") |> halt()
+  end
+
+  def authenticate(name, password, code) when is_binary(name) and is_binary(password) do
     with %{password: pass, totp: secret, revision: rev} <- user(name),
          true <- matches?(pass, password),
          true <- verify(name, secret, code) do
-      [name, rev, System.system_time(:second) + 28800]
+      [name, rev, System.system_time(:second) + session_seconds()]
     else
       _ -> nil
     end
   end
 
+  def authenticate(_, _, _), do: nil
+
   defp verify(_, nil, _), do: true
+
+  defp verify(name, _, code) when is_binary(code) and byte_size(code) == 32 do
+    not Map.has_key?(users(), name) and KiqsideHost.Accounts.recover(name, code)
+  end
+
+  defp verify(_, _, code) when not is_binary(code), do: false
 
   defp verify(name, secret, code) do
     now = System.system_time(:second)
@@ -127,7 +148,9 @@ defmodule KiqsideHost.Access do
   def live_session(conn), do: %{"identity" => conn.assigns.identity}
 
   def on_mount(:default, _, session, socket) do
-    case resolve(session["identity"]) do
+    peer = Phoenix.LiveView.get_connect_info(socket, :peer_data)
+
+    case allowed_ip?(peer && peer.address) && resolve(session["identity"]) do
       {name, role} ->
         socket =
           Phoenix.Component.assign(socket, audit_actor: name, role: role, logout_form: "logout")
@@ -218,7 +241,7 @@ defmodule KiqsideHost.Login do
     <input type="hidden" name="_csrf_token" value="#{token}">
     <label>Username<input name="username" autocomplete="username" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-    <label>Verification code (if enabled)<input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
+    <label>Verification or recovery code (if enabled)<input name="code" type="password" autocomplete="one-time-code"></label>
     <button>Sign in</button></form>#{if KiqsideHost.OIDC.settings(), do: ~s(<a href="/auth/oidc">Single sign-on</a>), else: ""}</main></html>
     """)
   end
