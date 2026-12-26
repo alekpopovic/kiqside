@@ -10,7 +10,7 @@ const {pathToFileURL} = require("node:url");
     for(const width of [360,1280]) {
       await page.setViewportSize({width,height:900});
       for (const file of ["index","demo","guide"]) {
-        await page.goto(pathToFileURL("docs/"+file+".html").href);
+        await page.goto(pathToFileURL(require("node:path").resolve(__dirname, "../../docs", file+".html")).href);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && [...document.images].every(img=>img.naturalWidth)),file);
       }
       for (const metric of ["commands","throughput","wait","cpu"]) {
