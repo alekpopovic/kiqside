@@ -14,7 +14,7 @@ defmodule EdgeCasesTest do
     Testing
   }
 
-  alias Kiqside.Storage.{Adapter, External, Meta, Redis, RedisBackend, Signals}
+  alias Kiqside.Storage.{Adapter, External, Listener, Meta, Redis, RedisBackend, Signals}
 
   defmodule Work do
     use Kiqside.Worker
@@ -131,7 +131,7 @@ defmodule EdgeCasesTest do
     assert {:noreply, nil, 60_000} = Archiver.handle_info(:timeout, nil)
 
     assert {:noreply, [repo: MissingRepo], 1000} =
-             Kiqside.Storage.Listener.handle_info(:timeout, repo: MissingRepo)
+             Listener.handle_info(:timeout, repo: MissingRepo)
   end
 
   test "retry and deadline errors are classified" do

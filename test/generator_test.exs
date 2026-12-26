@@ -1,12 +1,12 @@
 defmodule GeneratorTest do
   use ExUnit.Case
-  alias Mix.Tasks.Kiqside.Gen.Worker
+  alias Mix.Tasks.Kiqside.{Ci, Gen.Worker, Import}
 
   test "invalid task arguments fail without starting checks or writing files" do
     assert_raise Mix.Error, fn -> Worker.run([]) end
     assert_raise Mix.Error, fn -> Kiqside.CLI.run("gen.workflow", ["../unsafe"]) end
-    assert_raise Mix.Error, fn -> Mix.Tasks.Kiqside.Ci.run(["--unknown"]) end
-    assert_raise Mix.Error, fn -> Mix.Tasks.Kiqside.Import.run([]) end
+    assert_raise Mix.Error, fn -> Ci.run(["--unknown"]) end
+    assert_raise Mix.Error, fn -> Import.run([]) end
   end
 
   @tag :tmp_dir
