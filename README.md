@@ -1,10 +1,23 @@
 # Kiqside
+
+![Kiqside — Background jobs for Elixir](https://raw.githubusercontent.com/alekpopovic/kiqside/main/branding/social.png)
+
+[Quickstart](#installation) · [Deployment](https://github.com/alekpopovic/kiqside/blob/main/deploy/COMPOSE.md) · [Dashboard](https://github.com/alekpopovic/kiqside/tree/main/kiqside_web) · [Brand kit (ZIP)](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/kiqside-brand.zip)
+
 Start the [complete local stack](https://github.com/alekpopovic/kiqside/blob/main/deploy/COMPOSE.md) with `docker compose up -d --build --wait` and open http://localhost:4000/login. Local defaults are `admin` and `local-example-only`. Change both dashboard passwords before deployment.
 
 Kiqside executes background jobs on Elixir 1.18+ with Redis 7 or 8, ETS or PostgreSQL.
 Read the [version 6 upgrade guide](UPGRADING.md) and [operations guide](OPERATIONS.md) before upgrading.
 It uses supervised tasks, leased reservations and JSON payloads. Design workers
 for **at-least-once execution**. An interrupted acknowledgement can cause a replay.
+
+## Live dashboard
+
+Monitor jobs, manage queue capacity and build workflows from six bookmarkable
+LiveView pages. The Tailwind interface supports light, dark and system themes.
+The preview uses sample data.
+
+![Kiqside dashboard showing queue depth, execution times and outcomes](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/dashboard.png)
 
 ## Installation
 
