@@ -14,7 +14,7 @@ defmodule Kiqside.Runtime do
   def handle_info(:timeout, state) do
     with {:ok, data} <- Meta.read("controls", %{}) do
       cache(data)
-      apply_capacity(data)
+      unless Config.get(:storage_only, false), do: apply_capacity(data)
     end
 
     {:noreply, state, 2000}

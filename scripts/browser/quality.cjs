@@ -30,6 +30,17 @@ const path=require('node:path');
     await link.click();
     await page.locator('nav a[href$="view=' + view + '"][aria-current]').waitFor();
   };
+  if (process.env.KIQSIDE_TENANTS === 'east,west' && process.env.KIQSIDE_TENANT_QUOTAS) {
+    await navigate('overview');
+    await page.selectOption('select[name=tenant]', 'east');
+    await page.getByRole('heading', {name:'Tenant usage'}).waitFor();
+    const quota = JSON.parse(process.env.KIQSIDE_TENANT_QUOTAS).east;
+    assert.deepEqual(await page.locator('meter').evaluateAll(all => all.map(m => m.max)),
+      [quota.outstanding, quota.concurrency]);
+    await page.selectOption('select[name=tenant]', '');
+    await page.locator('#ks:not([data-tenant])').waitFor();
+    assert.equal(await page.locator('meter').count(), 0);
+  }
   await navigate('queues');
   await page.locator('[data-drop-queue] a').first().click();
   await page.locator('#queue-detail a').last().click();

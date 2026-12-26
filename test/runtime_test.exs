@@ -2,6 +2,14 @@ defmodule RuntimeTest do
   use ExUnit.Case
   alias Kiqside.{Config, Runtime}
 
+  test "storage-only web nodes cache tenant controls without managing processors" do
+    Application.put_env(:kiqside, :storage_only, true)
+    on_exit(fn -> Application.delete_env(:kiqside, :storage_only) end)
+    Kiqside.Tenant.bind("east")
+    assert {:noreply, nil, 2000} = Runtime.handle_info(:timeout, nil)
+    refute Process.get(:applied)
+  end
+
   test "dynamic queue names and capacity stay tenant scoped" do
     Kiqside.Tenant.bind("dynamic")
     assert {:error, :invalid_queue} = Runtime.create_queue("none", 0)

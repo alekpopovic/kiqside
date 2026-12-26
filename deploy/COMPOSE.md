@@ -252,6 +252,7 @@ Configure the same tenant names and limits on every web and worker node. For exa
 ```dotenv
 KIQSIDE_TENANTS=east,west
 KIQSIDE_TENANT_QUOTAS='{"east":{"outstanding":100,"concurrency":2},"west":{"concurrency":4}}'
+KIQSIDE_SCOPES='{"admin":{"tenants":["east","west"]}}'
 ```
 
 Use positive integers. Omit a limit to leave that dimension unrestricted by tenant quota. Outstanding jobs include active, delayed and dependency-blocked work. Concurrency counts active leases. Select a tenant on Overview or Queues to inspect usage. Configure tenant access separately with KIQSIDE_SCOPES. In Helm, set the tenants list and the tenantQuotas map to the same values.

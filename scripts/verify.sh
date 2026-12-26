@@ -40,9 +40,13 @@ fi
 bash scripts/phoenix-install.sh
 bash scripts/build-release.sh
 export KIQSIDE_IMAGE=kiqside-host:$(sed -n 's/^ *version: "\([^"]*\)",$/\1/p' mix.exs)
+export KIQSIDE_TENANTS=east,west KIQSIDE_TENANT_QUOTAS='{"east":{"outstanding":100,"concurrency":2}}'
 docker compose up --no-build --wait --wait-timeout 120 -d
 bash scripts/compose-smoke.sh
 bash scripts/restart-stack.sh
+# Scope the dashboard only after the API write checks using the unscoped admin.
+export KIQSIDE_SCOPES='{"admin":{"tenants":["east","west"]}}'
+docker compose up --no-build --no-deps --wait --wait-timeout 120 -d web
 (
   cd scripts/browser
   npm ci --ignore-scripts --no-audit
