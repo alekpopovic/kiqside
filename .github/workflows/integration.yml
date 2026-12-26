@@ -16,7 +16,7 @@ jobs:
       KIQ_TEST_PG: postgres://postgres:local_test@127.0.0.1:5432/postgres
       REDIS_URL: redis://127.0.0.1:16481
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
         with:
           elixir-version: '1.19'
