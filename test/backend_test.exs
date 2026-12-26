@@ -153,7 +153,7 @@ defmodule BackendTest do
       assert {:ok, claims} = Postgres.reserve_many(["default"], 10)
       assert Enum.map(claims, &List.last/1) == Enum.map(rows, &elem(&1, 1))
       acks = Enum.map(claims, fn [token, _] -> {token, 0} end)
-      assert {:ok, [1, 1, 1]} = Postgres.ack_many(acks)
+      assert {:ok, [1, 1, 1, 0]} = Postgres.ack_many(acks ++ [hd(acks)])
       assert {:ok, [0, 0, 0]} = Postgres.ack_many(acks)
     end
   end

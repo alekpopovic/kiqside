@@ -192,7 +192,23 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
       {:ok, 1}
     end
 
-    defp perform({:reserve_many, queues, n}) do
+    defp perform({:reserve_many, [q] = queues, n}) do
+      if Kiqside.Admission.concurrency() == 0 and elem(Config.rate(q), 0) == 0 and
+           Config.queue_option(q, :global_limit, 0) == 0 do
+        query("SELECT pg_advisory_xact_lock_shared(hashtext($1),-173)")
+        {:ok, value} = perform({:get, "controls"})
+
+        if Jason.decode!(value || "{}")["suspended"] || paused?(q),
+          do: {:ok, []},
+          else: claim_batch(q, n)
+      else
+        perform({:serial, queues, n})
+      end
+    end
+
+    defp perform({:reserve_many, queues, n}), do: perform({:serial, queues, n})
+
+    defp perform({:serial, queues, n}) do
       claims =
         Enum.reduce_while(1..n, [], fn _, acc ->
           case perform({:reserve, queues}) do
@@ -204,13 +220,37 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
       {:ok, Enum.reverse(claims)}
     end
 
-    defp perform({:ack_many, rows}) do
-      counts =
-        Enum.map(rows, fn {token, us} ->
-          {:ok, n} = perform({:finish, token, :ok, us})
-          n
+    defp perform({:ack_many, batch}) do
+      tokens = Enum.map(batch, &elem(&1, 0))
+
+      locked =
+        rows(
+          "SELECT lease,id,raw,expires FROM kiqside_jobs WHERE ns=$1 AND lease=ANY($2) ORDER BY id FOR UPDATE",
+          [tokens]
+        )
+
+      time = now()
+
+      valid =
+        for [lease, id, raw, expires] <- locked, expires > time, into: %{}, do: {lease, {id, raw}}
+
+      {counts, _} =
+        Enum.map_reduce(batch, valid, fn {lease, _}, left ->
+          {if(Map.has_key?(left, lease), do: 1, else: 0), Map.delete(left, lease)}
         end)
 
+      successes =
+        for {{lease, us}, 1} <- Enum.zip(batch, counts) do
+          {id, raw} = Map.fetch!(valid, lease)
+
+          ttl =
+            max(time, Jason.decode!(raw)["retain_until"] || 0) +
+              Config.get(:result_ttl, 86_400) * 1000
+
+          {id, ttl, Kiqside.History.event(raw, :ok, us)}
+        end
+
+      if successes != [], do: commit_acks(successes)
       {:ok, counts}
     end
 
@@ -394,6 +434,65 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
 
       if r.num_rows > 0, do: notify()
       {:ok, r.num_rows}
+    end
+
+    defp claim_batch(queue, n) do
+      salt = Base.url_encode64(:crypto.strong_rand_bytes(16))
+
+      claims =
+        rows(
+          """
+          WITH picked AS (
+            SELECT id,pos FROM kiqside_jobs WHERE ns=$1 AND queue=$2 AND state='ready'
+            ORDER BY pos LIMIT $3 FOR UPDATE SKIP LOCKED
+          ), claimed AS (
+            UPDATE kiqside_jobs j SET state='active',lease=nextval('kiqside_order')::text || ':' || $4::text,
+            expires=floor(extract(epoch FROM clock_timestamp())*1000)::bigint+15000
+            FROM picked p WHERE j.ns=$1 AND j.id=p.id RETURNING j.pos,j.lease,j.raw
+          ) SELECT lease,raw FROM claimed ORDER BY pos
+          """,
+          [queue, n, salt]
+        )
+
+      {:ok, claims}
+    end
+
+    defp commit_acks(successes) do
+      ids = Enum.map(successes, &elem(&1, 0))
+      keys = for id <- ids, prefix <- ~w(cursor: pause: redrive:), do: prefix <> id
+      query("DELETE FROM kiqside_jobs WHERE ns=$1 AND id=ANY($2)", [ids])
+      query("DELETE FROM kiqside_meta WHERE ns=$1 AND k=ANY($2)", [keys])
+
+      query(
+        "INSERT INTO kiqside_results(ns,id,status,expires) SELECT $1,id,'ack',ttl FROM unnest($2::text[],$3::bigint[]) AS x(id,ttl)",
+        [ids, Enum.map(successes, &elem(&1, 1))]
+      )
+
+      query(
+        """
+        UPDATE kiqside_jobs j SET waiting=x.rest,state=CASE WHEN cardinality(x.rest)=0 THEN 'ready' ELSE 'waiting' END
+        FROM (SELECT id,ARRAY(SELECT w FROM unnest(waiting) w WHERE NOT w=ANY($2::text[])) AS rest
+          FROM kiqside_jobs WHERE ns=$1 AND waiting && $2::text[] AND state='waiting' ORDER BY id FOR UPDATE) x
+        WHERE j.ns=$1 AND j.id=x.id
+        """,
+        [ids]
+      )
+
+      query("INSERT INTO kiqside_events(ns,entry) SELECT $1,e FROM unnest($2::jsonb[]) AS e", [
+        Enum.map(successes, &elem(&1, 2))
+      ])
+
+      query(
+        "INSERT INTO kiqside_counts(ns,status,n) VALUES($1,'ack',$2) ON CONFLICT(ns,status) DO UPDATE SET n=kiqside_counts.n+excluded.n",
+        [length(ids)]
+      )
+
+      query(
+        "DELETE FROM kiqside_events WHERE ns=$1 AND pos <= (SELECT pos FROM kiqside_events WHERE ns=$1 ORDER BY pos DESC OFFSET $2 LIMIT 1)",
+        [Config.get(:history_limit, 1000)]
+      )
+
+      notify()
     end
 
     defp admit(_, 0), do: :ok
