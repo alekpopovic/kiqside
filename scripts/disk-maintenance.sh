@@ -3,6 +3,10 @@
 set -euo pipefail
 root=$(docker info --format '{{.DockerRootDir}}')
 read -r available total < <(df -B1 --output=avail,size "$root" | tail -1)
+if python3 scripts/disk-forecast.py "$available"; then :; elif [[ $? == 2 ]]; then
+  echo "Less than a week of projected free space" >&2
+  if command -v notify-send >/dev/null; then notify-send Kiqside "Disk may fill within one week" || true; fi
+fi
 if ((available * 10 < total || available < 3221225472)); then
   python3 scripts/build-cache.py --apply
   read -r available total < <(df -B1 --output=avail,size "$root" | tail -1)
