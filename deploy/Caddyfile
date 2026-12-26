@@ -1,0 +1,12 @@
+{
+	auto_https disable_redirects
+}
+
+{$KIQSIDE_DOMAIN:localhost} {
+	@private path /health /metrics
+	respond @private 404
+	reverse_proxy web:4000 {
+		header_down +Strict-Transport-Security "max-age=86400"
+		header_down Set-Cookie "^(.+)$" "$1; Secure"
+	}
+}

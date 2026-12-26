@@ -1,0 +1,20 @@
+services:
+  web:
+    environment:
+      ALLOWED_ORIGINS: https://${KIQSIDE_DOMAIN:-localhost}:${HTTPS_PORT:-8443}
+  caddy:
+    image: caddy:2-alpine
+    profiles: [tls]
+    restart: unless-stopped
+    environment:
+      KIQSIDE_DOMAIN: ${KIQSIDE_DOMAIN:-localhost}
+    ports: ["${HTTPS_BIND:-127.0.0.1}:${HTTPS_PORT:-8443}:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web: {condition: service_healthy}
+volumes:
+  caddy-data:
+  caddy-config:
