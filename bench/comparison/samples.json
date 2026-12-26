@@ -1,0 +1,98 @@
+[
+  {
+    "workers": "32",
+    "batch_size": "32",
+    "jobs": 5000,
+    "rate": 0,
+    "queue_latency_us": {
+      "50": 717749,
+      "95": 1218736,
+      "99": 1325478
+    },
+    "beam_bytes": 84132456,
+    "redis_bytes": 3181352.0,
+    "redis_commands_per_job": 5.9688,
+    "redis_cpu_percent": 46.17163241526114,
+    "enqueue_ms": 202.271,
+    "total_ms": 1536.19,
+    "jobs_per_second": 3255,
+    "engine": "Kiqside",
+    "p95_us": 1218736
+  },
+  {
+    "engine": "Sidekiq",
+    "jobs": 5000,
+    "jobs_per_second": 4087,
+    "p95_us": 889195
+  },
+  {
+    "engine": "Oban",
+    "jobs": 5000,
+    "jobs_per_second": 2473,
+    "p95_us": 1292469
+  },
+  {
+    "workers": "32",
+    "batch_size": "32",
+    "jobs": 5000,
+    "rate": 0,
+    "queue_latency_us": {
+      "50": 579150,
+      "95": 896226,
+      "99": 918849
+    },
+    "beam_bytes": 83823744,
+    "redis_bytes": 3203464.0,
+    "redis_commands_per_job": 5.7554,
+    "redis_cpu_percent": 55.64377983148419,
+    "enqueue_ms": 225.793,
+    "total_ms": 1120.251,
+    "jobs_per_second": 4463,
+    "engine": "Kiqside",
+    "p95_us": 896226
+  },
+  {
+    "engine": "Sidekiq",
+    "jobs": 5000,
+    "jobs_per_second": 6224,
+    "p95_us": 626849
+  },
+  {
+    "engine": "Oban",
+    "jobs": 5000,
+    "jobs_per_second": 2399,
+    "p95_us": 1434684
+  },
+  {
+    "workers": "32",
+    "batch_size": "32",
+    "jobs": 5000,
+    "rate": 0,
+    "queue_latency_us": {
+      "50": 360352,
+      "95": 600694,
+      "99": 624466
+    },
+    "beam_bytes": 82985464,
+    "redis_bytes": 3091704.0,
+    "redis_commands_per_job": 5.7138,
+    "redis_cpu_percent": 55.17170642858729,
+    "enqueue_ms": 150.345,
+    "total_ms": 765.347,
+    "jobs_per_second": 6533,
+    "engine": "Kiqside",
+    "p95_us": 600694
+  },
+  {
+    "engine": "Sidekiq",
+    "jobs": 5000,
+    "jobs_per_second": 8043,
+    "p95_us": 483439
+  },
+  {
+    "engine": "Oban",
+    "jobs": 5000,
+    "jobs_per_second": 2183,
+    "p95_us": 1494419
+  }
+]

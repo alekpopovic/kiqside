@@ -114,3 +114,17 @@ A separate paced run with 5,000 jobs, 32 processors, batch size 32 and
 500 submissions/s delivered 499 jobs/s, P95 5,274 µs and P99 9,056 µs.
 These results do not demonstrate 10,000 jobs/s or paced P95 under 5 ms.
 Repeat on a dedicated host with the final build and representative work.
+
+## Same-host comparison
+
+Three sequential runs on a shared Intel i5-8265U used disposable Docker stores, 5,000 jobs per engine, 32 workers and producer chunks of 250. Elixir 1.19.5 used three BEAM schedulers. Each worker returned an ID and a monotonic queue wait to its own process. These are medians across runs of [the comparison scripts](bench/comparison) with [individual samples](bench/comparison/samples.json).
+
+| Engine | Store | Jobs/s | P95 wait |
+|---|---|---:|---:|
+| Kiqside | Redis 8 | 4,463 | 896.226 ms |
+| Sidekiq | Redis 8 | 6,224 | 626.849 ms |
+| Oban | PostgreSQL 17 | 2,399 | 1,434.684 ms |
+
+Treat this as a local smoke comparison. Kiqside waits for a drained queue, Oban for committed completions and Sidekiq for the last worker callback. Kiqside uses concurrent bulk producers. The other scripts submit chunks sequentially. The engines have different delivery, persistence and polling costs. These results cannot establish a general ranking.
+
+Run `bash bench/comparison/run.sh` after installing project test dependencies, Docker, Ruby with Sidekiq 7.3.10 and GNU timeout. The standalone Elixir script installs Oban 2.21.1 without changing project dependencies. The runner creates fresh PostgreSQL and Redis containers and removes them on exit.
