@@ -133,7 +133,7 @@ defmodule Kiqside.Web do
     cron = if view in ~w(nodes cron), do: Kiqside.Runtime.entries(), else: []
 
     history =
-      if view in ~w(overview history analytics failed logs jobs alerts),
+      if view in ~w(overview history analytics failed logs jobs alerts queues),
         do: Feed.fetch(:history, fn -> value(Kiqside.History.list(1000), []) end),
         else: []
 
@@ -163,7 +163,7 @@ defmodule Kiqside.Web do
       inventory: inventory,
       controls:
         Enum.filter(
-          ~w(create_queue scale rate drain restart retry cancel move pause resume cron_write cron_on cron_off outbox_retry audit),
+          ~w(create_queue scale rate drain restart retry cancel stop_job move pause resume cron_write cron_on cron_off outbox_retry audit),
           &allowed?(socket, &1, socket.assigns.tenant)
         ),
       editor: allowed?(socket, "workflow", socket.assigns.tenant) and Editor.workers() != [],
@@ -180,7 +180,7 @@ defmodule Kiqside.Web do
       tenants: Enum.filter(Kiqside.Config.get(:tenants, []), &allowed?(socket, "tenant", &1)),
       admin:
         Enum.any?(
-          ~w(pause resume retry cancel scale move rate cron_on cron_off drain restart outbox_retry),
+          ~w(pause resume retry cancel stop_job scale move rate cron_on cron_off drain restart outbox_retry),
           &allowed?(socket, &1, socket.assigns.tenant)
         )
     )
@@ -357,7 +357,7 @@ defmodule Kiqside.Web do
     do: mutate(socket, "scale", [q], target)
 
   def handle_event(action, %{"id" => id} = params, socket)
-      when action in ~w(pause resume retry cancel scale move rate cron_on cron_off drain restart outbox_retry) and
+      when action in ~w(pause resume retry cancel stop_job scale move rate cron_on cron_off drain restart outbox_retry) and
              is_binary(id) do
     mutate(socket, action, [id], params["target"])
   end
@@ -513,6 +513,16 @@ defmodule Kiqside.Web do
 
   defp operation("pause", id, _), do: Kiqside.pause(id)
   defp operation("resume", id, _), do: Kiqside.resume(id)
+
+  defp operation("stop_job", id, _) do
+    with {:ok, nodes} <- Kiqside.Nodes.list(),
+         true <- Enum.any?(nodes, &(id in (&1["active"] || []))) do
+      Kiqside.Checkpoint.cancel(id)
+    else
+      _ -> {:error, :not_running}
+    end
+  end
+
   defp operation("cancel", id, _), do: Kiqside.cancel(id)
   defp operation("retry", id, _), do: Kiqside.retry_dead(id)
 
@@ -543,6 +553,10 @@ defmodule Kiqside.Web do
           threshold: 60,
           accounts: nil,
           manager: false,
+          simulation: [],
+          selected: "",
+          draft: [],
+          timeline: [],
           range: "all",
           css: @styles,
           views: @views,
@@ -681,6 +695,7 @@ defmodule Kiqside.Web do
               history={@history}
               stats={@stats}
               threshold={@threshold}
+              controls={@controls}
               q={@q}
               snapshot={@snapshot}
             />
@@ -697,344 +712,50 @@ defmodule Kiqside.Web do
               </article>
             </div>
             <Panels.activity :if={@view == "overview"} rows={@history} />
-            <section :if={@view in ["overview", "queues"]}>
-              <div class="flex items-center justify-between">
-                <h2 id="queues">Queues</h2>
-                <.link :if={@view == "overview"} patch={@path <> "?view=queues"}>View queues →</.link>
-              </div>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Queue</th>
-                    <th>Status</th>
-                    <th>Pending</th>
-                    <th>Head age</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr :for={q <- @stats.queues} data-drop-queue={q.name}>
-                    <td>{q.name}</td>
-                    <td>
-                      <span class={if q.paused, do: "pill warn", else: "pill"}>
-                        <i></i>{if q.paused, do: "Paused", else: "Open"}
-                      </span>
-                    </td>
-                    <td>{q.size}</td>
-                    <td>{Map.get(q, :head_age, 0)} s</td>
-                    <td>
-                      <button
-                        :if={if(q.paused, do: "resume", else: "pause") in @controls}
-                        phx-click={if q.paused, do: "resume", else: "pause"}
-                        phx-value-id={q.name}
-                      >
-                        {if q.paused, do: "Resume", else: "Pause"}
-                      </button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </section>
-            <div :if={@view == "queues"} class="tools">
-              <section :if={@admin}>
-                <h2>Job actions</h2>
-                <form
-                  :if={"retry" in @controls or "cancel" in @controls}
-                  phx-submit="bulk"
-                  data-confirm="Apply to up to 100 jobs?"
-                >
-                  <input name="ids" placeholder="Space-separated job IDs" required />
-                  <select name="op" aria-label="Bulk action">
-                    <option :if={"retry" in @controls}>retry</option>
-                    <option :if={"cancel" in @controls}>cancel</option>
-                  </select>
-                  <button>Apply</button>
-                </form>
-                <form :if={"move" in @controls} id="transfer" phx-submit="move">
-                  <input name="job_id" placeholder="Ready job IDs" required />
-                  <select name="queue" aria-label="Target queue">
-                    <option :for={q <- Kiqside.Config.queues()}>{q}</option>
-                  </select>
-                  <select name="position" aria-label="Position">
-                    <option>front</option>
-                    <option>back</option>
-                  </select>
-                  <button>Move job</button>
-                  <span :if={@admin} draggable="true" id="priority-handle">
-                    Drag IDs to a queue above to move to front
-                  </span>
-                </form>
-                <h2 :if={@controls != []}>Queue settings</h2>
-                <form :if={"create_queue" in @controls} phx-submit="create_queue">
-                  <input
-                    name="queue"
-                    placeholder="New queue name"
-                    pattern="[a-z][a-z0-9_-]{0,47}"
-                    required
-                  />
-                  <input
-                    name="target"
-                    type="number"
-                    aria-label="Initial processors per node"
-                    min="1"
-                    max="100"
-                    required
-                  />
-                  <button>Create queue</button>
-                </form>
-                <form :if={"scale" in @controls} phx-submit="scale">
-                  <input name="queue" placeholder="Dedicated queue" required /><input
-                    name="target"
-                    aria-label="Processors per node"
-                    type="number"
-                    min="0"
-                    max="100"
-                    required
-                  /><button>Scale per node</button>
-                </form>
-                <form :if={"rate" in @controls} phx-submit="rate">
-                  <select name="queue" aria-label="Rate limit queue">
-                    <option :for={q <- Kiqside.Config.queues()}>{q}</option>
-                  </select>
-                  <input
-                    type="number"
-                    name="target"
-                    aria-label="Jobs per second"
-                    min="0"
-                    max="1000000"
-                    required
-                  />
-                  <button>
-                    Set jobs per second
-                  </button>
-                </form>
-                <button
-                  :if={"drain" in @controls}
-                  phx-click="drain"
-                  phx-value-id="tenant"
-                  data-confirm="Stop new reservations for this tenant?"
-                >
-                  Drain tenant
-                </button>
-                <button :if={"restart" in @controls} phx-click="restart" phx-value-id="tenant">
-                  Resume tenant
-                </button>
-                <details :if={"audit" in @controls}>
-                  <summary>Audit log</summary>
-                  <p :for={row <- @snapshot.audit}>
-                    {row["at"]} · {row["actor"]} · {row["action"]} · {row["target"]} · {row["status"]}
-                  </p>
-                </details>
-              </section>
-              <section :if={@outbox != []}>
-                <h2>Pending outbox deliveries</h2>
-                <p :for={[seq, attempts, error, failed] <- @outbox}>
-                  #{seq} · {attempts} attempts · {error}
-                  <button
-                    :if={failed and "outbox_retry" in @controls}
-                    phx-click="outbox_retry"
-                    phx-value-id={seq}
-                    data-confirm="Retry delivery?"
-                  >
-                    Retry
-                  </button>
-                </p>
-              </section>
-            </div>
-            <div :if={@view == "workflows"}>
-              <Editor.panel
-                :if={@editor}
-                simulation={@simulation}
-                draft={@draft}
-                timeline={@timeline}
-                selected={@selected}
-              />
-              <section>
-                <h2 id="workflows">Workflow archive</h2>
-                <form phx-submit="archive">
-                  <input
-                    name="query"
-                    placeholder="Step name or ID"
-                    minlength="3"
-                    maxlength="128"
-                    required
-                  />
-                  <button>
-                    Search archive
-                  </button>
-                </form>
-                <p :for={step <- @archive_hits}>
-                  {step["workflow_id"]} · {step["name"]} · {step["id"]} · {step["status"]}
-                </p>
-              </section>
-            </div>
-            <form :if={@view == "analytics"} phx-change="range">
-              <label>
-                History window
-                <select name="range">
-                  <option
-                    :for={
-                      {n, label} <- [
-                        {"all", "Last 1,000 attempts"},
-                        {"300", "5 minutes"},
-                        {"3600", "1 hour"},
-                        {"86400", "24 hours"}
-                      ]
-                    }
-                    selected={@range == n}
-                    value={n}
-                  >
-                    {label}
-                  </option>
-                </select>
-              </label>
-            </form>
-            <% sample =
-              if @range == "all",
-                do: @history,
-                else:
-                  Enum.filter(
-                    @history,
-                    &(String.to_integer(&1["at"]) >=
-                        System.system_time(:second) - String.to_integer(@range))
-                  ) %>
-            <Panels.overview :if={@view == "analytics"} rows={sample} snapshot={@snapshot} />
-            <pre :if={@view == "analytics" and @detail != nil}>{inspect(@detail,pretty: true)}</pre>
-            <section :if={@view == "analytics"}>
-              <h2>Recent duration · microseconds</h2>
-              <div class="chart">
-                <% peak = Enum.max([1 | Enum.map(Enum.take(sample, 60), & &1["duration_us"])]) %>
-                <i
-                  :for={r <- Enum.reverse(Enum.take(sample, 60))}
-                  title={"#{r["id"]} · #{r["duration_us"]} μs"}
-                  style={"height:#{100*r["duration_us"]/peak}%"}
-                >
-                </i>
-              </div>
-            </section>
-            <section :if={@view == "history"}>
-              <h2 id="history">Live job history</h2>
-              <% filtered = Panels.filter(@history, @q) %>
-              <a
-                :for={fmt <- [:csv, :json]}
-                download={"history.#{fmt}"}
-                href={"data:text/plain;base64,"<>Base.encode64(Panels.export(filtered,fmt))}
-              >
-                Download {fmt}
-              </a>
-              <button phx-click="page" phx-value-n={@page - 1} disabled={@page == 0}>Previous</button>
-              <button
-                phx-click="page"
-                phx-value-n={@page + 1}
-                disabled={length(filtered) <= (@page + 1) * 25}
-              >
-                Next
-              </button>
-              <form phx-change="filter" phx-submit="lookup">
-                <input
-                  aria-label="Search"
-                  name="q"
-                  value={@q}
-                  placeholder="queue:emails status:dead attempt:2"
-                /><button>Look up ID</button>
-              </form>
-
-              <p :if={filtered == []}>No jobs match this view.</p>
-              <ol :if={@detail}>
-                <li :for={
-                  event <- Enum.filter(@history, &(&1["id"] == (@detail[:id] || @detail["id"])))
-                }>
-                  Attempt {event["attempt"]} · {event["status"]} · {event["duration_us"]} μs · {event[
-                    "error"
-                  ]}
-                </li>
-              </ol>
-              <pre :if={@detail}>{inspect(@detail,pretty: true)}</pre>
-              <button
-                :if={"cancel" in @controls and @detail != nil and @detail[:status] == "pending"}
-                phx-click="cancel"
-                phx-value-id={@detail.id}
-                data-confirm="Cancel pending job?"
-              >
-                Cancel
-              </button>
-              <table>
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Worker</th>
-                    <th>Queue</th>
-                    <th>Outcome</th>
-                    <th>Time (UTC)</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr :for={r <- Enum.slice(filtered, @page * 25, 25)}>
-                    <td><button phx-click="lookup" phx-value-q={r["id"]}>{r["id"]}</button></td>
-                    <td>{r["worker"]}</td>
-                    <td>{r["queue"]}</td>
-                    <td>{r["status"]} {r["error"]}</td>
-                    <td>{DateTime.from_unix!(String.to_integer(r["at"]))}</td>
-                    <td>
-                      <button
-                        :if={"retry" in @controls and r["status"] == "dead"}
-                        phx-click="retry"
-                        phx-value-id={r["id"]}
-                        data-confirm="Retry job?"
-                      >
-                        Retry
-                      </button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </section>
-            <div :if={@view in ~w(nodes cron)} class="grid">
-              <section :if={@view == "nodes"}>
-                <h2 id="nodes">Nodes</h2>
-                <p :if={@nodes == []}>No worker heartbeats received.</p>
-                <p :for={n <- @nodes}>
-                  <b>
-                    {if System.system_time(:second) - n["at"] > 10, do: "Delayed", else: "Online"}
-                  </b>
-                  {n["hostname"]} · {length(n["active"] || [])} active · {n["processors"]} processors · {div(
-                    n["memory"],
-                    1_048_576
-                  )} MiB · v{n[
-                    "version"
-                  ]}
-                </p>
-              </section>
-              <section>
-                <h2>Cron · UTC</h2>
-                <form
-                  :if={"cron_write" in @controls and Kiqside.Config.get(:cron_workers, []) != []}
-                  phx-submit="cron_write"
-                  data-confirm="Save schedule? Existing names are updated."
-                >
-                  <input required name="name" placeholder="Schedule name" aria-label="Schedule name" />
-                  <input required name="expr" placeholder="0 9 * * *" aria-label="Cron expression" />
-                  <select name="worker" aria-label="Cron worker">
-                    <option :for={w <- Kiqside.Config.get(:cron_workers, [])}>{inspect(w)}</option>
-                  </select>
-                  <button>Save schedule</button>
-                </form>
-                <p :if={@cron == []}>No scheduled tasks.</p>
-                <p :for={{id, expr, worker, on} <- @cron}>
-                  {String.replace_prefix(id, "runtime-", "")} · {expr} · {worker} · {if on,
-                    do: "Enabled",
-                    else: "Disabled"}
-                  <button
-                    :if={if(on, do: "cron_off", else: "cron_on") in @controls}
-                    phx-click={if on, do: "cron_off", else: "cron_on"}
-                    phx-value-id={id}
-                  >
-                    Toggle
-                  </button>
-                </p>
-              </section>
-            </div>
+            <Kiqside.Web.Pages.Queues.panel
+              :if={@view in ~w(overview queues)}
+              admin={@admin}
+              controls={@controls}
+              outbox={@outbox}
+              path={@path}
+              snapshot={@snapshot}
+              stats={@stats}
+              view={@view}
+            />
+            <Kiqside.Web.Pages.Workflow.panel
+              :if={@view == "workflows"}
+              archive_hits={@archive_hits}
+              draft={@draft}
+              editor={@editor}
+              selected={@selected}
+              simulation={@simulation}
+              timeline={@timeline}
+              view={@view}
+            />
+            <Kiqside.Web.Pages.Analytics.panel
+              :if={@view == "analytics"}
+              detail={@detail}
+              history={@history}
+              range={@range}
+              snapshot={@snapshot}
+              view={@view}
+            />
+            <Kiqside.Web.Pages.History.panel
+              :if={@view == "history"}
+              controls={@controls}
+              detail={@detail}
+              history={@history}
+              page={@page}
+              q={@q}
+              view={@view}
+            />
+            <Kiqside.Web.Pages.Infrastructure.panel
+              :if={@view in ~w(nodes cron)}
+              controls={@controls}
+              cron={@cron}
+              nodes={@nodes}
+              view={@view}
+            />
           </div>
         </div>
       </div>

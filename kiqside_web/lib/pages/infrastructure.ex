@@ -1,0 +1,53 @@
+defmodule Kiqside.Web.Pages.Infrastructure do
+  use Phoenix.Component
+
+  def panel(assigns) do
+    ~H"""
+    <div :if={@view in ~w(nodes cron)} class="grid">
+      <section :if={@view == "nodes"}>
+        <h2 id="nodes">Nodes</h2>
+        <p :if={@nodes == []}>No worker heartbeats received.</p>
+        <p :for={n <- @nodes}>
+          <b>
+            {if System.system_time(:second) - n["at"] > 10, do: "Delayed", else: "Online"}
+          </b>
+          {n["hostname"]} · {length(n["active"] || [])} active · {n["processors"]} processors · {div(
+            n["memory"],
+            1_048_576
+          )} MiB · v{n[
+            "version"
+          ]}
+        </p>
+      </section>
+      <section>
+        <h2>Cron · UTC</h2>
+        <form
+          :if={"cron_write" in @controls and Kiqside.Config.get(:cron_workers, []) != []}
+          phx-submit="cron_write"
+          data-confirm="Save schedule? Existing names are updated."
+        >
+          <input required name="name" placeholder="Schedule name" aria-label="Schedule name" />
+          <input required name="expr" placeholder="0 9 * * *" aria-label="Cron expression" />
+          <select name="worker" aria-label="Cron worker">
+            <option :for={w <- Kiqside.Config.get(:cron_workers, [])}>{inspect(w)}</option>
+          </select>
+          <button>Save schedule</button>
+        </form>
+        <p :if={@cron == []}>No scheduled tasks.</p>
+        <p :for={{id, expr, worker, on} <- @cron}>
+          {String.replace_prefix(id, "runtime-", "")} · {expr} · {worker} · {if on,
+            do: "Enabled",
+            else: "Disabled"}
+          <button
+            :if={if(on, do: "cron_off", else: "cron_on") in @controls}
+            phx-click={if on, do: "cron_off", else: "cron_on"}
+            phx-value-id={id}
+          >
+            Toggle
+          </button>
+        </p>
+      </section>
+    </div>
+    """
+  end
+end

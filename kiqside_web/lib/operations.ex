@@ -110,7 +110,21 @@ defmodule Kiqside.Web.Operations do
         <b>{n["hostname"]}</b>
         · {n["processors"]} processors · {div(n["memory"], 1_048_576)} MiB · VM CPU {n["cpu"] || "—"}%
         <p :for={id <- n["active"] || []}>
-          {id} {if id in (n["slow"] || []), do: "· running beyond threshold"}
+          {id}
+          <span :if={is_integer(get_in(n, ["progress", id]))}>
+            <progress aria-label={"Progress for " <> id} max="100" value={n["progress"][id]}>
+            </progress>
+            {n["progress"][id]}%
+          </span>
+          <button
+            :if={"stop_job" in @controls}
+            phx-click="stop_job"
+            phx-value-id={id}
+            data-confirm="Ask the worker to stop at its next checkpoint?"
+          >
+            Request stop
+          </button>
+          {if id in (n["slow"] || []), do: "· running beyond threshold"}
         </p>
       </article>
     </section>
