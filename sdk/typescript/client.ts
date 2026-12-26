@@ -1,6 +1,7 @@
 // Requires a fetch implementation (Node 20+). Keep tokens on the server.
 export interface Stats {
   active: number;
+  outstanding: number;
   scheduled: number;
   dead: number;
   queues: Array<{ name: string; size: number; paused: boolean; head_age: number }>;
@@ -34,6 +35,7 @@ export class Client {
     return path === '/metrics' ? await response.text() as T : await response.json() as T;
   }
 
+  openapi() { return this.request<{openapi:string,info:{version:string},paths:Record<string,unknown>}>("/openapi.json"); }
   health() { return this.request<{status: string}>('/health','GET',false); }
   metrics() { return this.request<string>('/metrics','GET',false); }
   stats() { return this.request<Stats>('/stats'); }

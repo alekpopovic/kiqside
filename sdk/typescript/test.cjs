@@ -10,11 +10,13 @@ const {Client} = require(process.argv[2]);
       assert.equal(opts.headers.has('authorization'),false);
       return new Response('',{status:401});
     }
+    if (url.endsWith("/openapi.json")) return Response.json({info:{version:"fixture"}});
     assert.equal(url,'https://example.org/workflows/a%20b/signals/done');
     assert.equal(opts.headers.get('authorization'),'Bearer fixture');
     assert.equal(opts.method,'POST');
     return Response.json({status:'ok'});
   };
   await assert.rejects(client.health(),/401/);
+  assert.equal((await client.openapi()).info.version,"fixture");
   assert.equal((await client.signal('a b','done')).status,'ok');
 })();
