@@ -102,6 +102,7 @@ defmodule Kiqside.Web.DashboardState do
 
     assign(socket,
       quota: {Kiqside.Admission.limit(), Kiqside.Admission.concurrency()},
+      alerts: if(view == "alerts", do: value(Kiqside.Alerts.recent(), []), else: []),
       alert_depth: Kiqside.Runtime.get("alert_depth") || Kiqside.Config.get(:alert_depth, nil),
       manager: manager,
       accounts: if(manager and view == "users", do: accounts.list()),

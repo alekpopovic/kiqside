@@ -202,6 +202,20 @@ defmodule Kiqside.Web.Operations do
         </label>
         <button>{t(@locale, "Save warning")}</button>
       </form>
+      <h3>{t(@locale, "Alert history")}</h3>
+      <p :if={@alerts == []}>{t(@locale, "No recorded alerts")}</p>
+      <article :for={item <- @alerts}>
+        <strong>{item["queue"]} · {item["depth"]}</strong>
+        <time>{DateTime.from_unix!(item["at"])}</time>
+        <button
+          :if={!item["actor"] and "alert_depth" in @controls}
+          phx-click="ack-alert"
+          phx-value-id={item["id"]}
+        >
+          {t(@locale, "Acknowledge")}
+        </button>
+        <span :if={item["actor"]}>✓ {item["actor"]} · {DateTime.from_unix!(item["ack_at"])}</span>
+      </article>
       <form phx-change="threshold">
         <label>
           {t(@locale, "Session warning threshold in seconds")}

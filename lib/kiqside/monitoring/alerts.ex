@@ -2,7 +2,37 @@ defmodule Kiqside.Alerts do
   @moduledoc "Send queue threshold events to configured HTTPS webhook, Slack or Discord endpoints. Delivery is best effort."
   alias Kiqside.Config
 
+  alias Kiqside.Storage.Meta
+
+  def recent, do: Meta.read("queue_alerts", [])
+
+  def acknowledge(id, actor) do
+    Meta.update("queue_alerts", [], fn rows ->
+      case Enum.find_index(rows, &(&1["id"] == id and is_nil(&1["actor"]))) do
+        nil ->
+          {:error, :not_found}
+
+        index ->
+          {:ok,
+           List.update_at(
+             rows,
+             index,
+             &Map.merge(&1, %{"actor" => actor, "ack_at" => System.system_time(:second)})
+           )}
+      end
+    end)
+  end
+
   def publish(queue, depth) do
+    entry = %{
+      "id" => Base.url_encode64(:crypto.strong_rand_bytes(12)),
+      "queue" => queue,
+      "depth" => depth,
+      "at" => System.system_time(:second)
+    }
+
+    Meta.update("queue_alerts", [], fn rows -> {:ok, Enum.take([entry | rows], 100)} end)
+
     for {type, url} <- Config.get(:alert_endpoints, []) do
       tenant = Kiqside.Tenant.current()
       body = payload(type, queue, depth, tenant)

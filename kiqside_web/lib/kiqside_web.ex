@@ -166,6 +166,22 @@ defmodule Kiqside.Web do
     mutate(socket, action, ids |> Enum.filter(&is_binary/1) |> Enum.uniq() |> Enum.take(100), nil)
   end
 
+  def handle_event("ack-alert", %{"id" => id}, socket)
+      when is_binary(id) and byte_size(id) == 16 do
+    if allowed?(socket, "alert_depth", socket.assigns.tenant) do
+      actor = socket.assigns[:audit_actor] || "operator"
+
+      scoped(socket, fn ->
+        result = Kiqside.Alerts.acknowledge(id, actor)
+        Kiqside.Insights.audit("ack-alert", id, elem(result, 0), actor)
+      end)
+
+      {:noreply, refresh(socket)}
+    else
+      {:noreply, assign(socket, notice: "Access denied")}
+    end
+  end
+
   def handle_event("alert_depth", %{"depth" => n}, socket) when is_binary(n) do
     case Integer.parse(n) do
       {v, ""} -> mutate(socket, "alert_depth", ["tenant"], v)
@@ -530,6 +546,7 @@ defmodule Kiqside.Web do
               history={@history}
               stats={@stats}
               threshold={@threshold}
+              alerts={assigns[:alerts] || []}
               alert_depth={@alert_depth}
               controls={@controls}
               q={@q}
