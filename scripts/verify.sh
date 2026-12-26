@@ -30,7 +30,7 @@ for _ in {1..60}; do
   sleep 1
 done
 bash scripts/check.sh --integration
-(cd deploy/host && export DATABASE_URL="$KIQ_TEST_PG" MIX_ENV=prod && mix deps.get --check-locked && mix format --check-formatted && mix compile --warnings-as-errors && mix run --no-start test/access_test.exs)
+(cd deploy/host && export DATABASE_URL="$KIQ_TEST_PG" MIX_ENV=prod && mix deps.get --check-locked && mix format --check-formatted && mix compile --warnings-as-errors && mix run --no-start test/access_test.exs && mix run --no-start test/drafts_test.exs)
 bash scripts/phoenix-install.sh
 bash scripts/build-release.sh
 export KIQSIDE_IMAGE=kiqside-host:$(sed -n 's/^ *version: "\([^"]*\)",$/\1/p' mix.exs)

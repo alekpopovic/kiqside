@@ -6,6 +6,8 @@ defmodule KiqsideHost.Accounts do
           "CREATE TABLE IF NOT EXISTS kiqside_accounts(name text primary key,role text not null,salt bytea not null,digest bytea not null, revision text not null)",
           "CREATE TABLE IF NOT EXISTS kiqside_sessions(id text primary key,name text not null,expiration bigint not null)",
           "CREATE TABLE IF NOT EXISTS kiqside_keys(name text primary key,role text not null,digest bytea not null unique)",
+          "ALTER TABLE kiqside_keys ADD COLUMN IF NOT EXISTS expires timestamptz",
+          "ALTER TABLE kiqside_accounts ADD COLUMN IF NOT EXISTS factor text",
           "CREATE TABLE IF NOT EXISTS kiqside_limits(bucket text,minute bigint,n integer,primary key(bucket,minute))"
         ],
         do: Repo.query!(sql)
@@ -15,11 +17,20 @@ defmodule KiqsideHost.Accounts do
 
   def user(name) when is_binary(name) do
     if Process.whereis(Repo) do
-      case Repo.query!("SELECT role,salt,digest,revision FROM kiqside_accounts WHERE name=$1", [
-             name
-           ]).rows do
-        [[role, salt, digest, revision]] ->
-          %{role: role, password: {salt, digest}, totp: nil, revision: revision}
+      case Repo.query!(
+             "SELECT role,salt,digest,revision,factor FROM kiqside_accounts WHERE name=$1",
+             [
+               name
+             ]
+           ).rows do
+        [[role, salt, digest, revision, factor]] ->
+          case decode_factor(name, factor) do
+            {:ok, secret} ->
+              %{role: role, password: {salt, digest}, totp: secret, revision: revision}
+
+            _ ->
+              nil
+          end
 
         [] ->
           nil
@@ -31,12 +42,23 @@ defmodule KiqsideHost.Accounts do
 
   def key(token) do
     if Process.whereis(Repo) do
-      case Repo.query!("SELECT name,role FROM kiqside_keys WHERE digest=$1", [
-             :crypto.hash(:sha256, token)
-           ]).rows do
+      case Repo.query!(
+             "SELECT name,role FROM kiqside_keys WHERE digest=$1 AND (expires IS NULL OR expires>now())",
+             [
+               :crypto.hash(:sha256, token)
+             ]
+           ).rows do
         [[name, role]] -> {name, token, role}
         [] -> nil
       end
+    end
+  end
+
+  defp decode_factor(_, nil), do: {:ok, nil}
+
+  defp decode_factor(name, factor) do
+    with key when is_binary(key) and byte_size(key) >= 64 <- System.get_env("SECRET_KEY_BASE") do
+      Phoenix.Token.decrypt(key, "ks-mfa:" <> name, factor, max_age: :infinity)
     end
   end
 
@@ -61,12 +83,16 @@ defmodule KiqsideHost.Accounts do
 
   def list do
     %{
-      users: Repo.query!("SELECT name,role FROM kiqside_accounts ORDER BY name LIMIT 200").rows,
+      users:
+        Repo.query!(
+          "SELECT name,role,factor IS NOT NULL FROM kiqside_accounts ORDER BY name LIMIT 200"
+        ).rows,
       sessions:
         Repo.query!(
           "SELECT id,name,expiration FROM kiqside_sessions WHERE expiration>extract(epoch from now()) ORDER BY expiration DESC LIMIT 200"
         ).rows,
-      keys: Repo.query!("SELECT name,role FROM kiqside_keys ORDER BY name LIMIT 200").rows
+      keys:
+        Repo.query!("SELECT name,role,expires::text FROM kiqside_keys ORDER BY name LIMIT 200").rows
     }
   end
 
@@ -87,13 +113,32 @@ defmodule KiqsideHost.Accounts do
 
   def change(_), do: "Invalid request"
 
+  defp apply_change("factor", name, %{"secret" => encoded, "code" => code})
+       when is_binary(encoded) and byte_size(encoded) == 32 and is_binary(code) do
+    with key when is_binary(key) and byte_size(key) >= 64 <- System.get_env("SECRET_KEY_BASE"),
+         {:ok, secret} <- Base.decode32(encoded, padding: false),
+         true <- NimbleTOTP.valid?(secret, code),
+         factor = Phoenix.Token.encrypt(key, "ks-mfa:" <> name, secret),
+         %{num_rows: 1} <-
+           Repo.query!("UPDATE kiqside_accounts SET factor=$1, revision=$2 WHERE name=$3", [
+             factor,
+             random(),
+             name
+           ]) do
+      Repo.query!("DELETE FROM kiqside_sessions WHERE name=$1", [name])
+      "MFA enabled"
+    else
+      _ -> "Check managed user, stable SECRET_KEY_BASE, secret and verification code"
+    end
+  end
+
   defp apply_change("user", name, %{"role" => role, "password" => pass})
        when role in ~w(operator viewer) and is_binary(pass) and byte_size(pass) in 12..512 do
     salt = :crypto.strong_rand_bytes(16)
     digest = :crypto.pbkdf2_hmac(:sha256, pass, salt, 600_000, 32)
 
     Repo.query!(
-      "INSERT INTO kiqside_accounts VALUES($1,$2,$3,$4,$5) ON CONFLICT(name) DO UPDATE SET role=$2,salt=$3,digest=$4,revision=$5",
+      "INSERT INTO kiqside_accounts(name,role,salt,digest,revision) VALUES($1,$2,$3,$4,$5) ON CONFLICT(name) DO UPDATE SET role=$2,salt=$3,digest=$4,revision=$5",
       [name, role, salt, digest, random()]
     )
 
@@ -102,16 +147,19 @@ defmodule KiqsideHost.Accounts do
   end
 
   defp apply_change("delete", name, _) do
+    Repo.query!("DELETE FROM kiqside_drafts WHERE owner=$1", [Jason.encode!([nil, name])])
     Repo.query!("DELETE FROM kiqside_accounts WHERE name=$1", [name])
     Repo.query!("DELETE FROM kiqside_sessions WHERE name=$1", [name])
     "User removed"
   end
 
-  defp apply_change("key", name, %{"role" => role, "token" => token})
+  defp apply_change("key", name, %{"role" => role, "token" => token} = params)
        when role in ~w(operator viewer) and is_binary(token) and byte_size(token) in 32..512 do
+    days = Map.get(%{"1" => 1, "7" => 7, "30" => 30, "90" => 90}, params["days"], 30)
+
     case Repo.query(
-           "INSERT INTO kiqside_keys VALUES($1,$2,$3) ON CONFLICT(name) DO UPDATE SET role=$2,digest=$3",
-           [name, role, :crypto.hash(:sha256, token)]
+           "INSERT INTO kiqside_keys(name,role,digest,expires) VALUES($1,$2,$3,now()+$4::integer*interval '1 day') ON CONFLICT(name) DO UPDATE SET role=$2,digest=$3,expires=excluded.expires",
+           [name, role, :crypto.hash(:sha256, token), days]
          ) do
       {:ok, _} -> "API key saved"
       _ -> "Cannot save key"

@@ -1,7 +1,10 @@
+for app <- [:ecto_sql, :postgrex, :plug_crypto], do: Application.ensure_all_started(app)
 ExUnit.start()
+
 defmodule DraftsTest do
   use ExUnit.Case
   alias KiqsideHost.{Drafts, Repo}
+
   test "drafts survive a new client and remain scoped to the actor and tenant" do
     start_supervised!(Repo)
     Drafts.migrate()
@@ -14,5 +17,45 @@ defmodule DraftsTest do
     Kiqside.Tenant.bind(nil)
     Drafts.draft("alice", nil)
     assert nil == Drafts.draft("alice", :read)
+  end
+
+  test "managed factors require verification and expired keys are refused" do
+    alias KiqsideHost.Accounts
+    start_supervised!(Repo)
+    Accounts.migrate()
+    name = "fixture" <> Integer.to_string(System.system_time())
+    token = Base.encode16(:crypto.strong_rand_bytes(32))
+    secret = :crypto.strong_rand_bytes(20)
+
+    assert "User saved" =
+             Accounts.change(%{
+               "action" => "user",
+               "name" => name,
+               "password" => token,
+               "role" => "viewer"
+             })
+
+    params = %{
+      "action" => "factor",
+      "name" => name,
+      "secret" => Base.encode32(secret),
+      "code" => NimbleTOTP.verification_code(secret)
+    }
+
+    assert "MFA enabled" = Accounts.change(params)
+    assert Accounts.user(name).totp == secret
+
+    assert "API key saved" =
+             Accounts.change(%{
+               "action" => "key",
+               "name" => name,
+               "token" => token,
+               "role" => "viewer",
+               "days" => "1"
+             })
+
+    assert {^name, _, _} = Accounts.key(token)
+    Repo.query!("UPDATE kiqside_keys SET expires=now() WHERE name=$1", [name])
+    refute Accounts.key(token)
   end
 end

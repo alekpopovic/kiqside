@@ -32,8 +32,8 @@ defmodule Kiqside.Web.Admin do
         />
         <.roles /><button>Save user</button>
       </form>
-      <p :for={[name, role] <- @data.users}>
-        {name} · {role}
+      <p :for={[name, role, mfa] <- @data.users}>
+        {name} · {role} · {if mfa, do: "MFA enabled", else: "Password only"}
         <button
           phx-click="account"
           phx-value-action="delete"
@@ -43,6 +43,33 @@ defmodule Kiqside.Web.Admin do
           Remove
         </button>
       </p>
+    </section>
+    <section>
+      <h2>Set up or rotate MFA</h2>
+      <p>
+        Use a managed account and its authenticator code. Requires a persistent SECRET_KEY_BASE. Saving revokes all sessions for that user.
+      </p>
+      <form phx-submit="account" data-confirm="Replace this user's authenticator?">
+        <input type="hidden" name="action" value="factor" />
+        <input name="name" aria-label="Managed account" required />
+        <input
+          type="password"
+          name="secret"
+          autocomplete="off"
+          aria-label="32-character Base32 secret"
+          minlength="32"
+          maxlength="32"
+          required
+        />
+        <input
+          type="password"
+          name="code"
+          autocomplete="one-time-code"
+          aria-label="Verification code"
+          required
+        />
+        <button>Verify and save</button>
+      </form>
     </section>
     <section>
       <h2>Active browser sessions</h2>
@@ -75,10 +102,17 @@ defmodule Kiqside.Web.Admin do
           required
           minlength="32"
         />
+        <label>
+          Expires in<select name="days"><option
+              :for={n <- [1, 7, 30, 90]}
+              value={n}
+              selected={n == 30}
+            >{n} days</option></select>
+        </label>
         <.roles /><button>Save key</button>
       </form>
-      <p :for={[name, role] <- @data.keys}>
-        {name} · {role}
+      <p :for={[name, role, expiry] <- @data.keys}>
+        {name} · {role} · {expiry || "Legacy key without expiry"}
         <button
           phx-click="account"
           phx-value-action="drop"
