@@ -13,6 +13,9 @@ defmodule RedriveTest do
     }
 
     policy = %{__MODULE__ => 10}
+    assert :skip = Redrive.retry(%{}, policy)
+    assert {:ok, nil, 30000} = Redrive.init("redrive")
+    assert {:noreply, nil, 30000} = Redrive.handle_info(:timeout, nil)
     assert :skip = Redrive.retry(row, %{})
     assert :skip = Redrive.retry(Map.put(row, "workflow_id", "parent"), policy)
     assert {:error, :not_found} = Redrive.retry(row, policy)

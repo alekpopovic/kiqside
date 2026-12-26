@@ -1,6 +1,6 @@
 defmodule PortableOperationsTest do
   use ExUnit.Case
-  alias Kiqside.{Archiver, CLI, Flow, History, Insights, Metrics, Nodes}
+  alias Kiqside.{Archiver, CLI, Flow, History, Insights, Inventory, Metrics, Nodes}
   alias Kiqside.Storage.{ETS, Index, Listener, Meta, Postgres, State}
 
   defmodule Worker do
@@ -129,6 +129,9 @@ defmodule PortableOperationsTest do
     assert {:error, :not_found} = Kiqside.retry_dead("unknown")
     assert {:ok, nil} = backend.value("unknown")
     assert {:ok, [a, b]} = Worker.enqueue_bulk([["private"], ["more"]])
+    assert {:ok, [first, second]} = Inventory.list(:ready)
+    assert [first["id"], second["id"]] == [a.id, b.id]
+    refute Map.has_key?(first, "args")
     assert {:error, :overloaded} = Worker.enqueue([])
     assert {:error, {:submission, id, :overloaded}} = Kiqside.Flow.start([{"x", Worker, [], []}])
     assert {:error, :not_found} = Kiqside.Flow.get(id)
@@ -143,6 +146,12 @@ defmodule PortableOperationsTest do
     assert {:ok, nil} = backend.reserve(["default"])
     assert {:ok, 1} = Kiqside.cancel(b.id)
     assert [] = CLI.execute("dead", [])
+    assert {:ok, []} = Inventory.list(:dead)
+    assert {:ok, future} = Worker.enqueue_in(["payload"], 600)
+    assert {:ok, [item]} = Inventory.list(:scheduled)
+    assert item["id"] == future.id
+    refute Map.has_key?(item, "args")
+    assert {:ok, 1} = Kiqside.cancel(future.id)
     Kiqside.Tenant.bind("archive-portable")
     assert {:ok, %{"id" => id}} = Flow.start([{"portable", Worker, [], []}])
     {:ok, j} = Flow.step_id(id, "portable")

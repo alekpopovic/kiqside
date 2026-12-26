@@ -15,6 +15,8 @@ defmodule GroupTest do
 
     assert [a.args, b.args, c.args] == [[2], [3], [1]]
     assert a.metadata["group"] == "team"
+    assert {:error, :invalid_group} = Group.enqueue("default", "team", [])
+    assert {:error, _} = Group.enqueue("unknown", "team", [{1, Work, []}])
     assert {:error, :invalid_group} = Group.enqueue("default", "team", [{20, Work, []}])
   end
 
