@@ -188,6 +188,14 @@ defmodule Kiqside.Web do
         end
       end
 
+    selected = socket.assigns[:selected]
+
+    run =
+      if view == "workflows" and selected not in ["", nil] and
+           allowed?(socket, "workflow", socket.assigns.tenant) do
+        value(Kiqside.Flow.status(selected), nil)
+      end
+
     accounts = Application.get_env(:kiqside_web, :accounts)
 
     manager =
@@ -210,6 +218,7 @@ defmodule Kiqside.Web do
       snapshot: snapshot,
       history: history,
       recorded: recorded,
+      run: run,
       nodes:
         if(view in ~w(overview nodes workers alerts),
           do: Feed.fetch(:nodes, fn -> value(Kiqside.Nodes.list(), []) end),
@@ -424,7 +433,7 @@ defmodule Kiqside.Web do
   end
 
   def handle_event(action, params, socket)
-      when action in ~w(add-step undo-step simulate link-step launch timeline approve pause-flow resume-flow) do
+      when action in ~w(import-flow replay-flow add-step undo-step simulate link-step launch timeline approve pause-flow resume-flow) do
     if allowed?(socket, "workflow", socket.assigns[:tenant]) do
       {:noreply, scoped(socket, fn -> edit(action, params, socket) end)}
     else
@@ -438,6 +447,33 @@ defmodule Kiqside.Web do
     key = Base.url_encode64(:crypto.strong_rand_bytes(24))
     Feed.draft(socket.assigns[:audit_actor], if(steps != [], do: {key, steps}))
     assign(socket, draft: steps, draft_key: key, simulation: [], notice: nil)
+  end
+
+  defp edit("import-flow", %{"definition" => raw}, socket) do
+    case Editor.parse(raw) do
+      {:ok, steps} -> save_draft(socket, steps)
+      _ -> assign(socket, notice: "Invalid definition. Check version, workers and parent order.")
+    end
+  end
+
+  defp edit("replay-flow", %{"workflow_id" => id, "name" => name}, socket)
+       when is_binary(id) and is_binary(name) do
+    result = Kiqside.Flow.replay(id, name)
+
+    Kiqside.Insights.audit(
+      "replay",
+      id,
+      elem(result, 0),
+      socket.assigns[:audit_actor] || "operator"
+    )
+
+    case result do
+      {:ok, %{"id" => next}} ->
+        assign(socket, selected: next, run: nil, timeline: [], notice: "Submitted #{next}")
+
+      _ ->
+        assign(socket, notice: "Replay unavailable")
+    end
   end
 
   defp edit("simulate", %{"fail" => step}, socket) do
@@ -481,6 +517,7 @@ defmodule Kiqside.Web do
           simulation: [],
           timeline: [],
           selected: id,
+          run: nil,
           notice: "Submitted #{id}"
         )
 
@@ -490,7 +527,12 @@ defmodule Kiqside.Web do
   end
 
   defp edit("timeline", %{"workflow_id" => id}, socket) when is_binary(id),
-    do: assign(socket, selected: id, timeline: value(Kiqside.Flow.history(id), []))
+    do:
+      assign(socket,
+        selected: id,
+        run: value(Kiqside.Flow.status(id), nil),
+        timeline: value(Kiqside.Flow.history(id), [])
+      )
 
   defp edit(action, %{"workflow_id" => id}, socket)
        when action in ~w(pause-flow resume-flow) and is_binary(id) do
@@ -638,6 +680,7 @@ defmodule Kiqside.Web do
           days: 7,
           range: "all",
           recorded: nil,
+          run: nil,
           css: @styles,
           views: @views,
           view: "overview",
@@ -845,6 +888,7 @@ defmodule Kiqside.Web do
               selected={@selected}
               simulation={@simulation}
               timeline={@timeline}
+              run={@run}
               view={@view}
             />
             <Kiqside.Web.Pages.Analytics.panel

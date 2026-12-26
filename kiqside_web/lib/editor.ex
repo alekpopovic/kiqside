@@ -11,12 +11,14 @@ defmodule Kiqside.Web.Editor do
 
     condition = params["condition"] || "success"
 
-    with true <- condition in ~w(success failure complete),
+    with {:ok, deadline} <- deadline(params["deadline"]),
+         true <- condition in ~w(success failure complete),
          true <- condition == "success" or parents != [],
          true <- is_list(parents) and Enum.all?(parents, &(&1 in names)) and name not in names,
          w when not is_nil(w) <- Enum.find(workers(), &(inspect(&1) == module)),
          {:ok, args} when is_list(args) <- Jason.decode(raw) do
       opts = [after: Enum.uniq(parents)]
+      opts = if deadline, do: Keyword.put(opts, :deadline, deadline), else: opts
       opts = if condition == "success", do: opts, else: Keyword.put(opts, :condition, condition)
 
       opts =
@@ -31,6 +33,64 @@ defmodule Kiqside.Web.Editor do
   end
 
   def add(_, _), do: :error
+
+  defp deadline(value) when value in [nil, ""], do: {:ok, nil}
+  defp deadline(value) when is_integer(value) and value > 0, do: {:ok, value}
+
+  defp deadline(value) when is_binary(value) do
+    with {:ok, time} <-
+           NaiveDateTime.from_iso8601(if(byte_size(value) == 16, do: value <> ":00", else: value)) do
+      {:ok, DateTime.from_naive!(time, "Etc/UTC") |> DateTime.to_unix(:millisecond)}
+    end
+  end
+
+  defp deadline(_), do: :error
+
+  def definition(steps) do
+    rows =
+      for {name, w, args, opts} <- steps do
+        %{
+          name: name,
+          worker: inspect(w),
+          args: args,
+          parents: opts[:after] || [],
+          condition: opts[:condition] || "success",
+          approval: opts[:await] != nil,
+          deadline: opts[:deadline]
+        }
+      end
+
+    Jason.encode!(%{version: 1, steps: rows}, pretty: true)
+  end
+
+  def parse(raw) when is_binary(raw) and byte_size(raw) <= 1_048_576 do
+    with {:ok, %{"version" => 1, "steps" => steps}}
+         when is_list(steps) and length(steps) in 1..100 <- Jason.decode(raw) do
+      Enum.reduce_while(steps, {:ok, []}, &import_step/2)
+    else
+      _ -> :error
+    end
+  end
+
+  def parse(_), do: :error
+
+  defp import_step(%{"args" => args} = row, {:ok, steps}) when is_list(args) do
+    params =
+      Map.merge(row, %{
+        "args" => Jason.encode!(args),
+        "approval" => if(row["approval"] == true, do: "on")
+      })
+
+    with true <- Map.get(row, "approval", false) in [true, false],
+         true <- Map.keys(row) -- ~w(name worker args parents condition approval deadline) == [],
+         {:ok, _} = result <- add(steps, params) do
+      {:cont, result}
+    else
+      _ -> {:halt, :error}
+    end
+  end
+
+  defp import_step(_, _), do: {:halt, :error}
 
   def graph(steps) do
     Enum.map_reduce(steps, %{}, fn {name, _, _, opts}, seen ->
@@ -62,6 +122,23 @@ defmodule Kiqside.Web.Editor do
     ~H"""
     <section>
       <h2>Workflow editor</h2>
+      <details>
+        <summary>Import or export a workflow definition</summary>
+        <p>
+          Definitions include arguments. Keep downloaded files private. Import validates workers and dependencies without starting jobs.
+        </p>
+        <a
+          :if={@draft != []}
+          download="workflow.json"
+          href={"data:application/json;base64,"<>Base.encode64(definition(@draft))}
+        >
+          Download JSON
+        </a>
+        <form phx-submit="import-flow" data-confirm="Replace the current draft?">
+          <textarea name="definition" aria-label="Workflow JSON" maxlength="1048576" required></textarea>
+          <button>Import draft</button>
+        </form>
+      </details>
       <label :if={@draft != []}>
         Diagram zoom <input type="range" min="50" max="160" value="100" step="10" id="dag-zoom" />
       </label>
@@ -119,6 +196,7 @@ defmodule Kiqside.Web.Editor do
           <option value="complete">All parents finish</option>
         </select>
         <label><input type="checkbox" name="approval" />Require approval</label>
+        <label>Finish by (UTC) <input type="datetime-local" name="deadline" /></label>
         <button>Add step</button>
       </form>
       <button :if={@draft != []} phx-click="undo-step">Undo last</button>
@@ -129,6 +207,27 @@ defmodule Kiqside.Web.Editor do
         <input name="workflow_id" value={@selected} placeholder="Workflow ID" required />
         <button>Show timeline</button>
       </form>
+      <div :if={@run}>
+        <h3>Live execution · version {@run["version"]}</h3>
+        <div class="dag">
+          <article :for={step <- @run["steps"]}>
+            <b>{step["name"]}</b>
+            <p class="pill">{step["status"] || "pending"}</p>
+            <small :for={parent <- Map.get(step, "depends_on", [])}>
+              ↳ {Map.get(@parents, parent, "external")}
+            </small>
+            <button
+              :if={@run["state"] != "archived"}
+              phx-click="replay-flow"
+              phx-value-workflow_id={@selected}
+              phx-value-name={step["name"]}
+              data-confirm="Run this step and its descendants again with new job IDs?"
+            >
+              Replay from here
+            </button>
+          </article>
+        </div>
+      </div>
       <ol>
         <li :for={event <- Enum.reverse(@timeline)}>
           {DateTime.from_unix!(event["at"], :millisecond) |> DateTime.to_iso8601()} · {event["event"]} · {event[

@@ -38,6 +38,7 @@ defmodule KiqsideHost.Drafts do
           worker: inspect(worker),
           args: Jason.encode!(args),
           parents: opts[:after],
+          deadline: opts[:deadline],
           condition: opts[:condition] || "success",
           approval: if(opts[:await], do: "on")
         }

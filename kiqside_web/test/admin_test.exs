@@ -74,3 +74,30 @@ defmodule EditorTest do
              Editor.add(steps, Map.merge(params, %{"name" => "two", "parents" => ["one"]}))
   end
 end
+
+defmodule PortableDraftTest do
+  use ExUnit.Case
+  alias Kiqside.Web.Editor
+
+  test "definitions enforce versions, order, approvals, deadlines and the worker list" do
+    saved = Application.get_env(:kiqside_web, :editor_workers, [])
+    Application.put_env(:kiqside_web, :editor_workers, [__MODULE__])
+    on_exit(fn -> Application.put_env(:kiqside_web, :editor_workers, saved) end)
+
+    params = %{
+      "name" => "a",
+      "worker" => inspect(__MODULE__),
+      "args" => "[]",
+      "approval" => "on",
+      "deadline" => "2030-01-01T00:00"
+    }
+
+    assert {:ok, steps} = Editor.add([], params)
+    raw = Editor.definition(steps)
+    assert {:ok, ^steps} = Editor.parse(raw)
+    assert :error = Editor.parse(String.replace(raw, inspect(__MODULE__), "Unlisted"))
+    assert :error = Editor.parse(String.replace(raw, "true", "1"))
+    assert :error = Editor.parse("{}")
+    assert :error = Editor.add([], Map.put(params, "deadline", "invalid"))
+  end
+end

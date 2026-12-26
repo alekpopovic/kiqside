@@ -10,6 +10,8 @@ defmodule Kiqside.Web.Pages.Workflow do
         draft={@draft}
         timeline={@timeline}
         selected={@selected}
+        run={@run}
+        parents={if @run, do: Map.new(@run["steps"], &{&1["id"], &1["name"]}), else: %{}}
       />
       <section>
         <h2 id="workflows">Workflow archive</h2>
