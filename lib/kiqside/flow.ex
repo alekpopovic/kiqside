@@ -24,6 +24,59 @@ defmodule Kiqside.Flow do
     end
   end
 
+  @doc """
+  Simulate branch decisions without submitting work. Map step names to
+  "ack" (default), "dead" or "cancelled". Unresolved signals, result
+  comparisons and external dependencies remain pending. Skips acknowledge
+  the step, as in the executor. Timing and retries are excluded.
+  """
+  def simulate(steps, outcomes) when is_map(outcomes) do
+    with {:ok, rows} <- prepare("simulation", steps, %{}) do
+      validate_simulation(rows, outcomes)
+    end
+  end
+
+  def simulate(_, _), do: {:error, :invalid_outcomes}
+
+  defp validate_simulation(rows, outcomes) do
+    names = MapSet.new(rows, fn {job, _} -> job.workflow_step end)
+
+    if Enum.all?(outcomes, fn {name, value} ->
+         name in names and value in ~w(ack dead cancelled)
+       end) do
+      simulate_rows(rows, outcomes)
+    else
+      {:error, :invalid_outcomes}
+    end
+  end
+
+  defp simulate_rows(rows, outcomes) do
+    {plan, _} =
+      Enum.map_reduce(rows, %{}, fn {job, _}, statuses ->
+        results = Enum.map(job.depends_on, &statuses[&1])
+
+        {action, status} =
+          simulate_step(job, results, Map.get(outcomes, job.workflow_step, "ack"))
+
+        {%{step: job.workflow_step, action: action, status: status},
+         Map.put(statuses, job.id, status)}
+      end)
+
+    {:ok, plan}
+  end
+
+  defp simulate_step(%{await: signal}, _, _) when not is_nil(signal), do: {:wait, nil}
+
+  defp simulate_step(job, results, outcome) do
+    case Kiqside.Executor.decision(job, results) do
+      :run when not is_nil(job.match_result) -> {:wait, nil}
+      :run -> {:run, outcome}
+      :skip -> {:skip, "ack"}
+      :wait -> {:wait, nil}
+      {:discard, reason} -> {reason, "dead"}
+    end
+  end
+
   @doc "Start a keyed child workflow whose roots depend on a named parent step."
   def child(id, parent, steps, key) when is_list(steps) and is_binary(key) and key != "" do
     with {:ok, flow} <- get(id),

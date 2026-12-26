@@ -28,31 +28,40 @@ defmodule Kiqside.Executor do
     end
   end
 
-  defp resolve_status(%{condition: "compensate"} = job, results) do
+  defp resolve_status(job, results) do
+    case decision(job, results) do
+      :wait -> wait_for_results(job)
+      :run -> perform(job)
+      :skip -> :ok
+      discard -> discard
+    end
+  end
+
+  def decision(%{condition: "compensate"}, results) do
     cond do
       nil in results ->
-        wait_for_results(job)
+        :wait
 
       List.last(results) in ["dead", "cancelled"] and length(results) > 2 ->
         {:discard, :compensation_blocked}
 
       match?(["ack", status | _] when status in ["dead", "cancelled"], results) ->
-        perform(job)
+        :run
 
       true ->
-        :ok
+        :skip
     end
   end
 
-  defp resolve_status(%{condition: mode} = job, results) when mode in ["failure", "complete"] do
+  def decision(%{condition: mode}, results) when mode in ["failure", "complete"] do
     cond do
-      nil in results -> wait_for_results(job)
-      mode == "complete" or Enum.any?(results, &(&1 in ["dead", "cancelled"])) -> perform(job)
-      true -> :ok
+      nil in results -> :wait
+      mode == "complete" or Enum.any?(results, &(&1 in ["dead", "cancelled"])) -> :run
+      true -> :skip
     end
   end
 
-  defp resolve_status(job, results) do
+  def decision(_, results) do
     cond do
       "cancelled" in results ->
         {:discard, :dependency_cancelled}
@@ -61,10 +70,10 @@ defmodule Kiqside.Executor do
         {:discard, :dependency_failed}
 
       Enum.all?(results, &(&1 == "ack")) ->
-        perform(job)
+        :run
 
       true ->
-        wait_for_results(job)
+        :wait
     end
   end
 

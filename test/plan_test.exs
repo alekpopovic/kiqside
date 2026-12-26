@@ -7,6 +7,31 @@ defmodule PlanTest do
     def perform(_), do: :ok
   end
 
+  test "simulate routes assumed outcomes without scheduling jobs" do
+    Kiqside.Tenant.bind("simulation")
+
+    steps = [
+      {"a", Work, [], []},
+      {"b", Work, [], [after: ["a"]]},
+      {"c", Work, [], [after: ["a"], condition: "failure"]},
+      {"d", Work, [], [await: "approval"]},
+      {"e", Work, [], [after: ["d"]]}
+    ]
+
+    assert {:ok,
+            [
+              %{status: "dead"},
+              %{action: :dependency_failed},
+              %{action: :run},
+              %{action: :wait},
+              %{status: nil}
+            ]} = Flow.simulate(steps, %{"a" => "dead"})
+
+    assert {:ok, [_, _, %{action: :skip, status: "ack"}, _, _]} = Flow.simulate(steps, %{})
+    assert {:error, :invalid_outcomes} = Flow.simulate(steps, %{"missing" => "ack"})
+    assert {:ok, []} = Flow.list()
+  end
+
   test "preview redacts arguments and child roots wait for the parent" do
     Kiqside.Tenant.bind("plan")
     steps = [{"a", Work, ["secret"], []}, {"b", Work, [], [after: ["a"]]}]
