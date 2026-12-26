@@ -14,6 +14,21 @@ attempts = String.to_integer(System.get_env("KIQSIDE_LOGIN_ATTEMPTS", "10"))
 true = attempts in 1..1000
 
 config :kiqside_host,
+  passkey_origin:
+    (case System.get_env("KIQSIDE_PASSKEY_ORIGIN") do
+       value when value in [nil, ""] ->
+         nil
+
+       value ->
+         uri = URI.parse(value)
+
+         true =
+           is_binary(uri.host) and is_nil(uri.path) and is_nil(uri.userinfo) and is_nil(uri.query) and
+             is_nil(uri.fragment) and
+             (uri.scheme == "https" or (uri.scheme == "http" and uri.host == "localhost"))
+
+         value
+     end),
   login_attempts: attempts,
   role: role,
   session_seconds: seconds,

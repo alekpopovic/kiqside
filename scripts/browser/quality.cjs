@@ -11,7 +11,7 @@ const path=require('node:path');
   await page.goto('/login');
   await page.getByLabel('Username').fill('admin');
   await page.getByLabel('Password').fill(process.env.ADMIN_PASSWORD||'local-example-only');
-  await page.locator('button').click();
+  await page.locator('form button').click();
   await page.waitForSelector('.phx-connected');
   await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
   const failures=[];

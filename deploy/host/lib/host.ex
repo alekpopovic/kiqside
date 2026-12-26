@@ -155,6 +155,8 @@ defmodule KiqsideHost.Router do
     get("/auth/oidc", KiqsideHost.OIDC, :request)
     get("/auth/oidc/callback", KiqsideHost.OIDC, :callback)
     post("/login", KiqsideHost.Login, :login)
+    post("/passkeys/challenge", KiqsideHost.Passkeys, :challenge)
+    post("/passkeys/finish", KiqsideHost.Passkeys, :finish)
     post("/logout", KiqsideHost.Login, :logout)
   end
 
@@ -218,7 +220,13 @@ defmodule KiqsideHost.Endpoint do
   plug(Plug.Static, at: "/assets", from: {:kiqside_web, "priv"}, only: ~w(mark.svg))
   plug(Plug.Static, at: "/assets", from: :phoenix, only: ~w(phoenix.min.js))
   plug(Plug.Static, at: "/assets", from: :phoenix_live_view, only: ~w(phoenix_live_view.min.js))
-  plug(Plug.Static, at: "/assets", from: :kiqside_host, only: ~w(connect.js manifest.webmanifest))
+
+  plug(Plug.Static,
+    at: "/assets",
+    from: :kiqside_host,
+    only: ~w(connect.js passkeys.js manifest.webmanifest)
+  )
+
   plug(Plug.Session, @session)
   plug(KiqsideHost.Router)
 end
@@ -264,6 +272,7 @@ defmodule KiqsideHost.Application do
         )
 
         :ok = KiqsideHost.Accounts.migrate()
+        :ok = KiqsideHost.Passkeys.migrate()
         :ok = KiqsideHost.Activity.migrate()
         KiqsideHost.Drafts.migrate()
         :ok = Kiqside.Storage.Schema.migrate(Repo)

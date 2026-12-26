@@ -251,6 +251,12 @@ defmodule KiqsideHost.Login do
   def form(conn, _) do
     token = Plug.CSRFProtection.get_csrf_token()
 
+    passkeys =
+      if KiqsideHost.Passkeys.origin(),
+        do:
+          ~s(<button type="button" data-passkey="login">Sign in with a passkey</button><button type="button" data-passkey="register">Register passkey with credentials above</button><script src="/assets/passkeys.js" defer></script>),
+        else: ""
+
     html(conn, """
     <!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · Kiqside</title>
     <link rel="icon" href="/assets/mark.svg">
@@ -272,7 +278,7 @@ defmodule KiqsideHost.Login do
     <label>Username<input name="username" autocomplete="username" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
     <label>Verification or recovery code (if enabled)<input name="code" type="password" autocomplete="one-time-code"></label>
-    <button>Sign in</button></form>#{if KiqsideHost.OIDC.settings(), do: ~s(<a href="/auth/oidc">Single sign-on</a>), else: ""}</main></html>
+    <button>Sign in</button></form>#{passkeys}#{if KiqsideHost.OIDC.settings(), do: ~s(<a href="/auth/oidc">Single sign-on</a>), else: ""}</main></html>
     """)
   end
 

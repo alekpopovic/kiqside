@@ -19,6 +19,7 @@ SECRET_KEY_BASE=$(openssl rand -hex 64)
 export KIQSIDE_PORT=${VERIFY_PORT:-14000} GRAFANA_PORT=${VERIFY_GRAFANA_PORT:-13000}
 export ALLOWED_ORIGINS="http://localhost:$KIQSIDE_PORT" KIQSIDE_STORAGE=postgres
 export KIQSIDE_URL=$ALLOWED_ORIGINS
+export KIQSIDE_PASSKEY_ORIGIN=$KIQSIDE_URL
 unset ADMIN_TOTP KIQSIDE_USERS KIQSIDE_API_KEYS COMPOSE_PROFILES MIX_BUILD_PATH
 redis=$(docker run --rm -d -p 127.0.0.1::6379 redis:8-alpine)
 pg=$(docker run --rm -d -p 127.0.0.1::5432 -e POSTGRES_PASSWORD postgres:17-alpine)
@@ -54,4 +55,5 @@ bash scripts/restart-stack.sh
   trap 'rm -f "$PREVIEW_HTML"' EXIT
   (cd ../../kiqside_web && mix run --no-start ../branding/preview.exs)
   node quality.cjs
+  node passkeys.cjs
 )

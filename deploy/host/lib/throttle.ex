@@ -9,8 +9,10 @@ defmodule KiqsideHost.Throttle do
     {:ok, {0, %{}}}
   end
 
+  def call(%{method: "GET"} = conn, :login), do: call(conn, :login_page)
+
   def call(conn, scope) do
-    limit = if scope == :login, do: 20, else: 300
+    limit = if scope in [:login, :login_page], do: 20, else: 300
 
     if allow(scope, conn.remote_ip, limit),
       do: conn,

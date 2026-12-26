@@ -12,7 +12,7 @@ assert(/^http:\/\/localhost:1\d{4}$/.test(baseURL) && /^(ksverify|k7ui)/.test(pr
     await page.goto('/login');
     await page.getByLabel('Username').fill(name);
     await page.getByLabel('Password').fill(password);
-    await page.locator('button').click();
+    await page.locator('form button').click();
     await page.waitForSelector('.phx-connected');
     return page;
   };
