@@ -4,6 +4,8 @@ defmodule KiqsideHost.Access do
   def init(opts), do: opts
   def users, do: Application.fetch_env!(:kiqside_host, :users)
 
+  defp user(name), do: users()[name] || KiqsideHost.Accounts.user(name)
+
   def configure(accounts) do
     Map.new(accounts, fn {name, account} ->
       true =
@@ -59,7 +61,8 @@ defmodule KiqsideHost.Access do
       ["Bearer " <> token] ->
         keys = Application.get_env(:kiqside_host, :api_keys, [])
 
-        case Enum.find(keys, fn {_, value, _} -> Plug.Crypto.secure_compare(value, token) end) do
+        case Enum.find(keys, fn {_, value, _} -> Plug.Crypto.secure_compare(value, token) end) ||
+               KiqsideHost.Accounts.key(token) do
           {name, _, role} -> conn |> assign(:actor, "key:" <> name) |> assign(:role, role)
           _ -> conn |> send_resp(401, "Unauthorized") |> halt()
         end
@@ -88,7 +91,7 @@ defmodule KiqsideHost.Access do
   end
 
   def authenticate(name, password, code) do
-    with %{password: pass, totp: secret, revision: rev} <- users()[name],
+    with %{password: pass, totp: secret, revision: rev} <- user(name),
          true <- matches?(pass, password),
          true <- verify(name, secret, code) do
       [name, rev, System.system_time(:second) + 28800]
@@ -110,9 +113,13 @@ defmodule KiqsideHost.Access do
   end
 
   defp resolve([name, rev, expires]) do
-    with %{revision: ^rev, role: role} <- users()[name],
+    with %{revision: ^rev, role: role} <- user(name),
          true <- expires > System.system_time(:second),
          do: {name, role}
+  end
+
+  defp resolve([name, revision, expires, id]) do
+    if KiqsideHost.Accounts.valid?(name, id), do: resolve([name, revision, expires])
   end
 
   defp resolve(_), do: nil
@@ -123,6 +130,13 @@ defmodule KiqsideHost.Access do
       {name, role} ->
         socket =
           Phoenix.Component.assign(socket, audit_actor: name, role: role, logout_form: "logout")
+
+        socket =
+          Phoenix.LiveView.attach_hook(socket, :session_check, :handle_event, fn _, _, s ->
+            if resolve(session["identity"]) == {name, role},
+              do: {:cont, s},
+              else: {:halt, Phoenix.LiveView.redirect(s, to: "/login")}
+          end)
 
         {:cont,
          Phoenix.LiveView.attach_hook(socket, :expiry, :handle_info, fn _, s ->
@@ -139,7 +153,7 @@ defmodule KiqsideHost.Access do
   def allowed?(socket, action, nil) do
     case socket.assigns[:role] do
       "admin" ->
-        action in ~w(pause resume retry cancel scale move workflow create_queue rate cron_on cron_off drain restart outbox outbox_retry audit)
+        action in ~w(pause resume retry cancel scale move workflow create_queue rate cron_on cron_off drain restart outbox outbox_retry audit accounts)
 
       "operator" ->
         action in ~w(pause resume retry cancel move workflow)
@@ -191,10 +205,13 @@ defmodule KiqsideHost.Login do
       identity ->
         conn
         |> configure_session(renew: true)
-        |> put_session("identity", identity)
+        |> put_session("identity", KiqsideHost.Accounts.issue(identity))
         |> redirect(to: "/")
     end
   end
 
-  def logout(conn, _), do: conn |> configure_session(drop: true) |> redirect(to: "/login")
+  def logout(conn, _) do
+    KiqsideHost.Accounts.revoke(get_session(conn, "identity"))
+    conn |> configure_session(drop: true) |> redirect(to: "/login")
+  end
 end

@@ -249,6 +249,7 @@ defmodule KiqsideHost.Application do
           "CREATE TABLE IF NOT EXISTS kiqside_login(name text PRIMARY KEY,period bigint NOT NULL)"
         )
 
+        :ok = KiqsideHost.Accounts.migrate()
         :ok = Kiqside.Storage.Schema.migrate(Repo)
         :ok = Kiqside.Outbox.upgrade(Repo)
       end)
