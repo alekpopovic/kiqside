@@ -38,10 +38,17 @@ defmodule Kiqside.Runtime do
 
   @spec entries() :: [{binary(), binary(), binary(), boolean()}]
   def entries do
-    for entry = {expr, w, _, _} <- Config.get(:cron, []) do
-      id = elem(Kiqside.Cron.parse(entry), 1)
-      {id, expr, inspect(w), get("cron:" <> id) != false}
-    end
+    static =
+      for entry = {expr, w, _, _} <- Config.get(:cron, []) do
+        id = elem(Kiqside.Cron.parse(entry), 1)
+        {id, expr, inspect(w), get("cron:" <> id) != false}
+      end
+
+    static ++
+      for {_, id, w, _, _} <- Kiqside.Calendar.entries() do
+        [expr, _] = get("calendar")[String.replace_prefix(id, "runtime-", "")]
+        {id, expr, inspect(w), get("cron:" <> id) != false}
+      end
   end
 
   @spec suspend(boolean()) :: Kiqside.change()

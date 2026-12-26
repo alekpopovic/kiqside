@@ -61,6 +61,7 @@ config :kiqside,
   batch_size: String.to_integer(System.get_env("KIQSIDE_BATCH_SIZE", "1")),
   adaptive_batch: true,
   workers: [KiqsideHost.Probe],
+  cron_workers: [KiqsideHost.Probe],
   require_workers: true
 
 config :kiqside_web, pubsub: KiqsideHost.PubSub, authorize: {KiqsideHost.Access, :allowed?}

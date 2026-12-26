@@ -22,6 +22,7 @@ defmodule Kiqside.Web do
     {"audit", "Audit log", "M5 4h14v17H5z M8 12l3 3 5-6"},
     {"users", "Users", "M8 11a4 4 0 1 1 0-8 4 4 0 1 1 0 8 M2 21v-3q6-8 12 0v3 M18 8v6 M15 11h6"},
     {"settings", "Settings", "M3 6h18 M3 12h18 M3 18h18 M7 4v4 M15 10v4 M11 16v4"},
+    {"cron", "Cron", "M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18 M12 7v5h5"},
     {"alerts", "Alerts", "M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 21h4"}
   ]
 
@@ -150,7 +151,7 @@ defmodule Kiqside.Web do
       inventory: inventory,
       controls:
         Enum.filter(
-          ~w(create_queue scale rate drain restart retry cancel move pause resume cron_on cron_off outbox_retry audit),
+          ~w(create_queue scale rate drain restart retry cancel move pause resume cron_write cron_on cron_off outbox_retry audit),
           &allowed?(socket, &1, socket.assigns.tenant)
         ),
       editor: allowed?(socket, "workflow", socket.assigns.tenant) and Editor.workers() != [],
@@ -201,6 +202,11 @@ defmodule Kiqside.Web do
   end
 
   @impl true
+  def handle_event("cron_write", %{"name" => id, "expr" => expr, "worker" => worker}, socket)
+      when is_binary(id) do
+    mutate(socket, "cron_write", [id], {expr, worker})
+  end
+
   def handle_event("account", params, socket) do
     mod = Application.get_env(:kiqside_web, :accounts)
 
@@ -461,6 +467,7 @@ defmodule Kiqside.Web do
   end
 
   defp operation("rate", _, _), do: {:error, :invalid_rate}
+  defp operation("cron_write", id, {expr, worker}), do: Kiqside.Calendar.save(id, expr, worker)
   defp operation("cron_on", id, _), do: Kiqside.Runtime.set_cron(id, true)
   defp operation("cron_off", id, _), do: Kiqside.Runtime.set_cron(id, false)
   defp operation("drain", _, _), do: Kiqside.Runtime.suspend(true)
@@ -941,8 +948,8 @@ defmodule Kiqside.Web do
                 </tbody>
               </table>
             </section>
-            <div :if={@view == "nodes"} class="grid">
-              <section>
+            <div :if={@view in ~w(nodes cron)} class="grid">
+              <section :if={@view == "nodes"}>
                 <h2 id="nodes">Nodes</h2>
                 <p :if={@nodes == []}>No worker heartbeats received.</p>
                 <p :for={n <- @nodes}>
@@ -959,9 +966,23 @@ defmodule Kiqside.Web do
               </section>
               <section>
                 <h2>Cron · UTC</h2>
+                <form
+                  :if={"cron_write" in @controls and Kiqside.Config.get(:cron_workers, []) != []}
+                  phx-submit="cron_write"
+                  data-confirm="Save schedule? Existing names are updated."
+                >
+                  <input required name="name" placeholder="Schedule name" aria-label="Schedule name" />
+                  <input required name="expr" placeholder="0 9 * * *" aria-label="Cron expression" />
+                  <select name="worker" aria-label="Cron worker">
+                    <option :for={w <- Kiqside.Config.get(:cron_workers, [])}>{inspect(w)}</option>
+                  </select>
+                  <button>Save schedule</button>
+                </form>
                 <p :if={@cron == []}>No scheduled tasks.</p>
                 <p :for={{id, expr, worker, on} <- @cron}>
-                  {expr} · {worker} · {if on, do: "Enabled", else: "Disabled"}
+                  {String.replace_prefix(id, "runtime-", "")} · {expr} · {worker} · {if on,
+                    do: "Enabled",
+                    else: "Disabled"}
                   <button
                     :if={if(on, do: "cron_off", else: "cron_on") in @controls}
                     phx-click={if on, do: "cron_off", else: "cron_on"}

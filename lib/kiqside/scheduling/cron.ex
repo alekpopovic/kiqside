@@ -21,7 +21,7 @@ defmodule Kiqside.Cron do
   def handle_info(:timeout, entries) do
     now = DateTime.utc_now()
 
-    Enum.each(entries, fn entry ->
+    Enum.each(entries ++ Kiqside.Calendar.entries(), fn entry ->
       case tick(entry, now) do
         {:error, :duplicate} -> :ok
         {:error, reason} -> Logger.warning("Cron enqueue failed: #{inspect(reason)}")
