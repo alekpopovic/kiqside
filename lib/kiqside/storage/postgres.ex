@@ -386,25 +386,24 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) and Code.ensure_loaded?(Postgrex) do
         )
 
       queues =
-        for q <- Config.queues() do
-          [[size]] =
-            rows("SELECT count(*) FROM kiqside_jobs WHERE ns=$1 AND queue=$2 AND state='ready'", [
-              q
-            ])
-
-          head =
-            rows(
-              "SELECT raw FROM kiqside_jobs WHERE ns=$1 AND queue=$2 AND state='ready' ORDER BY pos LIMIT 1",
-              [q]
-            )
-
-          %{
-            name: q,
-            size: size,
-            paused: paused?(q),
-            head_age: Kiqside.Queues.age(List.first(List.flatten(head)))
-          }
-        end
+        rows(
+          """
+          WITH ready AS (
+            SELECT queue,count(*) AS size,min(pos) AS head
+            FROM kiqside_jobs WHERE ns=$1 AND state='ready' AND queue=ANY($2::text[]) GROUP BY queue
+          )
+          SELECT names.q,coalesce(r.size,0),w.name IS NOT NULL,j.raw
+          FROM unnest($2::text[]) WITH ORDINALITY AS names(q,ord)
+          LEFT JOIN ready r ON r.queue=names.q
+          LEFT JOIN kiqside_jobs j ON j.ns=$1 AND j.queue=names.q AND j.pos=r.head AND j.state='ready'
+          LEFT JOIN kiqside_windows w ON w.ns=$1 AND w.name='pause:' || names.q
+          ORDER BY names.ord
+          """,
+          [Config.queues()]
+        )
+        |> Enum.map(fn [name, size, paused, raw] ->
+          %{name: name, size: size, paused: paused, head_age: Kiqside.Queues.age(raw)}
+        end)
 
       {:ok,
        %{
