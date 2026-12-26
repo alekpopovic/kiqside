@@ -68,6 +68,7 @@ defmodule EditorTest do
                })
              )
 
+    assert :error = Editor.unlink(branch, "one", "fail")
     assert [{"one", [], 0, "success"}, {"fail", ["one"], 1, "failure"}] = Editor.graph(branch)
 
     assert {:ok, [_, {"two", _, _, [after: ["one"]]}]} =

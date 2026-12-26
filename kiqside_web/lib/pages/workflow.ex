@@ -7,6 +7,8 @@ defmodule Kiqside.Web.Pages.Workflow do
       <Kiqside.Web.Editor.panel
         :if={@editor}
         simulation={@simulation}
+        undo={assigns[:undo] || []}
+        redo={assigns[:redo] || []}
         draft={@draft}
         timeline={@timeline}
         selected={@selected}

@@ -37,6 +37,10 @@ async function check() {
     await page.locator('[name=args]').fill('["browser"]');
     await page.getByText('Add step',{exact:true}).click();
     await page.getByText('Stage 1',{exact:true}).waitFor();
+    await page.getByText('Undo last',{exact:true}).click();
+    await page.getByText('Stage 1',{exact:true}).waitFor({state:'hidden'});
+    await page.getByText('Redo',{exact:true}).click();
+    await page.getByText('Stage 1',{exact:true}).waitFor();
     await navigate('overview');
     await page.goBack();
     await page.getByText('Stage 1',{exact:true}).waitFor();

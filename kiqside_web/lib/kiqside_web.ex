@@ -94,6 +94,8 @@ defmodule Kiqside.Web do
        archive_hits: [],
        draft: [],
        draft_key: nil,
+       undo: [],
+       redo: [],
        simulation: [],
        timeline: [],
        selected: "",
@@ -120,6 +122,8 @@ defmodule Kiqside.Web do
           archive_hits: [],
           draft: [],
           draft_key: nil,
+          undo: [],
+          redo: [],
           simulation: [],
           timeline: [],
           selected: "",
@@ -346,6 +350,8 @@ defmodule Kiqside.Web do
            archive_hits: [],
            draft: [],
            draft_key: nil,
+           undo: [],
+           redo: [],
            simulation: [],
            timeline: [],
            selected: "",
@@ -444,7 +450,7 @@ defmodule Kiqside.Web do
   end
 
   def handle_event(action, params, socket)
-      when action in ~w(import-flow replay-flow add-step undo-step simulate link-step launch timeline approve pause-flow resume-flow) do
+      when action in ~w(import-flow replay-flow add-step undo-step redo-step unlink-step simulate link-step launch timeline approve pause-flow resume-flow) do
     if allowed?(socket, "workflow", socket.assigns[:tenant]) do
       {:noreply, scoped(socket, fn -> edit(action, params, socket) end)}
     else
@@ -455,6 +461,20 @@ defmodule Kiqside.Web do
   def handle_event(_, _, socket), do: {:noreply, assign(socket, notice: "Invalid request")}
 
   defp save_draft(socket, steps) do
+    if steps == socket.assigns.draft do
+      socket
+    else
+      persist_draft(
+        assign(socket,
+          undo: Enum.take([socket.assigns.draft | socket.assigns[:undo] || []], 20),
+          redo: []
+        ),
+        steps
+      )
+    end
+  end
+
+  defp persist_draft(socket, steps) do
     key = Base.url_encode64(:crypto.strong_rand_bytes(24))
     Feed.draft(socket.assigns[:audit_actor], if(steps != [], do: {key, steps}))
     assign(socket, draft: steps, draft_key: key, simulation: [], notice: nil)
@@ -513,8 +533,27 @@ defmodule Kiqside.Web do
     end
   end
 
-  defp edit("undo-step", _, socket),
-    do: save_draft(socket, Enum.drop(socket.assigns.draft, -1))
+  defp edit("unlink-step", %{"parent" => parent, "child" => child}, socket) do
+    case Editor.unlink(socket.assigns.draft, parent, child) do
+      {:ok, steps} -> save_draft(socket, steps)
+      _ -> assign(socket, notice: "This condition needs a parent")
+    end
+  end
+
+  defp edit(action, _, socket) when action in ~w(undo-step redo-step) do
+    {from, to} = if action == "undo-step", do: {:undo, :redo}, else: {:redo, :undo}
+
+    case socket.assigns[from] do
+      [steps | rest] ->
+        socket
+        |> assign(from, rest)
+        |> assign(to, [socket.assigns.draft | socket.assigns[to]])
+        |> persist_draft(steps)
+
+      _ ->
+        socket
+    end
+  end
 
   defp edit("launch", _, socket) do
     case Kiqside.Flow.start(socket.assigns.draft, socket.assigns.draft_key) do
@@ -525,6 +564,8 @@ defmodule Kiqside.Web do
         assign(socket,
           draft: [],
           draft_key: nil,
+          undo: [],
+          redo: [],
           simulation: [],
           timeline: [],
           selected: id,
@@ -899,6 +940,8 @@ defmodule Kiqside.Web do
             <Kiqside.Web.Pages.Workflow.panel
               :if={@view == "workflows"}
               archive_hits={@archive_hits}
+              undo={assigns[:undo] || []}
+              redo={assigns[:redo] || []}
               draft={@draft}
               editor={@editor}
               selected={@selected}

@@ -118,6 +118,18 @@ defmodule Kiqside.Web.Editor do
     end
   end
 
+  def unlink(steps, parent, child) do
+    with {_, w, args, opts} <- List.keyfind(steps, child, 0),
+         parents = opts[:after] || [],
+         true <- parent in parents,
+         left = List.delete(parents, parent),
+         true <- left != [] or opts[:condition] in [nil, "success"] do
+      {:ok, List.keyreplace(steps, child, 0, {child, w, args, Keyword.put(opts, :after, left)})}
+    else
+      _ -> :error
+    end
+  end
+
   def panel(assigns) do
     ~H"""
     <section>
@@ -154,7 +166,18 @@ defmodule Kiqside.Web.Editor do
           <article :for={{name, parents, _, condition} <- rows} draggable="true" data-step={name}>
             <b>{name}</b>
             <br />{condition}
-            <div :for={parent <- parents}>↳ {parent}</div>
+            <div :for={parent <- parents}>
+              ↳ {parent}
+              <button
+                type="button"
+                phx-click="unlink-step"
+                phx-value-parent={parent}
+                phx-value-child={name}
+                aria-label={"Disconnect #{parent} from #{name}"}
+              >
+                ×
+              </button>
+            </div>
           </article>
         </div>
       </div>
@@ -199,7 +222,10 @@ defmodule Kiqside.Web.Editor do
         <label>Finish by (UTC) <input type="datetime-local" name="deadline" /></label>
         <button>Add step</button>
       </form>
-      <button :if={@draft != []} phx-click="undo-step">Undo last</button>
+      <button type="button" disabled={assigns[:undo] in [nil, []]} phx-click="undo-step">
+        Undo last
+      </button>
+      <button type="button" disabled={assigns[:redo] in [nil, []]} phx-click="redo-step">Redo</button>
       <button :if={@draft != []} phx-click="launch" data-confirm="Submit these jobs?">
         Run workflow
       </button>
