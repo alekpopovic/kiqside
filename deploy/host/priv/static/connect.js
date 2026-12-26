@@ -1,5 +1,5 @@
 const token = document.querySelector('meta[name="csrf-token"]').content;
-const live = new LiveView.LiveSocket("/live", Phoenix.Socket, {params: () => {
+const live = new LiveView.LiveSocket("/live", Phoenix.Socket, {hooks: {Designer}, params: () => {
   let theme, locale;
   try { theme = localStorage.getItem('kiqside.theme'); locale = localStorage.getItem('kiqside.locale'); } catch {}
   return {_csrf_token: token, theme, locale};

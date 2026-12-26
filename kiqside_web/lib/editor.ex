@@ -162,6 +162,25 @@ defmodule Kiqside.Web.Editor do
           <button>{t(@locale, "Import draft")}</button>
         </form>
       </details>
+      <details
+        :if={@draft != []}
+        id="workflow-board"
+        phx-hook="Designer"
+        data-nodes={
+          Jason.encode!(for {id, parents, depth, _} <- graph(@draft), do: [id, parents, depth])
+        }
+      >
+        <summary>{t(@locale, "Design canvas")}</summary>
+        <p>{t(@locale, "Drag to move. Select a parent and then a child to connect.")}</p>
+        <label>
+          {t(@locale, "Diagram zoom")} <input type="range" min="40" max="160" step="10" value="100" />
+        </label>
+        <button type="button" data-reset>{t(@locale, "Reset positions")}</button>
+        <div class="board-window">
+          <div id="design-surface" class="board" phx-update="ignore"></div>
+        </div>
+        <svg id="design-map" class="mini" phx-update="ignore" aria-hidden="true"></svg>
+      </details>
       <label :if={@draft != []}>
         {t(@locale, "Diagram zoom")}
         <input type="range" min="50" max="160" value="100" step="10" id="dag-zoom" />

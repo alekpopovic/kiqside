@@ -1,6 +1,11 @@
 defmodule Kiqside.Web.I18n do
   @moduledoc "Dashboard labels. Keep submitted values and user-supplied data unchanged."
   @labels %{
+    "Drag to move. Select a parent and then a child to connect." =>
+      {"Prevucite korak da ga pomerite. Izaberite prethodni pa naredni korak da ih povežete.",
+       "Povucite korak za pomicanje. Odaberite prethodni pa sljedeći korak za povezivanje."},
+    "Reset positions" => {"Vrati položaje", "Vrati položaje"},
+    "Design canvas" => {"Radna površina", "Radna površina"},
     "No matching job" => {"Posao nije pronađen", "Posao nije pronađen"},
     "Reveal private job data? This is audited." =>
       {"Otkriti privatne podatke posla? Pristup se beleži.",

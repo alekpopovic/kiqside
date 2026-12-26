@@ -127,3 +127,8 @@
 #ks-commands button:is(:focus,:hover){background:#603bd7;color:white}
 #ks [data-coverage=missing]{background:repeating-linear-gradient(135deg,var(--line),var(--line) 2px,transparent 2px,transparent 5px)!important;min-height:10px}
 #ks [data-coverage=partial]{border-bottom:3px solid #d98a24}
+#ks .board-window{overflow:auto;max-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+#ks .board{position:relative;color:var(--accent);background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/16px 16px}
+#ks .board button{position:absolute;left:0;top:0;width:164px;height:56px;cursor:grab;touch-action:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ks .board button[aria-pressed=true]{background:var(--accent);color:var(--card)}
+#ks .mini{display:block;height:80px;width:180px;max-width:100%;color:var(--accent);background:var(--bg);cursor:crosshair;margin:8px 0 0 auto}

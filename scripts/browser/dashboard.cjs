@@ -44,6 +44,9 @@ async function check() {
     await page.locator('[name=args]').fill('["browser"]');
     await page.getByText('Add step',{exact:true}).click();
     await page.getByText('Stage 1',{exact:true}).waitFor();
+    await page.locator('#workflow-board summary').click();
+    await page.locator('.board button').first().waitFor();
+    assert(await page.locator('#design-map rect').count() >= 2);
     await page.getByText('Undo last',{exact:true}).click();
     await page.getByText('Stage 1',{exact:true}).waitFor({state:'hidden'});
     await page.getByText('Redo',{exact:true}).click();
