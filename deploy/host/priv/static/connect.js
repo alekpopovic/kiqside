@@ -81,7 +81,10 @@ function openCommands() {
     }
     for (const link of links) {
       const name = link.textContent.trim();
-      if (name.toLowerCase().includes(query.toLowerCase())) option(name, () => link.click());
+      const view = new URL(link.href).searchParams.get('view');
+      if (name.toLowerCase().includes(query.toLowerCase()) || view === query.toLowerCase()) {
+        option(name, () => link.click());
+      }
     }
     const history = links.find(link => link.href.endsWith('view=history'));
     if (query && history) option('Filter history · ' + query, () => {
