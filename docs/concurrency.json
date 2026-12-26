@@ -5,22 +5,21 @@
     "jobs": 15000,
     "rate": 0,
     "queue_latency_us": {
-      "50": 1384633,
-      "95": 2351658,
-      "99": 2451743
+      "50": 1345208,
+      "95": 2543590,
+      "99": 2634768
     },
-    "beam_bytes": 86825112,
+    "beam_bytes": 86874888,
     "beam_schedulers": 3,
-    "reductions_per_job": 4132.4866,
-    "garbage_collections": 35052,
-    "reclaimed_words": 69952541,
-    "redis_bytes": 4539904.0,
-    "redis_commands_per_job": 2.896333333333333,
-    "redis_cpu_percent": 45.21124780557385,
-    "enqueue_ms": 405.196,
-    "total_ms": 2916.48,
-    "jobs_per_second": 5143,
-    "revision": "7172f7e"
+    "reductions_per_job": 4133.7512,
+    "garbage_collections": 34781,
+    "reclaimed_words": 69832309,
+    "redis_bytes": 4491800.0,
+    "redis_commands_per_job": 2.893866666666667,
+    "redis_cpu_percent": 46.95171736215813,
+    "enqueue_ms": 399.611,
+    "total_ms": 3090.117,
+    "jobs_per_second": 4854
   },
   {
     "workers": "100",
@@ -28,22 +27,21 @@
     "jobs": 15000,
     "rate": 0,
     "queue_latency_us": {
-      "50": 1463538,
-      "95": 2160665,
-      "99": 2208143
+      "50": 1199025,
+      "95": 1990727,
+      "99": 2098073
     },
-    "beam_bytes": 88011800,
+    "beam_bytes": 88959176,
     "beam_schedulers": 3,
-    "reductions_per_job": 4138.2512,
-    "garbage_collections": 34858,
-    "reclaimed_words": 69663535,
-    "redis_bytes": 4542120.0,
-    "redis_commands_per_job": 2.8195333333333332,
-    "redis_cpu_percent": 60.1863437670171,
-    "enqueue_ms": 456.026,
-    "total_ms": 2688.472,
-    "jobs_per_second": 5579,
-    "revision": "7172f7e"
+    "reductions_per_job": 4136.711266666666,
+    "garbage_collections": 34686,
+    "reclaimed_words": 69455550,
+    "redis_bytes": 4422336.0,
+    "redis_commands_per_job": 2.8049333333333335,
+    "redis_cpu_percent": 61.434453877657845,
+    "enqueue_ms": 458.366,
+    "total_ms": 2613.343,
+    "jobs_per_second": 5740
   },
   {
     "workers": "500",
@@ -51,21 +49,64 @@
     "jobs": 15000,
     "rate": 0,
     "queue_latency_us": {
-      "50": 1060951,
-      "95": 1683962,
-      "99": 1746220
+      "50": 1531739,
+      "95": 2607078,
+      "99": 2765178
     },
-    "beam_bytes": 107700872,
+    "beam_bytes": 106993760,
     "beam_schedulers": 3,
-    "reductions_per_job": 4184.528733333334,
-    "garbage_collections": 36288,
-    "reclaimed_words": 69523014,
-    "redis_bytes": 4477104.0,
-    "redis_commands_per_job": 2.7438,
-    "redis_cpu_percent": 62.51958106350513,
-    "enqueue_ms": 458.049,
-    "total_ms": 2264.305,
-    "jobs_per_second": 6625,
-    "revision": "7172f7e"
+    "reductions_per_job": 4198.589733333333,
+    "garbage_collections": 36123,
+    "reclaimed_words": 69658415,
+    "redis_bytes": 4442272.0,
+    "redis_commands_per_job": 2.7584,
+    "redis_cpu_percent": 60.072340980187704,
+    "enqueue_ms": 602.611,
+    "total_ms": 3498.432,
+    "jobs_per_second": 4288
+  },
+  {
+    "workers": "1000",
+    "batch_size": "32",
+    "jobs": 15000,
+    "rate": 0,
+    "queue_latency_us": {
+      "50": 2167049,
+      "95": 3312520,
+      "99": 3337109
+    },
+    "beam_bytes": 120267064,
+    "beam_schedulers": 3,
+    "reductions_per_job": 4260.994466666667,
+    "garbage_collections": 38021,
+    "reclaimed_words": 70067884,
+    "redis_bytes": 4448680.0,
+    "redis_commands_per_job": 2.7588666666666666,
+    "redis_cpu_percent": 57.69315114532188,
+    "enqueue_ms": 857.35,
+    "total_ms": 4272.729,
+    "jobs_per_second": 3511
+  },
+  {
+    "workers": "2000",
+    "batch_size": "32",
+    "jobs": 15000,
+    "rate": 0,
+    "queue_latency_us": {
+      "50": 1035584,
+      "95": 1926962,
+      "99": 1961963
+    },
+    "beam_bytes": 161454192,
+    "beam_schedulers": 3,
+    "reductions_per_job": 4388.468866666667,
+    "garbage_collections": 40041,
+    "reclaimed_words": 70707071,
+    "redis_bytes": 4436088.0,
+    "redis_commands_per_job": 2.7708,
+    "redis_cpu_percent": 57.85197340708574,
+    "enqueue_ms": 582.956,
+    "total_ms": 2777.582,
+    "jobs_per_second": 5400
   }
 ]

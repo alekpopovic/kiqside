@@ -137,8 +137,10 @@ Run `bash bench/concurrency.sh` with Docker and Mix. Each burst starts a fresh R
 
 | Workers | Jobs/s | P95 queue wait | P99 queue wait | Redis commands/job |
 |---:|---:|---:|---:|---:|
-| 50 | 5,143 | 2,352 ms | 2,452 ms | 2.90 |
-| 100 | 5,579 | 2,161 ms | 2,208 ms | 2.82 |
-| 500 | 6,625 | 1,684 ms | 1,746 ms | 2.74 |
+| 50 | 4,854 | 2,544 ms | 2,635 ms | 2.89 |
+| 100 | 5,740 | 1,991 ms | 2,098 ms | 2.80 |
+| 500 | 4,288 | 2,607 ms | 2,765 ms | 2.76 |
+| 1000 | 3,511 | 3,313 ms | 3,337 ms | 2.76 |
+| 2000 | 5,400 | 1,927 ms | 1,962 ms | 2.77 |
 
-[Raw samples](https://www.alekpopovic.com/kiqside/concurrency.json) for 7172f7e used a shared i5-8265U, three online BEAM schedulers, batch size 32 and 15,000 jobs containing a sequence number and submission timestamp. Each row is one burst with ongoing soak tests on the same host. Repeat with the target production payload and sustained arrival rate before choosing a pool size.
+[Raw samples](https://www.alekpopovic.com/kiqside/concurrency.json) for the RC5 development cycle used a shared i5-8265U, three online BEAM schedulers, batch size 32 and 15,000 jobs containing a sequence number and submission timestamp. Each row is one burst with ongoing soak tests on the same host. Repeat with the target production payload and sustained arrival rate before choosing a pool size.

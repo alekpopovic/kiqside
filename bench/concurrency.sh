@@ -7,7 +7,7 @@ mkdir -p "$out"
 db=
 cleanup() { if [[ -n "$db" ]]; then docker rm -fv "$db" >/dev/null; fi; }
 trap cleanup EXIT
-for workers in 50 100 500; do
+for workers in 50 100 500 1000 2000; do
   db=$(docker run -d -p 127.0.0.1::6379 redis:8-alpine redis-server --save '' --appendonly no)
   for _ in {1..30}; do
     if docker exec "$db" redis-cli ping | grep -qx PONG; then break; fi
@@ -19,3 +19,10 @@ for workers in 50 100 500; do
   cleanup
   db=
 done
+python3 - "$out" <<'PY'
+from pathlib import Path
+import json, sys
+out = Path(sys.argv[1])
+samples = [json.loads((out/f"{n}.json").read_text()) for n in (50,100,500,1000,2000)]
+(out/"concurrency.json").write_text(json.dumps(samples,indent=2)+"\n")
+PY
