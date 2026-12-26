@@ -62,7 +62,7 @@ defmodule Kiqside.Job do
       condition: Keyword.get(opts, :condition, "success"),
       depends_on: Keyword.get(opts, :depends_on, []),
       unique_for: Keyword.get(opts, :unique_for, 0),
-      queue: queue_name(Keyword.get(opts, :queue, Keyword.get(opts, :priority, "default"))),
+      queue: route(opts),
       max_retries: Keyword.get(opts, :max_retries, Config.get(:max_retries, 3)),
       timeout: Keyword.get(opts, :timeout, Config.get(:timeout, 30_000)),
       tags: Keyword.get(opts, :tags, []),
@@ -122,6 +122,25 @@ defmodule Kiqside.Job do
     if Kiqside.Tracing in Config.get(:middleware, []), do: Kiqside.Tracing.inject()
   end
 
+  defp route(opts) do
+    case {Keyword.fetch(opts, :queue), opts[:priority]} do
+      {{:ok, q}, _} ->
+        queue_name(q)
+
+      {:error, n} when is_integer(n) and n in 0..9 ->
+        Map.get(Config.get(:priority_queues, %{}), n, default_band(n)) |> queue_name()
+
+      {:error, nil} ->
+        "default"
+
+      {:error, other} ->
+        queue_name(other)
+    end
+  end
+
+  defp default_band(n) when n < 3, do: "high"
+  defp default_band(n) when n < 7, do: "default"
+  defp default_band(_), do: "low"
   defp queue_name(q) when is_atom(q), do: Atom.to_string(q)
   defp queue_name(q), do: q
 

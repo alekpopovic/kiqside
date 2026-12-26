@@ -15,11 +15,17 @@ defmodule Kiqside.Config do
   end
 
   def groups do
-    static = static_groups()
+    case Kiqside.Runtime.get("queues") do
+      nil -> static_groups()
+      extra -> with_dynamic(static_groups(), extra)
+    end
+  end
+
+  defp with_dynamic(static, dynamic) do
     names = Enum.flat_map(static, &elem(&1, 0))
 
     extra =
-      for {name, count} <- Kiqside.Runtime.get("queues") || %{},
+      for {name, count} <- dynamic,
           name not in names,
           do: {[name], count}
 
@@ -156,6 +162,16 @@ defmodule Kiqside.Config do
 
   defp validate_queues! do
     names = queues()
+    bands = get(:priority_queues, %{})
+
+    check(
+      :priority_queues,
+      is_map(bands) and
+        Enum.all?(bands, fn {n, q} ->
+          n in 0..9 and (is_binary(q) or is_atom(q)) and to_string(q) in names
+        end)
+    )
+
     Enum.each(names, &rate/1)
     for q <- names, do: count!(queue_option(q, :global_limit, 1))
     check(:queues, names != [] and names == Enum.uniq(names) and "" not in names)

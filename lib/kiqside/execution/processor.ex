@@ -193,7 +193,7 @@ defmodule Kiqside.Processor do
   end
 
   defp reserve(state, reserved) do
-    case Kiqside.Batch.reserve(order(state.queues, Config.get(:fair_every, nil))) do
+    case Kiqside.Batch.reserve(order(state.queues, Config.get(:fair_every, 20))) do
       {:ok, token, raw} -> start_job(state, token, raw, reserved)
       {:ok, nil} -> poll(state, state.idle)
       {:error, _} -> poll(state, 1000)
