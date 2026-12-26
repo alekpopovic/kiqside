@@ -99,9 +99,8 @@ defmodule Kiqside.Client do
 
   defp prepare(worker, rows, opts) do
     Enum.reduce_while(rows, {:ok, []}, fn args, {:ok, acc} ->
-      with {:ok, job, json} <- Job.prepare(worker, args, opts, nil) do
-        {:cont, {:ok, [{job, json} | acc]}}
-      else
+      case Job.prepare(worker, args, opts, nil) do
+        {:ok, job, json} -> {:cont, {:ok, [{job, json} | acc]}}
         error -> {:halt, error}
       end
     end)

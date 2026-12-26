@@ -71,3 +71,41 @@ IO.inspect(%{
 })
 
 true = length(cases) > 0 and survivors == []
+
+# Exercise both sides of the retry budget and reject negative delays.
+for {from, to, kind} <- [
+      {"when n < max", "when n <= max", :exhausted},
+      {"when n < max", "when n > max", :remaining},
+      {"and delay >= 0", "and delay > 0", :zero},
+      {"and delay >= 0", "and delay >= -1", :negative}
+    ] do
+  source = File.read!(path)
+  true = String.contains?(source, from)
+  mutant = Module.concat([RetryMutant, Macro.camelize(to_string(kind))])
+
+  source
+  |> String.replace("defmodule Kiqside.Retry do", "defmodule #{inspect(mutant)} do")
+  |> String.replace(from, to)
+  |> Code.compile_string()
+
+  j = Kiqside.Job.new(__MODULE__, [])
+
+  probe =
+    case kind do
+      :exhausted -> {%{j | retry_count: j.max_retries}, {:retry, 0}}
+      :remaining -> {j, {:retry, 0}}
+      :zero -> {j, {:snooze, 0}}
+      :negative -> {j, {:snooze, -1}}
+    end
+
+  {job, outcome} = probe
+
+  classify = fn
+    {:dead, _} -> :dead
+    {:schedule, next} -> {:schedule, next.retry_count}
+  end
+
+  true = classify.(Kiqside.Retry.outcome(job, outcome)) != classify.(mutant.outcome(job, outcome))
+end
+
+IO.puts("Killed 4 additional retry boundary mutants")
