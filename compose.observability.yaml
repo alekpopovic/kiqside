@@ -9,7 +9,7 @@ services:
     profiles: [observability]
     image: grafana/loki:3.5.3
     command: ["-config.file=/etc/loki/local-config.yaml"]
-    volumes: ["loki-data:/tmp/loki"]
+    volumes: ["loki-data:/loki"]
     restart: unless-stopped
   tempo:
     profiles: [observability]
