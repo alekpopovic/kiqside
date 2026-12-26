@@ -139,7 +139,7 @@ defmodule KiqsideHost.Access do
   def allowed?(socket, action, nil) do
     case socket.assigns[:role] do
       "admin" ->
-        action in ~w(pause resume retry cancel scale move workflow create_queue rate cron_on cron_off drain restart outbox outbox_retry)
+        action in ~w(pause resume retry cancel scale move workflow create_queue rate cron_on cron_off drain restart outbox outbox_retry audit)
 
       "operator" ->
         action in ~w(pause resume retry cancel move workflow)

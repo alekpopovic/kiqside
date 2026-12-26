@@ -13,7 +13,14 @@ defmodule Kiqside.Web do
     {"workflows", "Workflows",
      "M3 3h6v6H3z M15 15h6v6h-6z M6 9v6q0 3 3 3h6 M15 3h6v6h-6z M9 6h6"},
     {"analytics", "Analytics", "M4 20V10 M12 20V4 M20 20v-7"},
-    {"nodes", "Infrastructure", "M8 3h8v6H8z M12 9v4 M5 16v-3h14v3 M2 16h6v5H2z M16 16h6v5h-6z"}
+    {"nodes", "Infrastructure", "M8 3h8v6H8z M12 9v4 M5 16v-3h14v3 M2 16h6v5H2z M16 16h6v5h-6z"},
+    {"jobs", "Jobs", "M3 5h18v15H3z M7 10h10 M7 15h7"},
+    {"failed", "Failed jobs", "M12 3L2 21h20z M12 10v4 M12 17v1"},
+    {"scheduled", "Scheduled", "M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4"},
+    {"workers", "Workers", "M3 4h18v16H3z M5 12h3l2-5 4 10 2-5h3"},
+    {"logs", "Live log", "M3 5h18v14H3z M7 9l3 3-3 3 M13 15h4"},
+    {"audit", "Audit log", "M5 4h14v17H5z M8 12l3 3 5-6"},
+    {"alerts", "Alerts", "M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 21h4"}
   ]
 
   @impl true
@@ -48,6 +55,7 @@ defmodule Kiqside.Web do
 
     {:ok,
      assign(socket,
+       threshold: 60,
        archive_hits: [],
        draft: [],
        draft_key: nil,
@@ -123,10 +131,16 @@ defmodule Kiqside.Web do
         do: Feed.fetch(:snapshot, &Kiqside.Insights.snapshot/0),
         else: %{active: [], audit: [], redis_bytes: nil}
 
+    kind = %{"jobs" => :ready, "failed" => :dead, "scheduled" => :scheduled}[view]
+
+    inventory =
+      if kind, do: Feed.fetch(kind, fn -> value(Kiqside.Inventory.list(kind), []) end), else: []
+
     assign(socket,
+      inventory: inventory,
       controls:
         Enum.filter(
-          ~w(create_queue scale rate drain restart),
+          ~w(create_queue scale rate drain restart retry cancel move pause resume cron_on cron_off outbox_retry audit),
           &allowed?(socket, &1, socket.assigns.tenant)
         ),
       editor: allowed?(socket, "workflow", socket.assigns.tenant) and Editor.workers() != [],
@@ -177,6 +191,18 @@ defmodule Kiqside.Web do
   end
 
   @impl true
+  def handle_event("selection", %{"op" => action, "ids" => ids}, socket)
+      when is_list(ids) and action in ~w(cancel retry) do
+    mutate(socket, action, ids |> Enum.filter(&is_binary/1) |> Enum.uniq() |> Enum.take(100), nil)
+  end
+
+  def handle_event("threshold", %{"seconds" => n}, socket) when is_binary(n) do
+    case Integer.parse(n) do
+      {v, ""} when v > 0 -> {:noreply, assign(socket, threshold: v)}
+      _ -> {:noreply, socket}
+    end
+  end
+
   def handle_event("theme", %{"theme" => mode}, socket) when mode in ~w(system light dark),
     do: {:noreply, assign(socket, theme: mode)}
 
@@ -444,6 +470,8 @@ defmodule Kiqside.Web do
           controls: [],
           editor: false,
           outbox: [],
+          inventory: [],
+          threshold: 60,
           css: @styles,
           views: @views,
           view: "overview",
@@ -481,6 +509,7 @@ defmodule Kiqside.Web do
           <nav aria-label="Dashboard">
             <.link
               :for={{key, label, icon} <- @views}
+              :if={key != "audit" or "audit" in @controls}
               patch={@path <> "?view=" <> key}
               aria-current={if @view == key, do: "page"}
               class="flex items-center gap-3 rounded-lg px-3 py-3"
@@ -552,6 +581,23 @@ defmodule Kiqside.Web do
 
           <p :if={!@stats} role="alert">Statistics unavailable. Retrying…</p>
           <div :if={@stats}>
+            <Kiqside.Web.Operations.inventory
+              :if={@view in ~w(jobs failed scheduled)}
+              view={@view}
+              inventory={@inventory}
+              controls={@controls}
+              q={@q}
+              detail={@detail}
+            />
+            <Kiqside.Web.Operations.events
+              :if={@view in ~w(workers logs alerts) or (@view == "audit" and "audit" in @controls)}
+              view={@view}
+              nodes={@nodes}
+              history={@history}
+              stats={@stats}
+              threshold={@threshold}
+              snapshot={@snapshot}
+            />
             <div :if={@view == "overview"} class="grid metrics">
               <article :for={
                 {label, count} <- [
@@ -592,7 +638,7 @@ defmodule Kiqside.Web do
                     <td>{Map.get(q, :head_age, 0)} s</td>
                     <td>
                       <button
-                        :if={@admin}
+                        :if={if(q.paused, do: "resume", else: "pause") in @controls}
                         phx-click={if q.paused, do: "resume", else: "pause"}
                         phx-value-id={q.name}
                       >
@@ -606,15 +652,19 @@ defmodule Kiqside.Web do
             <div :if={@view == "queues"} class="tools">
               <section :if={@admin}>
                 <h2>Job actions</h2>
-                <form phx-submit="bulk" data-confirm="Apply to up to 100 jobs?">
+                <form
+                  :if={"retry" in @controls or "cancel" in @controls}
+                  phx-submit="bulk"
+                  data-confirm="Apply to up to 100 jobs?"
+                >
                   <input name="ids" placeholder="Space-separated job IDs" required />
                   <select name="op">
-                    <option>retry</option>
-                    <option>cancel</option>
+                    <option :if={"retry" in @controls}>retry</option>
+                    <option :if={"cancel" in @controls}>cancel</option>
                   </select>
                   <button>Apply</button>
                 </form>
-                <form id="transfer" phx-submit="move">
+                <form :if={"move" in @controls} id="transfer" phx-submit="move">
                   <input name="job_id" placeholder="Ready job IDs" required />
                   <select name="queue" aria-label="Target queue">
                     <option :for={q <- Kiqside.Config.queues()}>{q}</option>
@@ -675,7 +725,7 @@ defmodule Kiqside.Web do
                 <button :if={"restart" in @controls} phx-click="restart" phx-value-id="tenant">
                   Resume tenant
                 </button>
-                <details>
+                <details :if={"audit" in @controls}>
                   <summary>Audit log</summary>
                   <p :for={row <- @snapshot.audit}>
                     {row["at"]} · {row["actor"]} · {row["action"]} · {row["target"]} · {row["status"]}
@@ -687,7 +737,7 @@ defmodule Kiqside.Web do
                 <p :for={[seq, attempts, error, failed] <- @outbox}>
                   #{seq} · {attempts} attempts · {error}
                   <button
-                    :if={failed}
+                    :if={failed and "outbox_retry" in @controls}
                     phx-click="outbox_retry"
                     phx-value-id={seq}
                     data-confirm="Retry delivery?"
@@ -777,7 +827,7 @@ defmodule Kiqside.Web do
               </ol>
               <pre :if={@detail}>{inspect(@detail,pretty: true)}</pre>
               <button
-                :if={@admin and @detail != nil and @detail[:status] == "pending"}
+                :if={"cancel" in @controls and @detail != nil and @detail[:status] == "pending"}
                 phx-click="cancel"
                 phx-value-id={@detail.id}
                 data-confirm="Cancel pending job?"
@@ -804,7 +854,7 @@ defmodule Kiqside.Web do
                     <td>{DateTime.from_unix!(String.to_integer(r["at"]))}</td>
                     <td>
                       <button
-                        :if={@admin and r["status"] == "dead"}
+                        :if={"retry" in @controls and r["status"] == "dead"}
                         phx-click="retry"
                         phx-value-id={r["id"]}
                         data-confirm="Retry job?"
@@ -838,7 +888,7 @@ defmodule Kiqside.Web do
                 <p :for={{id, expr, worker, on} <- @cron}>
                   {expr} · {worker} · {if on, do: "Enabled", else: "Disabled"}
                   <button
-                    :if={@admin}
+                    :if={if(on, do: "cron_off", else: "cron_on") in @controls}
                     phx-click={if on, do: "cron_off", else: "cron_on"}
                     phx-value-id={id}
                   >

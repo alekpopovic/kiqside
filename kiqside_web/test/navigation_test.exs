@@ -5,7 +5,8 @@ defmodule NavigationTest do
   test "deep links preserve the host mount and draft, with a safe fallback" do
     socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: nil, draft: [:step]}}
 
-    for view <- ~w(overview queues history workflows analytics nodes unknown) do
+    for view <-
+          ~w(overview queues history workflows analytics nodes failed jobs scheduled workers alerts logs unknown) do
       {:noreply, next} = Web.handle_params(%{"view" => view}, "https://host/ops", socket)
       expected = if view == "unknown", do: "overview", else: view
       assert next.assigns.view == expected
