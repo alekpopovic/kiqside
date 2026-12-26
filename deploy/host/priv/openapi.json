@@ -1,0 +1,164 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Kiqside host",
+    "version": "1.0.0"
+  },
+  "security": [
+    {
+      "basic": [],
+      "client": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "basic": {
+        "type": "http",
+        "scheme": "basic"
+      },
+      "client": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Kiqside-Client",
+        "description": "Send api as the header value."
+      }
+    }
+  },
+  "paths": {
+    "/jobs": {
+      "post": {
+        "summary": "Enqueue a fixed outbox probe",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Invalid request or service unavailable"
+          }
+        }
+      }
+    },
+    "/jobs/{id}": {
+      "get": {
+        "summary": "Read a job result",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Invalid request or service unavailable"
+          }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "summary": "Read queue counts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Invalid request or service unavailable"
+          }
+        }
+      }
+    },
+    "/workflows/{id}": {
+      "get": {
+        "summary": "Read workflow status without arguments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Invalid request or service unavailable"
+          }
+        }
+      }
+    },
+    "/workflows/{id}/signals/{name}": {
+      "post": {
+        "summary": "Release a named event or approval",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Invalid request or service unavailable"
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Read readiness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Invalid request or service unavailable"
+          }
+        },
+        "security": []
+      }
+    },
+    "/metrics": {
+      "get": {
+        "summary": "Read Prometheus exposition",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Invalid request or service unavailable"
+          }
+        },
+        "security": []
+      }
+    }
+  }
+}

@@ -79,6 +79,32 @@ defmodule KiqsideHost.Controller do
     end
   end
 
+  def stats(conn, _), do: answer(conn, Kiqside.stats())
+  def workflow(conn, %{"id" => id}), do: answer(conn, Kiqside.Flow.status(id))
+
+  def signal(conn, %{"id" => id, "name" => name}) do
+    result = Kiqside.Flow.signal(id, name)
+    Kiqside.Insights.audit("signal", id, if(result == :ok, do: "ok", else: "error"), "api")
+    answer(conn, result)
+  end
+
+  def openapi(conn, _),
+    do:
+      send_file(
+        put_resp_content_type(conn, "application/json"),
+        200,
+        Application.app_dir(:kiqside_host, "priv/openapi.json")
+      )
+
+  defp answer(conn, :ok), do: json(conn, %{status: "ok"})
+  defp answer(conn, {:ok, v}), do: json(conn, v)
+  defp answer(conn, {:error, :not_found}), do: send_resp(conn, 404, "not found")
+
+  defp answer(conn, {:error, err}) when err in [:unknown_signal, :archived],
+    do: send_resp(conn, 409, "signal unavailable")
+
+  defp answer(conn, _), do: send_resp(conn, 503, "unavailable")
+
   def show(conn, %{"id" => id}) do
     case Kiqside.result(id) do
       {:ok, value} -> json(conn, value)
@@ -116,6 +142,10 @@ defmodule KiqsideHost.Router do
 
   scope "/" do
     pipe_through(:api)
+    get("/openapi.json", KiqsideHost.Controller, :openapi)
+    get("/stats", KiqsideHost.Controller, :stats)
+    get("/workflows/:id", KiqsideHost.Controller, :workflow)
+    post("/workflows/:id/signals/:name", KiqsideHost.Controller, :signal)
     post("/jobs", KiqsideHost.Controller, :create)
     get("/jobs/:id", KiqsideHost.Controller, :show)
   end

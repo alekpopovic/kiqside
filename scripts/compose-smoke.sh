@@ -12,6 +12,8 @@ done
 request_probe() {
   curl -sS -u "$creds" -H 'X-Kiqside-Client: api' "$@"
 }
+request_probe -f "$base/openapi.json" | python3 -c 'import sys,json; assert "/jobs" in json.load(sys.stdin)["paths"]'
+request_probe -f "$base/stats" | python3 -c 'import sys,json; assert "queues" in json.load(sys.stdin)'
 job=$(request_probe -f -X POST "$base/jobs")
 id=$(python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])' <<<"$job")
 for i in {1..30}; do
