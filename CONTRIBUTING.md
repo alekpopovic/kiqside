@@ -28,3 +28,20 @@ KIQ_TEST_PG pointing to disposable local databases. Add `--integration` for
 Docker, Redis Cluster, Sentinel, restart, proxy, Helm and Prometheus checks.
 Use a local Redis URL with an explicit port for the proxy check. Generate notes
 for review with `bash scripts/changelog.sh BASE_COMMIT`.
+
+## Full verification
+
+Run `bash scripts/verify.sh` from the checkout root on a development machine.
+Install Elixir 1.18+ with OTP 27, Hex, Rebar, the Phoenix project generator
+(`mix phx.new`), Docker with Compose, Redis server and CLI, Helm, Python 3,
+Node 20+, npm, curl, OpenSSL, Git and a C/C++ toolchain with CMake. Allow
+network access for package downloads and install Chromium system libraries.
+Set `CHROMIUM_PATH` to use an existing executable.
+
+The script allocates disposable Redis and PostgreSQL containers and a
+separate Compose project. Leave ports 14000 and 13000 available or set
+`VERIFY_PORT` and `VERIFY_GRAFANA_PORT`. The cluster and Sentinel checks
+also use local ports in the 17400 and 17500 ranges. The script exercises
+storage failures, installs both archives in a fresh Phoenix app, builds the
+versioned image locally and runs a browser test. It removes the temporary
+project on exit. No image or package is published.
