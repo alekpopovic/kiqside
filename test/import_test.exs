@@ -22,7 +22,8 @@ if System.get_env("KIQ_TEST_PG") do
       state = %{
         ready: [
           %{id: "a", q: "default", at: 0, raw: "{}"},
-          %{id: "b", q: "default", at: 0, waiting: ["a"], raw: "{}"}
+          %{id: "b", q: "default", at: 0, waiting: ["a"], raw: "{}"},
+          %{id: "c", q: "default", at: 1_800_000_000, raw: "{}"}
         ],
         dead: [],
         paused: ["default"],
@@ -41,9 +42,13 @@ if System.get_env("KIQ_TEST_PG") do
         %{state | active: %{}}
       ])
 
+      SQL.query!(Repo, "INSERT INTO kiqside_meta VALUES ($1,'in-use','true')", [ns])
+      assert {:error, :destination_in_use} = Import.run(Repo)
+      assert [["in-use"]] = SQL.query!(Repo, "SELECT k FROM kiqside_meta WHERE ns=$1", [ns]).rows
+      SQL.query!(Repo, "DELETE FROM kiqside_meta WHERE ns=$1 AND k='in-use'", [ns])
       assert {:ok, :imported} = Import.run(Repo)
 
-      assert [["ready"], ["waiting"]] =
+      assert [["ready"], ["waiting"], ["scheduled"]] =
                SQL.query!(Repo, "SELECT state FROM kiqside_jobs WHERE ns=$1 ORDER BY pos", [ns]).rows
 
       assert 3 = SQL.query!(Repo, "SELECT * FROM kiqside_windows WHERE ns=$1", [ns]).num_rows

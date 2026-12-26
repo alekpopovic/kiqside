@@ -17,7 +17,7 @@ defmodule OutboxTest do
   test "rollback removes submission, committed delivery survives Redis retry" do
     start_supervised!({Repo, url: System.fetch_env!("KIQ_TEST_PG"), pool_size: 2, log: false})
     assert :ok = Outbox.upgrade(Repo)
-    assert [[true]] = Repo.query!("SELECT to_regclass('kiqside_outbox_ready') IS NOT NULL").rows
+    assert [[true]] = Repo.query!("SELECT to_regclass('kiqside_ready') IS NOT NULL").rows
 
     Repo.query!(
       "INSERT INTO kiqside_outbox(namespace,payload,published_at) VALUES ($1,$2,now()-make_interval(days => 2))",

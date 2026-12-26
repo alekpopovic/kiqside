@@ -27,7 +27,7 @@ if Code.ensure_loaded?(Ecto.Multi) do
 
       SQL.query!(
         repo,
-        "CREATE INDEX IF NOT EXISTS kiqside_outbox_ready ON kiqside_outbox(namespace,available_at,seq) WHERE published_at IS NULL AND failed_at IS NULL"
+        "CREATE INDEX IF NOT EXISTS kiqside_ready ON kiqside_outbox(namespace,available_at,seq) WHERE published_at IS NULL AND failed_at IS NULL"
       )
 
       :ok
