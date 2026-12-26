@@ -9,3 +9,11 @@ loopback. Use the separate production configuration with unique secrets,
 TLS and restricted access to metrics. Treat signal submission, workflow
 approval and the editor worker list as privileged operations. Limit alert
 destinations to trusted endpoints and keep webhook URLs out of logs.
+
+The example viewer can read dashboard data. Operators can move, retry and
+cancel jobs, pause and resume queues and manage workflows. Reserve queue
+creation, scaling and system controls for administrators. Keep TOTP seeds,
+account files and API keys private. Rotate keys and recreate web after changes.
+The host limits login and API traffic to 20 and 300 requests per minute
+respectively per directly connected address per process. Clients behind one
+proxy share its allowance. Plan edge limits and monitoring accordingly.
