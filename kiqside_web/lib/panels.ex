@@ -1,5 +1,6 @@
 defmodule Kiqside.Web.Panels do
   use Phoenix.Component
+  import Kiqside.Web.I18n, only: [t: 2]
 
   def performance(rows) do
     rows
@@ -24,6 +25,7 @@ defmodule Kiqside.Web.Panels do
   end
 
   def activity(assigns) do
+    assigns = Map.put_new(assigns, :locale, "en")
     counts = Enum.frequencies_by(assigns.rows, & &1["status"])
     total = length(assigns.rows)
     ack = Map.get(counts, "ack", 0)
@@ -41,11 +43,13 @@ defmodule Kiqside.Web.Panels do
     ~H"""
     <div class="activity">
       <section>
-        <h2>Execution time</h2>
-        <small>Latest {length(@durations)} attempts · microseconds</small>
+        <h2>{t(@locale, "Execution time")}</h2>
+        <small>
+          {t(@locale, "Latest")} {length(@durations)} {t(@locale, "attempts · microseconds")}
+        </small>
         <% peak = Enum.max([1 | Enum.map(@durations, & &1["duration_us"])]) %>
-        <div class="chart" role="img" aria-label="Execution durations">
-          <p :if={@total == 0}>Waiting for the first job</p>
+        <div class="chart" role="img" aria-label={t(@locale, "Execution durations")}>
+          <p :if={@total == 0}>{t(@locale, "Waiting for the first job")}</p>
           <i
             :for={r <- @durations}
             title={"#{r["worker"]} · #{r["duration_us"]} μs"}
@@ -53,19 +57,21 @@ defmodule Kiqside.Web.Panels do
           >
           </i>
         </div>
-        <div class="flex justify-between"><small>Oldest</small><small>Latest</small></div>
+        <div class="flex justify-between">
+          <small>{t(@locale, "Oldest")}</small><small>{t(@locale, "Latest")}</small>
+        </div>
       </section>
       <section>
-        <h2>Job outcomes</h2>
-        <small>Last {@total} recorded attempts</small>
+        <h2>{t(@locale, "Job outcomes")}</h2>
+        <small>{t(@locale, "Last")} {@total} {t(@locale, "recorded attempts")}</small>
         <div class="flex flex-wrap items-center justify-around gap-4 py-5">
           <div class="ring-chart" style={"--rate:#{@rate}%"}>
             <b>{if @total > 0, do: "#{@rate}%", else: "—"}</b>
           </div>
           <div class="legend">
-            <div>Completed <b>{@ack}</b></div>
-            <div>Dead <b>{@dead}</b></div>
-            <div>Other <b>{@total - @ack - @dead}</b></div>
+            <div>{t(@locale, "Completed")} <b>{@ack}</b></div>
+            <div>{t(@locale, "Dead")} <b>{@dead}</b></div>
+            <div>{t(@locale, "Other")} <b>{@total - @ack - @dead}</b></div>
           </div>
         </div>
       </section>
@@ -74,17 +80,20 @@ defmodule Kiqside.Web.Panels do
   end
 
   def overview(assigns) do
+    assigns = Map.put_new(assigns, :locale, "en")
     assigns = assign(assigns, :summary, Kiqside.Insights.summarize(assigns.rows))
 
     ~H"""
     <div class="grid">
-      <article :for={{p, us} <- @summary.percentiles}>P{p} execution<strong>{us} μs</strong></article>
+      <article :for={{p, us} <- @summary.percentiles}>
+        P{p} {t(@locale, "execution")}<strong>{us} μs</strong>
+      </article>
       <article>
-        Redis memory<strong>{if @snapshot.redis_bytes, do: "#{div(@snapshot.redis_bytes,1024)} KiB",else: "—"}</strong>
+        {t(@locale, "Redis memory")}<strong>{if @snapshot.redis_bytes, do: "#{div(@snapshot.redis_bytes,1024)} KiB",else: "—"}</strong>
       </article>
     </div>
     <section>
-      <h2>Completions per second · sampled history</h2>
+      <h2>{t(@locale, "Completions per second · sampled history")}</h2>
       <div class="chart">
         <% peak = Enum.max([1 | Enum.map(@summary.throughput, &elem(&1, 1))]) %>
         <i
@@ -94,13 +103,13 @@ defmodule Kiqside.Web.Panels do
         >
         </i>
       </div>
-      <h2>Queue performance</h2>
+      <h2>{t(@locale, "Queue performance")}</h2>
       <table>
         <thead>
           <tr>
-            <th>Queue</th>
-            <th>Attempts</th>
-            <th>Failed</th>
+            <th>{t(@locale, "Queue")}</th>
+            <th>{t(@locale, "Attempts")}</th>
+            <th>{t(@locale, "Failed")}</th>
             <th>P95</th>
           </tr>
         </thead>
@@ -113,13 +122,13 @@ defmodule Kiqside.Web.Panels do
           </tr>
         </tbody>
       </table>
-      <h2>Slowest workers</h2>
+      <h2>{t(@locale, "Slowest workers")}</h2>
       <table>
         <thead>
           <tr>
-            <th>Worker</th>
+            <th>{t(@locale, "Worker")}</th>
             <th>P95</th>
-            <th>Failed</th>
+            <th>{t(@locale, "Failed")}</th>
           </tr>
         </thead>
         <tbody>
@@ -130,7 +139,7 @@ defmodule Kiqside.Web.Panels do
           </tr>
         </tbody>
       </table>
-      <h2>Failure categories</h2>
+      <h2>{t(@locale, "Failure categories")}</h2>
       <p :for={
         {category, n} <-
           Enum.frequencies_by(
@@ -140,13 +149,13 @@ defmodule Kiqside.Web.Panels do
       }>
         {category} · {n}
       </p>
-      <h2>Active workers</h2>
+      <h2>{t(@locale, "Active workers")}</h2>
       <p :for={{worker, n} <- Enum.frequencies_by(@snapshot.active, & &1["worker"])}>
-        {worker} · {n} running
+        {worker} · {n} {t(@locale, "running")}
       </p>
-      <h2>Active jobs</h2>
+      <h2>{t(@locale, "Active jobs")}</h2>
       <p :for={job <- @snapshot.active}>{job["queue"]} · {job["worker"]} · {job["id"]}</p>
-      <h2>Workflow dependencies</h2>
+      <h2>{t(@locale, "Workflow dependencies")}</h2>
       <details :for={job <- Enum.take(Enum.filter(@rows, &(&1["depends_on"] not in [nil, []])), 30)}>
         <summary>{job["worker"]} · {job["id"]} · {job["status"]}</summary>
         <div :for={id <- job["depends_on"]}>

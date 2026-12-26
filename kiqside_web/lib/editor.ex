@@ -1,6 +1,7 @@
 defmodule Kiqside.Web.Editor do
   @moduledoc "Build dependency-ordered steps using the host's explicit editor worker list."
   use Phoenix.Component
+  import Kiqside.Web.I18n, only: [t: 2]
   def workers, do: Application.get_env(:kiqside_web, :editor_workers, [])
 
   def add(steps, %{"worker" => module, "name" => name, "args" => raw} = params)
@@ -131,38 +132,49 @@ defmodule Kiqside.Web.Editor do
   end
 
   def panel(assigns) do
+    assigns = Map.put_new(assigns, :locale, "en")
+
     ~H"""
     <section>
-      <h2>Workflow editor</h2>
+      <h2>{t(@locale, "Workflow editor")}</h2>
       <details>
-        <summary>Import or export a workflow definition</summary>
+        <summary>{t(@locale, "Import or export a workflow definition")}</summary>
         <p>
-          Definitions include arguments. Keep downloaded files private. Import validates workers and dependencies without starting jobs.
+          {t(
+            @locale,
+            "Definitions include arguments. Keep downloaded files private. Import validates workers and dependencies without starting jobs."
+          )}
         </p>
         <a
           :if={@draft != []}
           download="workflow.json"
           href={"data:application/json;base64,"<>Base.encode64(definition(@draft))}
         >
-          Download JSON
+          {t(@locale, "Download JSON")}
         </a>
-        <form phx-submit="import-flow" data-confirm="Replace the current draft?">
-          <textarea name="definition" aria-label="Workflow JSON" maxlength="1048576" required></textarea>
-          <button>Import draft</button>
+        <form phx-submit="import-flow" data-confirm={t(@locale, "Replace the current draft?")}>
+          <textarea
+            name="definition"
+            aria-label={t(@locale, "Workflow JSON")}
+            maxlength="1048576"
+            required
+          ></textarea>
+          <button>{t(@locale, "Import draft")}</button>
         </form>
       </details>
       <label :if={@draft != []}>
-        Diagram zoom <input type="range" min="50" max="160" value="100" step="10" id="dag-zoom" />
+        {t(@locale, "Diagram zoom")}
+        <input type="range" min="50" max="160" value="100" step="10" id="dag-zoom" />
       </label>
       <div
         :if={@draft != []}
         class="dag"
         tabindex="0"
         style="overflow:auto"
-        aria-label="Execution stages"
+        aria-label={t(@locale, "Execution stages")}
       >
         <div :for={{depth, rows} <- graph(@draft) |> Enum.group_by(&elem(&1, 2)) |> Enum.sort()}>
-          <small>Stage {depth + 1}</small>
+          <small>{t(@locale, "Stage")} {depth + 1}</small>
           <article :for={{name, parents, _, condition} <- rows} draggable="true" data-step={name}>
             <b>{name}</b>
             <br />{condition}
@@ -183,61 +195,67 @@ defmodule Kiqside.Web.Editor do
       </div>
       <form :if={length(@draft) > 1} id="link-step" phx-submit="link-step">
         <label>
-          Parent<select name="parent"><option :for={{n, _, _, _} <- @draft}>{n}</option></select>
+          {t(@locale, "Parent")}<select name="parent"><option :for={{n, _, _, _} <- @draft}>{n}</option></select>
         </label>
         <label>
-          Child<select name="child"><option :for={{n, _, _, _} <- @draft}>{n}</option></select>
+          {t(@locale, "Child")}<select name="child"><option :for={{n, _, _, _} <- @draft}>{n}</option></select>
         </label>
-        <button>Link steps</button><small>Or drag an earlier step onto a later one.</small>
+        <button>{t(@locale, "Link steps")}</button><small>{t(@locale, "Or drag an earlier step onto a later one.")}</small>
       </form>
       <form :if={@draft != []} phx-submit="simulate">
-        <select aria-label="Assumed failure" name="fail">
-          <option value="">All succeed</option>
-          <option :for={{n, _, _, _} <- @draft} value={n}>Fail {n}</option>
+        <select aria-label={t(@locale, "Assumed failure")} name="fail">
+          <option value="">{t(@locale, "All succeed")}</option>
+          <option :for={{n, _, _, _} <- @draft} value={n}>{t(@locale, "Fail")} {n}</option>
         </select>
-        <button>Simulate</button>
+        <button>{t(@locale, "Simulate")}</button>
       </form>
       <p :for={row <- @simulation}>{row.step} · {row.action} · {row.status || "waiting"}</p>
       <ol>
         <li :for={{name, w, _, opts} <- @draft}>
           {Enum.join(opts[:after], " + ")} → <b>{name}</b> · {inspect(w)}
-          <span :if={opts[:await]}> · needs approval</span>
+          <span :if={opts[:await]}>{t(@locale, "· needs approval")}</span>
         </li>
       </ol>
       <form phx-submit="add-step">
-        <input name="name" placeholder="Unique step name" required maxlength="80" />
-        <select name="worker" aria-label="Worker">
+        <input name="name" placeholder={t(@locale, "Unique step name")} required maxlength="80" />
+        <select name="worker" aria-label={t(@locale, "Worker")}>
           <option :for={w <- workers()}>{inspect(w)}</option>
         </select>
-        <input name="args" placeholder="JSON arguments" value="[]" required />
+        <input name="args" placeholder={t(@locale, "JSON arguments")} value="[]" required />
         <label :for={{name, _, _, _} <- @draft}>
-          <input name="parents[]" type="checkbox" value={name} />After {name}
+          <input name="parents[]" type="checkbox" value={name} />{t(@locale, "After")} {name}
         </label>
-        <select name="condition" aria-label="Parent condition">
-          <option value="success">All parents succeed</option>
-          <option value="failure">Any parent fails</option>
-          <option value="complete">All parents finish</option>
+        <select name="condition" aria-label={t(@locale, "Parent condition")}>
+          <option value="success">{t(@locale, "All parents succeed")}</option>
+          <option value="failure">{t(@locale, "Any parent fails")}</option>
+          <option value="complete">{t(@locale, "All parents finish")}</option>
         </select>
-        <label><input type="checkbox" name="approval" />Require approval</label>
-        <label>Finish by (UTC) <input type="datetime-local" name="deadline" /></label>
-        <button>Add step</button>
+        <label><input type="checkbox" name="approval" />{t(@locale, "Require approval")}</label>
+        <label>{t(@locale, "Finish by (UTC)")} <input type="datetime-local" name="deadline" /></label>
+        <button>{t(@locale, "Add step")}</button>
       </form>
       <button type="button" disabled={assigns[:undo] in [nil, []]} phx-click="undo-step">
-        Undo last
+        {t(@locale, "Undo last")}
       </button>
-      <button type="button" disabled={assigns[:redo] in [nil, []]} phx-click="redo-step">Redo</button>
-      <button :if={@draft != []} phx-click="launch" data-confirm="Submit these jobs?">
-        Run workflow
+      <button type="button" disabled={assigns[:redo] in [nil, []]} phx-click="redo-step">
+        {t(@locale, "Redo")}
+      </button>
+      <button :if={@draft != []} phx-click="launch" data-confirm={t(@locale, "Submit these jobs?")}>
+        {t(@locale, "Run workflow")}
       </button>
       <form phx-submit="timeline">
-        <input name="workflow_id" value={@selected} placeholder="Workflow ID" required />
-        <button>Show timeline</button>
+        <input name="workflow_id" value={@selected} placeholder={t(@locale, "Workflow ID")} required />
+        <button>{t(@locale, "Show timeline")}</button>
       </form>
       <div :if={@run}>
-        <h3>Live execution · version {@run["version"]}</h3>
-        <Kiqside.Web.Dependencies.graph :if={length(@run["steps"]) <= 150} steps={@run["steps"]} />
+        <h3>{t(@locale, "Live execution · version")} {@run["version"]}</h3>
+        <Kiqside.Web.Dependencies.graph
+          :if={length(@run["steps"]) <= 150}
+          locale={@locale}
+          steps={@run["steps"]}
+        />
         <p :if={length(@run["steps"]) > 150}>
-          Large workflow · dependencies are listed on each card.
+          {t(@locale, "Large workflow · dependencies are listed on each card.")}
         </p>
         <div class="dag">
           <article :for={step <- @run["steps"]}>
@@ -251,9 +269,9 @@ defmodule Kiqside.Web.Editor do
               phx-click="replay-flow"
               phx-value-workflow_id={@selected}
               phx-value-name={step["name"]}
-              data-confirm="Run this step and its descendants again with new job IDs?"
+              data-confirm={t(@locale, "Run this step and its descendants again with new job IDs?")}
             >
-              Replay from here
+              {t(@locale, "Replay from here")}
             </button>
           </article>
         </div>
@@ -266,13 +284,17 @@ defmodule Kiqside.Web.Editor do
         </li>
       </ol>
       <div :if={@selected != ""}>
-        <button phx-click="pause-flow" phx-value-workflow_id={@selected}>Pause workflow</button>
-        <button phx-click="resume-flow" phx-value-workflow_id={@selected}>Resume workflow</button>
+        <button phx-click="pause-flow" phx-value-workflow_id={@selected}>
+          {t(@locale, "Pause workflow")}
+        </button>
+        <button phx-click="resume-flow" phx-value-workflow_id={@selected}>
+          {t(@locale, "Resume workflow")}
+        </button>
       </div>
       <form phx-submit="approve">
-        <input name="workflow_id" value={@selected} placeholder="Workflow ID" required />
-        <input name="name" placeholder="Step name" required />
-        <button>Approve step</button>
+        <input name="workflow_id" value={@selected} placeholder={t(@locale, "Workflow ID")} required />
+        <input name="name" placeholder={t(@locale, "Step name")} required />
+        <button>{t(@locale, "Approve step")}</button>
       </form>
     </section>
     """

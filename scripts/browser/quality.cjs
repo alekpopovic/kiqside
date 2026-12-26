@@ -43,6 +43,8 @@ const path=require('node:path');
   await navigate('settings');
   for (const [locale, title] of [['sr','Podešavanja'], ['hr','Postavke'], ['en','Settings']]) {
     await page.selectOption('select[name=locale]', locale);
+    const save = {sr:'Sačuvaj raspored',hr:'Spremi raspored',en:'Save layout'};
+    await page.getByRole('button', {name: save[locale], exact:true}).waitFor();
     await page.getByRole('heading', {name:title, exact:true}).waitFor();
   }
   await navigate('logs');

@@ -1,6 +1,7 @@
 defmodule Kiqside.Web.Dependencies do
   @moduledoc "Layered dependency graph for ordered execution steps, with a text equivalent in the step cards."
   use Phoenix.Component
+  import Kiqside.Web.I18n, only: [t: 2]
 
   def layout(steps) do
     {nodes, levels} =
@@ -29,6 +30,7 @@ defmodule Kiqside.Web.Dependencies do
   end
 
   def graph(assigns) do
+    assigns = Map.put_new(assigns, :locale, "en")
     assigns = assign(assigns, :graph, layout(assigns.steps))
 
     ~H"""
@@ -36,7 +38,7 @@ defmodule Kiqside.Web.Dependencies do
       id="live-graph"
       tabindex="0"
       role="region"
-      aria-label="Workflow dependency diagram"
+      aria-label={t(@locale, "Workflow dependency diagram")}
       style="overflow:auto;max-height:32rem"
     >
       <svg width={@graph.width} height={@graph.height} aria-hidden="true">

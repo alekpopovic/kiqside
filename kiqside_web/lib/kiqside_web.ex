@@ -1,6 +1,7 @@
 defmodule Kiqside.Web do
   @moduledoc "Mount in an authenticated LiveView session. Mutations require an explicit authorization callback."
   use Phoenix.LiveView
+  import Kiqside.Web.I18n, only: [t: 2]
   alias Kiqside.Web.Panels
   import Kiqside.Web.DashboardState, only: [refresh: 1, scoped: 2, allowed?: 3]
   import Kiqside.Web.QueueActions, only: [mutate: 4]
@@ -354,7 +355,14 @@ defmodule Kiqside.Web do
       )
 
     ~H"""
-    <main id="ks" data-theme={@theme} data-user={@audit_actor} data-tenant={@tenant} data-view={@view}>
+    <main
+      lang={@locale}
+      id="ks"
+      data-theme={@theme}
+      data-user={@audit_actor}
+      data-tenant={@tenant}
+      data-view={@view}
+    >
       <style>
         <%= Phoenix.HTML.raw(@css) %>
       </style>
@@ -362,7 +370,7 @@ defmodule Kiqside.Web do
       <div class="shell">
         <div class="rail">
           <div class="brand flex items-center gap-3">{Phoenix.HTML.raw(@mark)}Kiqside</div>
-          <nav aria-label="Dashboard" lang={@locale}>
+          <nav aria-label={t(@locale, "Dashboard")} lang={@locale}>
             <.link
               :for={{key, label, icon} <- @views}
               :if={(key != "audit" or "audit" in @controls) and (key != "users" or @manager)}
@@ -391,43 +399,51 @@ defmodule Kiqside.Web do
             <div class="min-w-0 flex-1">
               <b class="block truncate">{@audit_actor}</b><small>{@role}</small>
             </div>
-            <button form={@logout_form}>Sign out</button>
+            <button form={@logout_form}>{t(@locale, "Sign out")}</button>
           </div>
         </div>
         <div class="content min-w-0">
           <header class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <small>Operations / {@tenant || "Default"}</small>
+              <small>{t(@locale, "Operations /")} {@tenant || t(@locale, "Default")}</small>
               <h1>{label(@locale, @view, @title)}</h1>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-              <.link id="search-jobs" patch={@path <> "?view=jobs"}>Search · Ctrl K</.link>
-              <span :if={@stats} class="pill"><i></i> Live · 2s</span>
+              <.link id="search-jobs" patch={@path <> "?view=jobs"}>
+                {t(@locale, "Search · Ctrl K")}
+              </.link>
+              <span :if={@stats} class="pill"><i></i> {t(@locale, "Live · 2s")}</span>
               <form phx-change="theme">
                 <label>
-                  Theme
+                  {t(@locale, "Theme")}
                   <select name="theme">
-                    <option :for={m <- ~w(system light dark)} selected={m == @theme}>{m}</option>
+                    <option :for={m <- ~w(system light dark)} selected={m == @theme} value={m}>
+                      {t(@locale, m)}
+                    </option>
                   </select>
                 </label>
               </form>
               <form :if={@tenants != []} phx-change="tenant">
                 <label>
-                  Tenant
+                  {t(@locale, "Tenant")}
                   <select name="tenant">
-                    <option value="">Default</option>
+                    <option value="">{t(@locale, "Default")}</option>
                     <option :for={t <- @tenants} selected={t == @tenant}>{t}</option>
                   </select>
                 </label>
               </form>
             </div>
           </header>
-          <Kiqside.Web.Admin.render :if={@view == "users" and @manager} data={@accounts} />
+          <Kiqside.Web.Admin.render
+            :if={@view == "users" and @manager}
+            locale={@locale}
+            data={@accounts}
+          />
           <section :if={@view == "settings"}>
-            <h2>Dashboard preferences</h2>
+            <h2>{t(@locale, "Dashboard preferences")}</h2>
             <form phx-change="navigation_language">
               <label>
-                Navigation language
+                {t(@locale, "Navigation language")}
                 <select name="locale">
                   <option
                     :for={{id, name} <- [{"en", "English"}, {"sr", "Srpski"}, {"hr", "Hrvatski"}]}
@@ -439,50 +455,64 @@ defmodule Kiqside.Web do
                 </select>
               </label>
             </form>
-            <button type="button" id="notify-dead">Enable desktop alerts</button>
+            <button type="button" id="notify-dead">{t(@locale, "Enable desktop alerts")}</button>
             <span id="notify-state" phx-update="ignore" role="status"></span>
-            <h2>Runtime settings</h2>
-            <p>Store · {inspect(Kiqside.Storage.backend())}</p>
-            <p>Batch size · {Kiqside.Config.get(:batch_size, 1)}</p>
-            <p>Workflow result retention · {Kiqside.Config.get(:result_ttl, 86400)} seconds</p>
-            <.link patch={@path <> "?view=queues"}>Configure queue capacity and limits →</.link>
+            <h2>{t(@locale, "Runtime settings")}</h2>
+            <p>{t(@locale, "Store ·")} {inspect(Kiqside.Storage.backend())}</p>
+            <p>{t(@locale, "Batch size ·")} {Kiqside.Config.get(:batch_size, 1)}</p>
+            <p>
+              {t(@locale, "Workflow result retention ·")} {Kiqside.Config.get(:result_ttl, 86400)} {t(
+                @locale,
+                "seconds"
+              )}
+            </p>
+            <.link patch={@path <> "?view=queues"}>
+              {t(@locale, "Configure queue capacity and limits →")}
+            </.link>
             <form id="layout-preference">
               <label>
-                First overview metric
+                {t(@locale, "First overview metric")}
                 <select id="leading-widget" name="leading">
-                  <option :for={label <- ~w(Running Scheduled Dead Nodes)}>{label}</option>
+                  <option :for={label <- ~w(Running Scheduled Dead Nodes)} value={label}>
+                    {t(@locale, label)}
+                  </option>
                 </select>
               </label>
               <label :for={label <- ~w(Running Scheduled Dead Nodes)}>
-                <input type="checkbox" name="metric" value={label} checked /> Show {label}
+                <input type="checkbox" name="metric" value={label} checked /> {t(@locale, "Show")} {t(
+                  @locale,
+                  label
+                )}
               </label>
-              <button type="button" data-preference="widget">Save layout</button>
+              <button type="button" data-preference="widget">{t(@locale, "Save layout")}</button>
             </form>
           </section>
           <div :if={@view in ~w(history jobs scheduled failed logs)} class="flex flex-wrap gap-3">
-            <button type="button" data-preference="save">Save filter</button>
-            <button type="button" data-preference="load">Load filter</button>
-            <button type="button" data-preference="forget">Forget filter</button>
+            <button type="button" data-preference="save">{t(@locale, "Save filter")}</button>
+            <button type="button" data-preference="load">{t(@locale, "Load filter")}</button>
+            <button type="button" data-preference="forget">{t(@locale, "Forget filter")}</button>
           </div>
           <span id="preference-status" aria-live="polite" phx-update="ignore"></span>
           <aside aria-live="polite" data-dead={@stats && @stats.dead}>
-            <p :if={@notice} role="status">{@notice}</p>
+            <p :if={@notice} role="status">{t(@locale, @notice)}</p>
             <p :if={@stats && @stats.dead > 0}>
-              {@stats.dead} dead jobs · <.link patch={@path <> "?view=history"}>Review history</.link>
+              {@stats.dead} {t(@locale, "dead jobs ·")}
+              <.link patch={@path <> "?view=history"}>{t(@locale, "Review history")}</.link>
             </p>
 
             <p :for={q <- Enum.filter(if(@stats, do: @stats.queues, else: []), & &1.paused)}>
-              Processing paused · {q.name}
+              {t(@locale, "Processing paused ·")} {q.name}
             </p>
             <p :for={{id, count} <- Panels.duplicates(@history)}>
-              Repeated acknowledgement · {id} ({count})
+              {t(@locale, "Repeated acknowledgement ·")} {id} ({count})
             </p>
           </aside>
 
-          <p :if={!@stats} role="alert">Statistics unavailable. Retrying…</p>
+          <p :if={!@stats} role="alert">{t(@locale, "Statistics unavailable. Retrying…")}</p>
           <div :if={@stats}>
             <Kiqside.Web.Operations.inventory
               :if={@view in ~w(jobs failed scheduled)}
+              locale={@locale}
               view={@view}
               inventory={@inventory}
               next_page={@next_page}
@@ -494,6 +524,7 @@ defmodule Kiqside.Web do
             />
             <Kiqside.Web.Operations.events
               :if={@view in ~w(workers logs alerts) or (@view == "audit" and "audit" in @controls)}
+              locale={@locale}
               view={@view}
               nodes={@nodes}
               history={@history}
@@ -513,21 +544,23 @@ defmodule Kiqside.Web do
                   {"Nodes", length(@nodes)}
                 ]
               }>
-                <span class="metric" data-label={label}>{label}</span><strong>{count}</strong>
+                <span class="metric" data-label={label}>{t(@locale, label)}</span><strong>{count}</strong>
               </article>
             </div>
             <section :if={@view in ~w(overview queues) and assigns[:quota] not in [nil, {0, 0}]}>
-              <h2>Tenant usage</h2>
+              <h2>{t(@locale, "Tenant usage")}</h2>
               <%= for {name,used,limit} <- [{"Outstanding",@stats[:outstanding],elem(@quota,0)},{"Concurrent",@stats.active,elem(@quota,1)}], limit>0 and is_integer(used) do %>
                 <p>
-                  {name} · {used} / {limit}
-                  <meter min="0" max={limit} value={min(used, limit)} aria-label={name}></meter>
+                  {t(@locale, name)} · {used} / {limit}
+                  <meter min="0" max={limit} value={min(used, limit)} aria-label={t(@locale, name)}>
+                  </meter>
                 </p>
               <% end %>
             </section>
-            <Panels.activity :if={@view == "overview"} rows={@history} />
+            <Panels.activity :if={@view == "overview"} locale={@locale} rows={@history} />
             <Kiqside.Web.Pages.Queues.panel
               :if={@view in ~w(overview queues)}
+              locale={@locale}
               admin={@admin}
               controls={@controls}
               queue_detail={@queue_detail}
@@ -540,6 +573,7 @@ defmodule Kiqside.Web do
             />
             <Kiqside.Web.Pages.Workflow.panel
               :if={@view == "workflows"}
+              locale={@locale}
               archive_hits={@archive_hits}
               undo={assigns[:undo] || []}
               redo={assigns[:redo] || []}
@@ -553,6 +587,7 @@ defmodule Kiqside.Web do
             />
             <Kiqside.Web.Pages.Analytics.panel
               :if={@view == "analytics"}
+              locale={@locale}
               detail={@detail}
               history={@history}
               analytics_queue={@analytics_queue}
@@ -565,6 +600,7 @@ defmodule Kiqside.Web do
             />
             <Kiqside.Web.Pages.History.panel
               :if={@view == "history"}
+              locale={@locale}
               controls={@controls}
               detail={@detail}
               history={@history}
@@ -574,6 +610,7 @@ defmodule Kiqside.Web do
             />
             <Kiqside.Web.Pages.Infrastructure.panel
               :if={@view in ~w(nodes cron)}
+              locale={@locale}
               controls={@controls}
               cron={@cron}
               nodes={@nodes}

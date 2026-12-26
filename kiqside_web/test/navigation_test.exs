@@ -24,4 +24,29 @@ defmodule NavigationTest do
       assert html =~ "Live job history" == (view == "history")
     end
   end
+
+  test "changing language preserves action values and queue names" do
+    for {locale, label} <- [{"sr", "Podešavanja reda"}, {"hr", "Postavke reda"}] do
+      html =
+        Web.render(%{
+          __changed__: nil,
+          locale: locale,
+          view: "queues",
+          controls: ["retry", "cancel", "scale", "create_queue"],
+          admin: true,
+          stats: %{
+            active: 0,
+            scheduled: 0,
+            dead: 0,
+            queues: [%{name: "Running", size: 0, paused: false}]
+          }
+        })
+        |> Phoenix.HTML.Safe.to_iodata()
+        |> IO.iodata_to_binary()
+
+      assert html =~ label
+      assert html =~ "Running"
+      assert html =~ ~s(value="retry">ponovi)
+    end
+  end
 end

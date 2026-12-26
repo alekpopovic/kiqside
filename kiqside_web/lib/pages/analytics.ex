@@ -1,5 +1,6 @@
 defmodule Kiqside.Web.Pages.Analytics do
   use Phoenix.Component
+  import Kiqside.Web.I18n, only: [t: 2]
 
   def activity(rows, now) do
     today = div(now, 86400)
@@ -66,6 +67,7 @@ defmodule Kiqside.Web.Pages.Analytics do
         if(bar.coverage == "missing", do: "", else: " · #{bar.total} attempts · #{bar.dead} dead")
 
   defp trend(assigns) do
+    assigns = Map.put_new(assigns, :locale, "en")
     bars = buckets(assigns.rows, assigns.days, System.system_time(:second))
 
     assigns =
@@ -78,13 +80,13 @@ defmodule Kiqside.Web.Pages.Analytics do
 
     ~H"""
     <section id="activity-trend">
-      <h2>Recorded activity · UTC</h2>
+      <h2>{t(@locale, "Recorded activity · UTC")}</h2>
       <form phx-change="days">
         <label>
-          Period
+          {t(@locale, "Period")}
           <select name="days">
             <option :for={day <- [1, 7, 30, 90]} selected={@days == day} value={day}>
-              {if day == 1, do: "24 hours", else: "#{day} calendar days"}
+              {if day == 1, do: t(@locale, "24 hours"), else: "#{day} #{t(@locale, "calendar days")}"}
             </option>
           </select>
         </label>
@@ -93,13 +95,16 @@ defmodule Kiqside.Web.Pages.Analytics do
           download={"activity.#{fmt}"}
           href={"data:text/plain;base64,"<>Base.encode64(download(@bars,fmt))}
         >
-          Export {fmt}
+          {t(@locale, "Export")} {fmt}
         </a>
-        <button type="button" id="print-analytics">Print / PDF</button>
+        <button type="button" id="print-analytics">{t(@locale, "Print / PDF")}</button>
       </form>
-      <strong>{@total} attempts · {@dead} terminal failures</strong>
+      <strong>{@total} {t(@locale, "attempts ·")} {@dead} {t(@locale, "terminal failures")}</strong>
       <p>
-        Worker observations since collection started. Hatched bars lack reports. Partial periods have gaps in worker heartbeats.
+        {t(
+          @locale,
+          "Worker observations since collection started. Hatched bars lack reports. Partial periods have gaps in worker heartbeats."
+        )}
       </p>
       <div class="trend-scroll">
         <div class="trend-bars" style={"min-width:#{length(@bars)*10}px"}>
@@ -114,16 +119,18 @@ defmodule Kiqside.Web.Pages.Analytics do
           </button>
         </div>
       </div>
-      <p role="status" id="bar-info" phx-update="ignore">Focus or tap a bar for details</p>
+      <p role="status" id="bar-info" phx-update="ignore">
+        {t(@locale, "Focus or tap a bar for details")}
+      </p>
       <details>
-        <summary>Show data table</summary>
+        <summary>{t(@locale, "Show data table")}</summary>
         <table>
           <thead>
             <tr>
               <th>UTC</th>
-              <th>Coverage</th>
-              <th>Attempts</th>
-              <th>Dead</th>
+              <th>{t(@locale, "Coverage")}</th>
+              <th>{t(@locale, "Attempts")}</th>
+              <th>{t(@locale, "Dead")}</th>
             </tr>
           </thead>
           <tbody>
@@ -149,10 +156,12 @@ defmodule Kiqside.Web.Pages.Analytics do
   defp heat(_, sample), do: activity(sample, System.system_time(:second))
 
   def panel(assigns) do
+    assigns = Map.put_new(assigns, :locale, "en")
+
     ~H"""
     <form :if={@view == "analytics"} phx-change="range">
       <label>
-        Recent attempts window
+        {t(@locale, "Recent attempts window")}
         <select name="range">
           <option
             :for={
@@ -166,14 +175,14 @@ defmodule Kiqside.Web.Pages.Analytics do
             selected={@range == n}
             value={n}
           >
-            {label}
+            {t(@locale, label)}
           </option>
         </select>
       </label>
       <label>
-        Queue
+        {t(@locale, "Queue")}
         <select name="analytics_queue">
-          <option selected={@analytics_queue == ""} value="">All queues</option>
+          <option selected={@analytics_queue == ""} value="">{t(@locale, "All queues")}</option>
           <option
             :for={
               q <-
@@ -190,9 +199,9 @@ defmodule Kiqside.Web.Pages.Analytics do
         </select>
       </label>
     </form>
-    <.trend :if={is_list(@recorded)} days={@days} rows={@recorded} />
+    <.trend :if={is_list(@recorded)} locale={@locale} days={@days} rows={@recorded} />
     <p :if={@recorded == :unavailable} role="alert">
-      Recorded activity unavailable. Showing recent attempts.
+      {t(@locale, "Recorded activity unavailable. Showing recent attempts.")}
     </p>
     <% scoped = Enum.filter(@history, &(@analytics_queue == "" or &1["queue"] == @analytics_queue)) %>
     <% sample =
@@ -204,7 +213,12 @@ defmodule Kiqside.Web.Pages.Analytics do
             &(String.to_integer(&1["at"]) >=
                 System.system_time(:second) - String.to_integer(@range))
           ) %>
-    <Kiqside.Web.Panels.overview :if={@view == "analytics"} rows={sample} snapshot={@snapshot} />
+    <Kiqside.Web.Panels.overview
+      :if={@view == "analytics"}
+      locale={@locale}
+      rows={sample}
+      snapshot={@snapshot}
+    />
     <pre :if={@view == "analytics" and @detail != nil}>{inspect(@detail,pretty: true)}</pre>
     <section :if={@view == "analytics"}>
       <div :if={@range != "all"}>
@@ -215,20 +229,26 @@ defmodule Kiqside.Web.Pages.Analytics do
             &(String.to_integer(&1["at"]) in (cutoff - String.to_integer(@range))..(cutoff - 1))
           ) %>
         <p>
-          Attempts in the latest 1,000 records · {length(sample)} this period · {previous} previous period
+          {t(@locale, "Attempts in the latest 1,000 records ·")} {length(sample)} {t(
+            @locale,
+            "this period ·"
+          )} {previous} {t(@locale, "previous period")}
         </p>
       </div>
-      <h2>Hourly activity · UTC</h2>
+      <h2>{t(@locale, "Hourly activity · UTC")}</h2>
       <p>
         {if is_list(@recorded),
-          do: "Most recent seven days within the selected period.",
-          else: "Limited to the selected sample."} Darker cells indicate more attempts.
+          do: t(@locale, "Most recent seven days within the selected period."),
+          else: t(@locale, "Limited to the selected sample.")} {t(
+          @locale,
+          "Darker cells indicate more attempts."
+        )}
       </p>
       <div class="heat-scroll">
         <table class="heat">
           <thead>
             <tr>
-              <th scope="col">Day</th>
+              <th scope="col">{t(@locale, "Day")}</th>
               <th :for={h <- 0..23} scope="col">{h}</th>
             </tr>
           </thead>
@@ -237,17 +257,19 @@ defmodule Kiqside.Web.Pages.Analytics do
               <th scope="row">{Calendar.strftime(date, "%d %b")}</th>
               <td
                 :for={{h, n, level} <- hours}
-                title={"#{date} · #{h}:00 UTC · " <> if(is_nil(n),do: "No report",else: "#{n} attempts")}
+                title={"#{date} · #{h}:00 UTC · " <> if(is_nil(n),do: t(@locale, "No report"),else: "#{n} #{t(@locale, "attempts")}")}
                 data-level={level}
                 data-coverage={if is_nil(n), do: "missing"}
               >
-                <span class="sr-only">{if is_nil(n), do: "No report", else: "#{n} attempts"}</span>
+                <span class="sr-only">
+                  {if is_nil(n), do: t(@locale, "No report"), else: "#{n} #{t(@locale, "attempts")}"}
+                </span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <h2>Recent duration · microseconds</h2>
+      <h2>{t(@locale, "Recent duration · microseconds")}</h2>
       <div class="chart">
         <% peak = Enum.max([1 | Enum.map(Enum.take(sample, 60), & &1["duration_us"])]) %>
         <i
