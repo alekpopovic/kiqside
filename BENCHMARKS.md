@@ -58,3 +58,10 @@ invocations. A window alone does not prove final acknowledgement.
 
 Check the exit status, the final verified count and the Drained marker
 before reporting completion. Use the last JSON row for progress only.
+
+    python3 scripts/endurance-report.py tmp/count.log tmp/day.log
+
+The report shows sampled peak memory and the most recent window latency.
+It exits successfully only when every log contains a matching verified
+count and drain marker. Compare the count and elapsed time with your own
+targets. The measured span excludes the first window and final drain.
