@@ -80,6 +80,9 @@ defmodule EdgeCasesTest do
     assert 1 = Archiver.sweep(0)
     assert :ok = Archiver.check(id)
     assert [%{"name" => "one"}] = Enum.to_list(Archiver.search(j))
+    assert 1 = Archiver.prune(0)
+    assert 0 = Archiver.prune(0)
+    assert [] = Enum.to_list(Archiver.search(j))
     assert {:error, :archived} = Flow.signal(id, "blocked")
     assert {:error, :archived} = Flow.append(id, 1, [{"two", Work, [], []}])
 
@@ -93,6 +96,7 @@ defmodule EdgeCasesTest do
     {:ok, lost} = Flow.step_id(other, "lost")
     assert {:ok, 1} = Adapter.command(["HDEL", Config.key("jobs"), "@" <> lost])
     assert {:ok, [^lost]} = Archiver.reconcile(other)
+    assert 1 = Archiver.audit(0)
     assert {:error, :not_found} = Kiqside.pending(lost)
     pid = start_supervised!({Archiver, "empty-archive"})
     send(pid, :timeout)

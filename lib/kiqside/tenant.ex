@@ -42,7 +42,9 @@ defmodule Kiqside.Tenant do
         else: policies
 
     policies =
-      if Config.get(:archive_after, nil), do: [{Kiqside.Archiver, id} | policies], else: policies
+      if Enum.any?([:archive_after, :archive_retention, :audit_after], &Config.get(&1, nil)),
+        do: [{Kiqside.Archiver, id} | policies],
+        else: policies
 
     for {module, args} <-
           policies ++

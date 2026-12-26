@@ -13,12 +13,57 @@ defmodule Kiqside.Archiver do
   @impl true
   def handle_info(:timeout, _) do
     try do
-      sweep(Config.get(:archive_after, 604_800))
+      if age = Config.get(:archive_after, nil), do: sweep(age)
+      if age = Config.get(:archive_retention, nil), do: prune(age)
+      if age = Config.get(:audit_after, nil), do: audit(age)
     rescue
       RuntimeError -> :telemetry.execute([:kiqside, :archive, :failure], %{count: 1}, %{})
     end
 
     {:noreply, nil, 60_000}
+  end
+
+  @doc "Remove archived step details after the retention period. Keep the submission receipt to prevent duplicate starts."
+  def prune(age) when is_integer(age) and age >= 0 do
+    before = System.system_time(:second) - age
+
+    Enum.count(Meta.flow_keys(), fn key ->
+      match?({:ok, _}, Meta.update(key, nil, &compact(&1, before)))
+    end)
+  end
+
+  defp compact(%{"state" => "archived", "archived_at" => at, "steps" => [_ | _]} = f, before)
+       when at <= before do
+    {:ok, Map.put(Map.take(f, ~w(id version request state archived_at)), "steps", [])}
+  end
+
+  defp compact(_, _), do: {:error, :keep}
+
+  @doc "Report unresolved old workflows when no leases are active. Results may have expired."
+  def audit(age) when is_integer(age) and age >= 0 do
+    before = System.system_time(:second) - age
+
+    case Kiqside.stats() do
+      {:ok, %{active: 0}} ->
+        Enum.count(Meta.flow_keys(), fn "flow:" <> id -> unresolved?(id, before) end)
+
+      _ ->
+        :busy
+    end
+  end
+
+  defp unresolved?(id, before) do
+    with {:ok, %{"state" => "running", "submitted_at" => at}} when at <= before <- Flow.get(id),
+         {:ok, [_ | _] = ids} <- reconcile(id) do
+      :telemetry.execute([:kiqside, :workflow, :unresolved], %{count: length(ids)}, %{
+        workflow_id: id,
+        tenant: Tenant.current()
+      })
+
+      true
+    else
+      _ -> false
+    end
   end
 
   def sweep(age) when is_integer(age) and age >= 0 do
