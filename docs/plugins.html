@@ -17,14 +17,16 @@
 <p>Each plugin runs inside your application with the same privileges as a worker. Review the source, save the file in your application’s lib directory and add the child to your existing plugin list. Restart each worker node.</p>
 <label for="query">Find a plugin</label>
 <input type="search" id="query" placeholder="Try counters or warnings">
+<label for="compat">Check host version</label>
+<select id="compat"><option value="8">8.0.0-rc.4 through 8.x</option><option value="7">7.x</option><option value="9">9.x</option></select>
 <p id="count" role="status"></p>
-<article>
+<article data-major="8"><small>v1.0.0 · Kiqside 8.0.0-rc.4 to 8.x</small>
 <img src="assets/metrics.svg" alt="" width="46"><h2>Job totals</h2>
 <p>Read node-local counters for successes, reschedules and terminal failures with <code>KiqsidePlugins.JobTotals.snapshot()</code>. Counters reset on restart.</p>
 <pre>config :kiqside, plugins: [KiqsidePlugins.JobTotals]</pre>
 <a href="plugins/job_totals.ex" download>Download job_totals.ex ↓</a>
 </article>
-<article>
+<article data-major="8"><small>v1.0.0 · Kiqside 8.0.0-rc.4 to 8.x</small>
 <img src="assets/worker.svg" alt="" width="46"><h2>Slow job warnings</h2>
 <p>Write one warning per worker heartbeat when at least three jobs exceed the configured slow threshold. Only the count appears in the log.</p>
 <pre>config :kiqside, plugins: [{KiqsidePlugins.SlowWarning, minimum: 3}]</pre>

@@ -6,6 +6,15 @@ defmodule Kiqside.PluginCatalogTest do
   import ExUnit.CaptureLog
   alias KiqsidePlugins.{JobTotals, SlowWarning}
 
+  test "catalog releases declare compatible host versions" do
+    for module <- [JobTotals, SlowWarning] do
+      assert module.plugin_version() == "1.0.0"
+      assert module.compatible?(to_string(Application.spec(:kiqside, :vsn)))
+      refute module.compatible?("7.0.0")
+      refute module.compatible?("9.0.0")
+    end
+  end
+
   test "downloadable plugins observe outcomes and slow heartbeats without logging IDs" do
     start_supervised!(JobTotals)
     start_supervised!({SlowWarning, minimum: 3})

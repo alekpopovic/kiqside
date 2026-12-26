@@ -1,6 +1,8 @@
 defmodule KiqsidePlugins.JobTotals do
   @moduledoc "Per-node outcome counters since plugin startup. No job metadata is retained."
   use GenServer
+  def plugin_version, do: "1.0.0"
+  def compatible?(version), do: Version.match?(version, ">= 8.0.0-rc.4 and < 9.0.0-rc.0")
 
   @events [:stop, :reschedule, :dead]
 
