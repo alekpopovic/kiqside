@@ -1,8 +1,15 @@
+x-log: &log
+  driver: local
+  options: {max-size: "10m", max-file: "3"}
 services:
   redis:
+    deploy:
+      resources:
+        limits: {memory: "${KIQSIDE_REDIS_MEMORY:-1G}", cpus: "2"}
     image: redis:8-alpine
     command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
     restart: unless-stopped
+    logging: *log
     volumes: [redis-data:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -10,8 +17,12 @@ services:
       timeout: 3s
       retries: 15
   postgres:
+    deploy:
+      resources:
+        limits: {memory: "${KIQSIDE_POSTGRES_MEMORY:-1G}", cpus: "2"}
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *log
     volumes: [pg-data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
@@ -21,6 +32,7 @@ services:
   worker:
     image: ${KIQSIDE_IMAGE:-kiqside-host:local}
     restart: unless-stopped
+    logging: *log
     init: true
     stop_grace_period: 90s
     read_only: true
@@ -63,9 +75,13 @@ services:
       ADMIN_TOTP: ${ADMIN_TOTP:-}
     ports: ["127.0.0.1:${KIQSIDE_PORT:-4000}:4000"]
   prometheus:
+    deploy:
+      resources:
+        limits: {memory: "${KIQSIDE_PROMETHEUS_MEMORY:-768M}", cpus: "2"}
     image: prom/prometheus:v3.5.0
-    command: ["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.path=/prometheus","--storage.tsdb.retention.time=31d","--storage.tsdb.retention.size=1GB"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.path=/prometheus","--storage.tsdb.retention.time=${PROM_RETENTION_TIME:-31d}","--storage.tsdb.retention.size=${PROM_RETENTION_SIZE:-1GB}"]
     restart: unless-stopped
+    logging: *log
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -77,8 +93,12 @@ services:
       interval: 5s
       retries: 12
   grafana:
+    deploy:
+      resources:
+        limits: {memory: "${KIQSIDE_GRAFANA_MEMORY:-512M}", cpus: "2"}
     image: grafana/grafana:12.1.1
     restart: unless-stopped
+    logging: *log
     environment:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
