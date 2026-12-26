@@ -4,6 +4,12 @@ from kiqside import Client
 
 
 class ClientTest(unittest.TestCase):
+    def test_openapi(self):
+        client = Client("https://example.org", "fixture")
+        client._request = Mock()
+        client.openapi()
+        client._request.assert_called_once_with("GET", "/openapi.json")
+
     def test_paths_and_authorization(self):
         client = Client("https://example.org", "fixture")
         client.transport = Mock()

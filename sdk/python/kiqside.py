@@ -60,3 +60,7 @@ class Client:
 
     def signal(self, workflow_id, name):
         return self._request("POST", "/workflows/" + segment(workflow_id) + "/signals/" + segment(name))
+
+    def openapi(self):
+        """Read the contract from the connected host."""
+        return self._request("GET", "/openapi.json")
