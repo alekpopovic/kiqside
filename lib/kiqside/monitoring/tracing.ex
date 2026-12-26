@@ -18,9 +18,7 @@ if Code.ensure_loaded?(OpenTelemetry.Tracer) do
             []
         end
 
-      token =
-        if carrier != [],
-          do: :otel_propagator_text_map.extract(:otel_propagator_trace_context, carrier)
+      restore = attach(carrier)
 
       try do
         Tracer.with_span "kiqside.workflow." <> operation, %{
@@ -35,8 +33,15 @@ if Code.ensure_loaded?(OpenTelemetry.Tracer) do
           result
         end
       after
-        if token, do: OpenTelemetry.Ctx.detach(token)
+        restore.()
       end
+    end
+
+    defp attach([]), do: fn -> :ok end
+
+    defp attach(carrier) do
+      token = :otel_propagator_text_map.extract(:otel_propagator_trace_context, carrier)
+      fn -> OpenTelemetry.Ctx.detach(token) end
     end
 
     @impl true
