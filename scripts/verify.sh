@@ -29,7 +29,12 @@ for _ in {1..60}; do
   if docker exec "$pg" pg_isready -U postgres -h 127.0.0.1 >/dev/null; then break; fi
   sleep 1
 done
-bash scripts/check.sh --integration
+# The CI matrix already covers core tests, Credo, mutations and Dialyzer.
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  bash scripts/check.sh --host-integration
+else
+  bash scripts/check.sh --integration
+fi
 (cd deploy/host && export DATABASE_URL="$KIQ_TEST_PG" MIX_ENV=prod && mix deps.get --check-locked && mix format --check-formatted && mix compile --warnings-as-errors && mix run --no-start test/access_test.exs && mix run --no-start test/drafts_test.exs)
 bash scripts/phoenix-install.sh
 bash scripts/build-release.sh

@@ -13,7 +13,7 @@ defmodule PortableOperationsTest do
   end
 
   setup do
-    settings = [:testing, :storage, :repo, :queues, :storage_only, :max_pending, :namespace]
+    settings = [Repo, :testing, :storage, :repo, :queues, :storage_only, :max_pending, :namespace]
     saved = Map.take(Map.new(Application.get_all_env(:kiqside)), settings)
     :ok = Application.stop(:kiqside)
 
@@ -96,7 +96,8 @@ defmodule PortableOperationsTest do
     test "PostgreSQL diagnostics and capacity" do
       Application.put_env(:kiqside, :storage, Postgres)
       Application.put_env(:kiqside, :repo, Repo)
-      start_supervised!({Repo, url: System.fetch_env!("KIQ_TEST_PG"), log: false})
+      Application.put_env(:kiqside, Repo, url: System.fetch_env!("KIQ_TEST_PG"))
+      start_supervised!({Repo, log: false})
       assert {:ok, :initialized} = CLI.execute("migrate", [])
       assert ExUnit.CaptureIO.capture_io(fn -> CLI.run("migrate", []) end) =~ "initialized"
       assert [_] = Postgres.children()

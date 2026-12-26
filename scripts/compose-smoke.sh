@@ -6,7 +6,7 @@ curl -fsS "$base/health" | grep -q '"ok"'
 test "$(curl -s -o /dev/null -w '%{http_code}' "$base/")" = 401
 html=$(curl -fsS -u "$creds" "$base/")
 grep -q 'data-phx-session' <<<"$html"
-for asset in phoenix.min.js phoenix_live_view.min.js connect.js; do
+for asset in phoenix.min.js phoenix_live_view.min.js connect.js manifest.webmanifest; do
   curl -fsS "$base/assets/$asset" -o /dev/null
 done
 request_probe() {
