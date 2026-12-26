@@ -224,6 +224,12 @@ defmodule Kiqside.Web do
       history: history,
       recorded: recorded,
       run: run,
+      timeline:
+        if(run,
+          do:
+            Feed.fetch({:timeline, selected}, fn -> value(Kiqside.Flow.history(selected), []) end),
+          else: []
+        ),
       nodes:
         if(view in ~w(overview nodes workers alerts),
           do: Feed.fetch(:nodes, fn -> value(Kiqside.Nodes.list(), []) end),

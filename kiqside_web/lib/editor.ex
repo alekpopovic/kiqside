@@ -209,6 +209,10 @@ defmodule Kiqside.Web.Editor do
       </form>
       <div :if={@run}>
         <h3>Live execution · version {@run["version"]}</h3>
+        <Kiqside.Web.Dependencies.graph :if={length(@run["steps"]) <= 150} steps={@run["steps"]} />
+        <p :if={length(@run["steps"]) > 150}>
+          Large workflow · dependencies are listed on each card.
+        </p>
         <div class="dag">
           <article :for={step <- @run["steps"]}>
             <b>{step["name"]}</b>

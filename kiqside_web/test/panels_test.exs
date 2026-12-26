@@ -2,6 +2,20 @@ defmodule PanelsTest do
   use ExUnit.Case
   alias Kiqside.Web.Panels
 
+  test "live graph layers a join after both inputs" do
+    steps =
+      for name <- ~w(a b c),
+          do: %{
+            "name" => name,
+            "id" => name,
+            "depends_on" => if(name == "c", do: ~w(a b), else: [])
+          }
+
+    %{nodes: [a, b, c]} = Kiqside.Web.Dependencies.layout(steps)
+    assert a.y != b.y and a.x == b.x
+    assert c.x > a.x and length(c.parents) == 2
+  end
+
   test "slowest workers use P95 and count failures" do
     assert [{"slow", 100, 1}, {"fast", 1, 0}] =
              Panels.slowest([
