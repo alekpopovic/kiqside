@@ -1,0 +1,71 @@
+[
+  {
+    "workers": "50",
+    "batch_size": "32",
+    "jobs": 15000,
+    "rate": 0,
+    "queue_latency_us": {
+      "50": 1384633,
+      "95": 2351658,
+      "99": 2451743
+    },
+    "beam_bytes": 86825112,
+    "beam_schedulers": 3,
+    "reductions_per_job": 4132.4866,
+    "garbage_collections": 35052,
+    "reclaimed_words": 69952541,
+    "redis_bytes": 4539904.0,
+    "redis_commands_per_job": 2.896333333333333,
+    "redis_cpu_percent": 45.21124780557385,
+    "enqueue_ms": 405.196,
+    "total_ms": 2916.48,
+    "jobs_per_second": 5143,
+    "revision": "7172f7e"
+  },
+  {
+    "workers": "100",
+    "batch_size": "32",
+    "jobs": 15000,
+    "rate": 0,
+    "queue_latency_us": {
+      "50": 1463538,
+      "95": 2160665,
+      "99": 2208143
+    },
+    "beam_bytes": 88011800,
+    "beam_schedulers": 3,
+    "reductions_per_job": 4138.2512,
+    "garbage_collections": 34858,
+    "reclaimed_words": 69663535,
+    "redis_bytes": 4542120.0,
+    "redis_commands_per_job": 2.8195333333333332,
+    "redis_cpu_percent": 60.1863437670171,
+    "enqueue_ms": 456.026,
+    "total_ms": 2688.472,
+    "jobs_per_second": 5579,
+    "revision": "7172f7e"
+  },
+  {
+    "workers": "500",
+    "batch_size": "32",
+    "jobs": 15000,
+    "rate": 0,
+    "queue_latency_us": {
+      "50": 1060951,
+      "95": 1683962,
+      "99": 1746220
+    },
+    "beam_bytes": 107700872,
+    "beam_schedulers": 3,
+    "reductions_per_job": 4184.528733333334,
+    "garbage_collections": 36288,
+    "reclaimed_words": 69523014,
+    "redis_bytes": 4477104.0,
+    "redis_commands_per_job": 2.7438,
+    "redis_cpu_percent": 62.51958106350513,
+    "enqueue_ms": 458.049,
+    "total_ms": 2264.305,
+    "jobs_per_second": 6625,
+    "revision": "7172f7e"
+  }
+]

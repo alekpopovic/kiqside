@@ -130,3 +130,15 @@ Three sequential runs on a shared Intel i5-8265U used disposable Docker stores, 
 Treat this as a local smoke comparison. Kiqside waits for a drained queue, Oban for committed completions and Sidekiq for the last worker callback. Kiqside uses concurrent bulk producers. The other scripts submit chunks sequentially. The engines have different delivery, persistence and polling costs. These results cannot establish a general ranking.
 
 Run `bash bench/comparison/run.sh` after installing project test dependencies, Docker, Ruby with Sidekiq 7.3.10 and GNU timeout. The standalone Elixir script installs Oban 2.21.1 without changing project dependencies. The runner creates fresh PostgreSQL and Redis containers and removes them on exit.
+
+## Worker concurrency
+
+Run `bash bench/concurrency.sh` with Docker and Mix. Each burst starts a fresh Redis 8 container bound to loopback. Reports go to `tmp/concurrency` by default.
+
+| Workers | Jobs/s | P95 queue wait | P99 queue wait | Redis commands/job |
+|---:|---:|---:|---:|---:|
+| 50 | 5,143 | 2,352 ms | 2,452 ms | 2.90 |
+| 100 | 5,579 | 2,161 ms | 2,208 ms | 2.82 |
+| 500 | 6,625 | 1,684 ms | 1,746 ms | 2.74 |
+
+[Raw samples](https://www.alekpopovic.com/kiqside/concurrency.json) for 7172f7e used a shared i5-8265U, three online BEAM schedulers, batch size 32 and 15,000 jobs containing a sequence number and submission timestamp. Each row is one burst with ongoing soak tests on the same host. Repeat with the target production payload and sustained arrival rate before choosing a pool size.
