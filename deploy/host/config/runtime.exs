@@ -71,3 +71,16 @@ keys =
   end
 
 config :kiqside_host, api_keys: KiqsideHost.Access.keys(keys)
+
+if System.get_env("KIQSIDE_OBSERVABILITY") == "true" do
+  config :opentelemetry, resource: [service: [name: "kiqside-" <> role]], traces_exporter: :otlp
+
+  config :opentelemetry_exporter,
+    otlp_protocol: :http_protobuf,
+    otlp_endpoint: "http://tempo:4318"
+
+  config :kiqside, middleware: [Kiqside.Tracing]
+  config :kiqside_host, logs: true
+else
+  config :opentelemetry, traces_exporter: :none
+end

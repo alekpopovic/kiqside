@@ -13,6 +13,9 @@ defmodule KiqsideHost.MixProject do
         {:bandit, "~> 1.6"},
         {:ecto_sql, "~> 3.15"},
         {:postgrex, "~> 0.23.1"},
+        {:opentelemetry_api, "~> 1.3"},
+        {:opentelemetry, "~> 1.5"},
+        {:opentelemetry_exporter, "~> 1.8"},
         {:nimble_totp, "~> 1.0"},
         {:jason, "~> 1.4"}
       ]

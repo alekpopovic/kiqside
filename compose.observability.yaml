@@ -1,0 +1,39 @@
+services:
+  web:
+    environment:
+      KIQSIDE_OBSERVABILITY: "true"
+  worker:
+    environment:
+      KIQSIDE_OBSERVABILITY: "true"
+  loki:
+    profiles: [observability]
+    image: grafana/loki:3.5.3
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    volumes: ["loki-data:/tmp/loki"]
+    restart: unless-stopped
+  tempo:
+    profiles: [observability]
+    image: grafana/tempo:2.8.2
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./deploy/monitoring/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    restart: unless-stopped
+  alertmanager:
+    profiles: [observability]
+    image: prom/alertmanager:v0.28.1
+    command: ["--config.file=/etc/alertmanager/config.yml", "--storage.path=/alertmanager", "--cluster.listen-address="]
+    volumes:
+      - ./deploy/monitoring/alertmanager.yml:/etc/alertmanager/config.yml:ro
+      - alert-data:/alertmanager
+    restart: unless-stopped
+  prometheus:
+    volumes:
+      - ./deploy/monitoring/prometheus-full.yml:/etc/prometheus/prometheus.yml:ro
+  grafana:
+    volumes:
+      - ./deploy/monitoring/extra.yaml:/etc/grafana/provisioning/datasources/extra.yaml:ro
+volumes:
+  loki-data:
+  tempo-data:
+  alert-data:

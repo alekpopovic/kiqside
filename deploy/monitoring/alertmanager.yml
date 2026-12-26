@@ -1,0 +1,5 @@
+route:
+  receiver: local
+  group_by: [alertname, queue]
+receivers:
+  - name: local

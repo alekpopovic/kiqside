@@ -65,7 +65,15 @@ defmodule KiqsideHost.Controller do
     end
   end
 
+  require OpenTelemetry.Tracer
+
   def create(conn, _) do
+    OpenTelemetry.Tracer.with_span "kiqside.submit", %{kind: :producer} do
+      submit(conn)
+    end
+  end
+
+  defp submit(conn) do
     id = Base.url_encode64(:crypto.strong_rand_bytes(12))
 
     case Ecto.Multi.new() |> Kiqside.Outbox.add(:probe, Probe, [id]) |> Repo.transaction() do
@@ -219,6 +227,7 @@ defmodule KiqsideHost.Application do
       [
         Repo,
         KiqsideHost.Throttle,
+        KiqsideHost.JobLogs,
         %{id: :schema, start: {__MODULE__, :bootstrap, []}}
       ] ++
         services ++
@@ -245,4 +254,8 @@ defmodule KiqsideHost.Application do
 
     :ignore
   end
+end
+
+defmodule KiqsideHost.ErrorView do
+  def render(template, _), do: Phoenix.Controller.status_message_from_template(template)
 end
