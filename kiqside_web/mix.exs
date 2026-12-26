@@ -8,7 +8,7 @@ defmodule KiqsideWeb.MixProject do
       elixir: "~> 1.18",
       description: "LiveView monitoring dashboard for Kiqside",
       package: [licenses: ["MIT"], links: %{"GitHub" => "https://github.com/alekpopovic/kiqside"}],
-      deps: [kiqside(), {:phoenix_live_view, "~> 1.1.0"}]
+      deps: [kiqside(), {:phoenix_live_view, ">= 1.1.0 and < 1.3.0"}]
     ]
   end
 
