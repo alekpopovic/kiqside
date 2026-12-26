@@ -422,3 +422,15 @@ This allows at most two retries spaced 30 seconds apart on timeout, subject to t
 Inspect a deployment with `mix kiqside.doctor --full` and `mix kiqside.top`. Inspect a job with `mix kiqside.inspect ID`. Review the external effects before `mix kiqside.replay ID` or `mix kiqside.replay FLOW STEP`. Export selected pending jobs with `mix kiqside.export PATH --include-args ID` only to protected storage. Treat the output as sensitive.
 
 Run `bash bench/pressure.sh` with Docker and redis-cli to exercise rejected writes, snapshot failure and simultaneous pauses in disposable containers. This checks single-host fault handling. Rehearse failover across independent hosts separately.
+
+## Prepare release assets
+
+Use a clean checkout of the revision that passed CI with Mix dependencies installed. Align both library versions, the dashboard dependency, host, Helm appVersion and both API documents first. Run the matching command with a **new** destination.
+
+```sh
+bash scripts/prepare-release.sh v8.0.0-rc.4 tmp/rc4-assets
+# Only for a stable source revision after all four runs on that commit
+bash scripts/prepare-release.sh v8.0.0 tmp/stable-assets tmp/stable-evidence
+```
+
+The script stages both Hex archives, the API document and checksums locally. Stable bundles also include the verified volume.log, stress.log, soak.log and week.log files. Attach all files to the corresponding GitHub release. The Hex publishing workflow skips prereleases and independently checks stable logs. Preparing files never publishes packages.
