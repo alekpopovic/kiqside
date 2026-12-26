@@ -233,6 +233,7 @@ defmodule KiqsideHost.Application do
         services ++
         [
           {Phoenix.PubSub, name: KiqsideHost.PubSub},
+          {Kiqside.Web.Feed, KiqsideHost.PubSub},
           Endpoint
         ]
 

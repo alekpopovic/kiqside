@@ -1,0 +1,16 @@
+defmodule FeedTest do
+  use ExUnit.Case
+  alias Kiqside.Web.Feed
+
+  test "concurrent readers share a sample until the next broadcast" do
+    {:ok, _} = Application.ensure_all_started(:phoenix_pubsub)
+    start_supervised!({Phoenix.PubSub, name: FeedTest.Bus})
+    pid = start_supervised!({Feed, FeedTest.Bus})
+    Phoenix.PubSub.subscribe(FeedTest.Bus, "kiqside:refresh")
+    ids = 1..20 |> Task.async_stream(fn _ -> Feed.fetch(:test, &make_ref/0) end) |> Enum.uniq()
+    assert [{:ok, ref}] = ids
+    send(pid, :tick)
+    assert_receive :refresh
+    refute Feed.fetch(:test, &make_ref/0) == ref
+  end
+end

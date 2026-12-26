@@ -1,7 +1,7 @@
 defmodule Kiqside.Web do
   @moduledoc "Mount in an authenticated LiveView session. Mutations require an explicit authorization callback."
   use Phoenix.LiveView
-  alias Kiqside.Web.{Editor, Panels}
+  alias Kiqside.Web.{Editor, Feed, Panels}
   @external_resource Path.expand("../priv/dashboard.css", __DIR__)
   @styles File.read!(hd(@external_resource))
   @external_resource Path.expand("../priv/mark.svg", __DIR__)
@@ -20,18 +20,25 @@ defmodule Kiqside.Web do
   def handle_params(params, uri, socket) do
     {view, title, _} = List.keyfind(@views, params["view"], 0, hd(@views))
 
-    {:noreply,
-     assign(socket,
-       view: view,
-       title: title,
-       path: URI.parse(uri).path,
-       page_title: title <> " · Kiqside"
-     )}
+    next =
+      assign(socket,
+        view: view,
+        title: title,
+        path: URI.parse(uri).path,
+        page_title: title <> " · Kiqside"
+      )
+
+    {:noreply, if(Map.has_key?(socket.assigns, :tenant), do: refresh(next), else: next)}
   end
 
   @impl true
   def mount(_, _, socket) do
-    if connected?(socket), do: :timer.send_interval(2000, :refresh)
+    if connected?(socket) do
+      case Application.get_env(:kiqside_web, :pubsub) do
+        nil -> :timer.send_interval(2000, :refresh)
+        bus -> Phoenix.PubSub.subscribe(bus, "kiqside:refresh")
+      end
+    end
 
     theme =
       case get_connect_params(socket) do
@@ -40,19 +47,17 @@ defmodule Kiqside.Web do
       end
 
     {:ok,
-     refresh(
-       assign(socket,
-         archive_hits: [],
-         draft: [],
-         timeline: [],
-         selected: "",
-         theme: theme,
-         tenant: nil,
-         q: "",
-         page: 0,
-         detail: nil,
-         notice: nil
-       )
+     assign(socket,
+       archive_hits: [],
+       draft: [],
+       timeline: [],
+       selected: "",
+       theme: theme,
+       tenant: nil,
+       q: "",
+       page: 0,
+       detail: nil,
+       notice: nil
      )}
   end
 
@@ -89,7 +94,18 @@ defmodule Kiqside.Web do
   end
 
   defp load(socket) do
-    cron = Kiqside.Runtime.entries()
+    view = socket.assigns[:view] || "overview"
+    cron = if view in ~w(nodes cron), do: Kiqside.Runtime.entries(), else: []
+
+    history =
+      if view in ~w(overview history analytics failed logs jobs alerts),
+        do: Feed.fetch(:history, fn -> value(Kiqside.History.list(1000), []) end),
+        else: []
+
+    snapshot =
+      if view in ~w(queues analytics workers jobs audit alerts),
+        do: Feed.fetch(:snapshot, &Kiqside.Insights.snapshot/0),
+        else: %{active: [], audit: [], redis_bytes: nil}
 
     assign(socket,
       controls:
@@ -98,11 +114,15 @@ defmodule Kiqside.Web do
           &allowed?(socket, &1, socket.assigns.tenant)
         ),
       editor: allowed?(socket, "workflow", socket.assigns.tenant) and Editor.workers() != [],
-      outbox: outbox(socket),
-      stats: value(Kiqside.stats(), nil),
-      snapshot: Kiqside.Insights.snapshot(),
-      history: value(Kiqside.History.list(1000), []),
-      nodes: value(Kiqside.Nodes.list(), []),
+      outbox: if(view == "queues", do: outbox(socket), else: []),
+      stats: Feed.fetch(:stats, fn -> value(Kiqside.stats(), nil) end),
+      snapshot: snapshot,
+      history: history,
+      nodes:
+        if(view in ~w(overview nodes workers alerts),
+          do: Feed.fetch(:nodes, fn -> value(Kiqside.Nodes.list(), []) end),
+          else: []
+        ),
       cron: cron,
       tenants: Enum.filter(Kiqside.Config.get(:tenants, []), &allowed?(socket, "tenant", &1)),
       admin:

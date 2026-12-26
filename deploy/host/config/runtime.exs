@@ -61,7 +61,7 @@ config :kiqside,
   workers: [KiqsideHost.Probe],
   require_workers: true
 
-config :kiqside_web, authorize: {KiqsideHost.Access, :allowed?}
+config :kiqside_web, pubsub: KiqsideHost.PubSub, authorize: {KiqsideHost.Access, :allowed?}
 config :kiqside_web, editor_workers: [KiqsideHost.Probe]
 
 keys =
