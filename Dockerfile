@@ -1,7 +1,7 @@
-FROM elixir:1.19-alpine AS builder
+FROM elixir:1.20-alpine@sha256:fe198b3efe7cd206a4489d1ec043d6691bf4b95f59993714343dedf32b8bb86c AS builder
 ENV MIX_ENV=prod MIX_REBAR3=/usr/local/bin/rebar3 ERL_FLAGS="+S 4:4"
 WORKDIR /src/deploy/host
-RUN mix local.hex --force
+RUN apk upgrade --no-cache && mix local.hex --force
 COPY mix.exs /src/
 COPY kiqside_web/mix.exs /src/kiqside_web/
 COPY deploy/host/mix.exs deploy/host/mix.lock ./
