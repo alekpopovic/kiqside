@@ -147,9 +147,13 @@ defmodule KiqsideHost.Accounts do
   end
 
   defp apply_change("delete", name, _) do
-    Repo.query!("DELETE FROM kiqside_drafts WHERE owner=$1", [Jason.encode!([nil, name])])
-    Repo.query!("DELETE FROM kiqside_accounts WHERE name=$1", [name])
-    Repo.query!("DELETE FROM kiqside_sessions WHERE name=$1", [name])
+    {:ok, _} =
+      Repo.transaction(fn ->
+        Repo.query!("DELETE FROM kiqside_accounts WHERE name=$1", [name])
+        Repo.query!("DELETE FROM kiqside_sessions WHERE name=$1", [name])
+        Repo.query!("DELETE FROM kiqside_drafts WHERE (owner::jsonb ->> 1)=$1", [name])
+      end)
+
     "User removed"
   end
 

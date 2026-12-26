@@ -17,7 +17,7 @@ defmodule KiqsideHost.Drafts do
   defp store(key, :read) do
     with [[raw]] <-
            Repo.query!("SELECT draft FROM kiqside_drafts WHERE owner=$1 AND expires>now()", [key]).rows,
-         {:ok, [id, rows]} when is_binary(id) and is_list(rows) <- Jason.decode(raw),
+         {:ok, [id, rows]} when is_binary(id) and is_list(rows) <- decode(key, raw),
          {:ok, steps} <- Enum.reduce_while(rows, {:ok, []}, &restore/2) do
       {id, steps}
     else
@@ -43,13 +43,26 @@ defmodule KiqsideHost.Drafts do
         }
       end
 
+    encrypted = Phoenix.Token.encrypt(secret(), "draft:" <> key, Jason.encode!([id, rows]))
+
     Repo.query!(
       "INSERT INTO kiqside_drafts VALUES ($1,$2,now()+interval '1 hour') ON CONFLICT(owner) DO UPDATE SET draft=excluded.draft, expires=excluded.expires",
-      [key, Jason.encode!([id, rows])]
+      [key, "v1:" <> encrypted]
     )
 
     :ok
   end
+
+  defp secret, do: Application.fetch_env!(:kiqside_host, KiqsideHost.Endpoint)[:secret_key_base]
+
+  defp decode(owner, "v1:" <> token) do
+    with {:ok, raw} <- Phoenix.Token.decrypt(secret(), "draft:" <> owner, token, max_age: 3600),
+         do: Jason.decode(raw)
+  end
+
+  # Legacy drafts expire after one hour.
+  defp decode(_, "[" <> _ = raw), do: Jason.decode(raw)
+  defp decode(_, _), do: :error
 
   defp restore(row, {:ok, steps}) do
     case Editor.add(steps, row) do

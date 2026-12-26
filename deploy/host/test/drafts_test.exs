@@ -10,11 +10,19 @@ defmodule DraftsTest do
     Drafts.migrate()
     draft = {"key", [{"demo", KiqsideHost.Probe, [1], [after: []]}]}
     :ok = Drafts.draft("alice", draft)
+    [[stored]] = Repo.query!("SELECT draft FROM kiqside_drafts WHERE owner=$1", [Jason.encode!([nil, "alice"])]).rows
+    assert String.starts_with?(stored, "v1:")
+    refute String.contains?(stored, "demo")
     assert ^draft = Task.async(fn -> Drafts.draft("alice", :read) end) |> Task.await()
     assert nil == Drafts.draft("bob", :read)
     Kiqside.Tenant.bind("other")
     assert nil == Drafts.draft("alice", :read)
+    :ok = Drafts.draft("alice", draft)
+    KiqsideHost.Accounts.migrate()
+    assert "User removed" = KiqsideHost.Accounts.change(%{"action"=>"delete","name"=>"alice"})
+    assert nil == Drafts.draft("alice", :read)
     Kiqside.Tenant.bind(nil)
+    assert nil == Drafts.draft("alice", :read)
     Drafts.draft("alice", nil)
     assert nil == Drafts.draft("alice", :read)
   end
