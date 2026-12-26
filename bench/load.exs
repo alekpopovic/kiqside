@@ -120,6 +120,8 @@ sorted = Enum.sort(latencies)
 
 report = %{
   jobs: count,
+  workers: System.get_env("WORKERS", "5"),
+  batch_size: System.get_env("BATCH_SIZE", "1"),
   rate: pace,
   queue_latency_us:
     Map.new([50, 95, 99], fn p ->
@@ -146,8 +148,12 @@ if baseline = System.get_env("BASELINE") do
   true = Map.get(old, "rate", 0) == pace
   true = old["jobs"] == report.jobs
 
-  if report.jobs_per_second < old["jobs_per_second"] * 0.8 or
-       report.queue_latency_us[95] > old["queue_latency_us"]["95"] * 1.25 do
+  for field <- [:workers, :batch_size] do
+    true = Map.get(old, Atom.to_string(field), report[field]) == report[field]
+  end
+
+  if report.jobs_per_second < old["jobs_per_second"] * 0.9 or
+       report.queue_latency_us[95] > old["queue_latency_us"]["95"] * 1.15 do
     raise "Queue performance regression"
   end
 end
