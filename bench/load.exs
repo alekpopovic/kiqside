@@ -157,3 +157,8 @@ if baseline = System.get_env("BASELINE") do
     raise "Queue performance regression"
   end
 end
+
+if budget = System.get_env("MAX_COMMANDS_PER_JOB") do
+  if report.redis_commands_per_job > String.to_integer(budget),
+    do: raise("Redis command budget exceeded")
+end

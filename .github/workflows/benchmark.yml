@@ -16,6 +16,8 @@ jobs:
       MIX_ENV: test
       REDIS_URL: redis://127.0.0.1:6379
       REPORT_DIR: .
+      WORKERS: "32"
+      BATCH_SIZE: "32"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -29,6 +31,9 @@ jobs:
         run: |
           # Last v7 revision, kept fixed across v8 changes.
           bash scripts/compare.sh a5fedc61482bb39be074a59882f3f14cb05c69ba 10000 | tee load.txt
+      - name: Check Redis commands per job for a burst
+        if: always()
+        run: MAX_COMMANDS_PER_JOB=8 REPORT=budget.json mix run --no-start bench/load.exs 15000
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -37,3 +42,4 @@ jobs:
             load.txt
             baseline.json
             sample.json
+            budget.json
