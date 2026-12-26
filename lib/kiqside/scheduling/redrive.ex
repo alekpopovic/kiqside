@@ -23,11 +23,12 @@ defmodule Kiqside.Redrive do
   end
 
   def retry(
-        %{"error_category" => "worker_error", "id" => id, "failed_at" => at, "worker" => name} = j,
+        %{"error_category" => "worker_error", "id" => id, "failed_at" => at} = j,
         rules
       )
       when is_integer(at) and is_binary(id) do
-    with nil <- j["workflow_id"],
+    with name when is_binary(name) <- j["worker"],
+         nil <- j["workflow_id"],
          {_, delay} when is_integer(delay) and delay > 0 <-
            Enum.find(rules, fn {w, _} -> Atom.to_string(w) == name end),
          true <- System.system_time(:second) - at >= delay,

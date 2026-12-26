@@ -85,7 +85,8 @@ defmodule Kiqside.Web.Editor do
         <select aria-label="Assumed failure" name="fail">
           <option value="">All succeed</option>
           <option :for={{n, _, _, _} <- @draft} value={n}>Fail {n}</option>
-        </select><button>Simulate</button>
+        </select>
+        <button>Simulate</button>
       </form>
       <p :for={row <- @simulation}>{row.step} · {row.action} · {row.status || "waiting"}</p>
       <ol>

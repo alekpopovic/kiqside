@@ -13,10 +13,13 @@ defmodule Kiqside.Schema do
   end
 
   defp check(schema, [map]) when is_map(map) do
-    if Keyword.keyword?(schema) and
-         Enum.all?(schema, fn {key, type} ->
-           matches?(Map.get(map, Atom.to_string(key), Map.get(map, key)), type)
-         end), do: :ok, else: {:error, :invalid_args}
+    valid =
+      Keyword.keyword?(schema) and
+        Enum.all?(schema, fn {key, type} ->
+          matches?(Map.get(map, Atom.to_string(key), Map.get(map, key)), type)
+        end)
+
+    if valid, do: :ok, else: {:error, :invalid_args}
   end
 
   defp check(_, _), do: {:error, :invalid_args}

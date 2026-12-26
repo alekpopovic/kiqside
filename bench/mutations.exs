@@ -55,8 +55,10 @@ end
 
 true = check.(Kiqside.Retry)
 
+indexed = Enum.with_index(cases)
+
 survivors =
-  for {%{mutated_ast: {:defmodule, meta, [_name, body]}, line: line}, i} <- Enum.with_index(cases),
+  for {%{mutated_ast: {:defmodule, meta, [_name, body]}, line: line}, i} <- indexed,
       reduce: [] do
     acc ->
       name = Module.concat([RetryMutant, "Case#{i}"])

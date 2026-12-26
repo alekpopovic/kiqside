@@ -322,7 +322,9 @@ defmodule Kiqside.Web do
     do: mutate(socket, "rate", [q], target)
 
   def handle_event("create_queue", %{"queue" => q, "target" => target}, socket)
-      when is_binary(q) and is_binary(target), do: mutate(socket, "create_queue", [q], target)
+      when is_binary(q) and is_binary(target) do
+    mutate(socket, "create_queue", [q], target)
+  end
 
   def handle_event("scale", %{"queue" => q, "target" => target}, socket) when is_binary(q),
     do: mutate(socket, "scale", [q], target)

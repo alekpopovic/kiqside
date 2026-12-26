@@ -27,8 +27,11 @@ defmodule Kiqside.Metrics do
 
     for line <- String.split(text, "\n", trim: true) do
       cond do
+        String.starts_with?(line, "#") and is_nil(id) ->
+          line <> "\n"
+
         String.starts_with?(line, "#") ->
-          if id, do: "", else: line <> "\n"
+          ""
 
         String.contains?(line, "{") ->
           String.replace(line, "{", "{" <> label <> ",", global: false) <> "\n"
