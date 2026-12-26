@@ -18,6 +18,7 @@ jobs:
         include:
           - {elixir: "1.18", otp: "27", redis: "7", pg: "16"}
           - {elixir: "1.19", otp: "28", redis: "8", pg: "17"}
+          - {elixir: "1.20", otp: "29", redis: "8", pg: "17"}
     services:
       postgres:
         image: postgres:${{ matrix.pg }}-alpine
@@ -44,7 +45,8 @@ jobs:
           key: elixir-${{ matrix.elixir }}-otp${{ matrix.otp }}-${{ hashFiles('**/mix.lock') }}
       - run: mix deps.get
       - run: mix hex.audit
-      - run: mix format --check-formatted
+      - if: matrix.elixir != '1.20'
+        run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
       - run: mix test --cover
       - run: mix credo --strict
@@ -54,5 +56,5 @@ jobs:
         working-directory: kiqside_web
         run: |
           mix deps.get
-          mix format --check-formatted
+          if [[ "${{ matrix.elixir }}" != 1.20 ]]; then mix format --check-formatted; fi
           mix test --no-start
