@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Queue simulator · Kiqside</title><link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="site.css">
+<style>
+main{padding:30px 0;max-width:960px}button,select,input{font:inherit;padding:9px 16px;border:1px solid #d8d9ed;border-radius:9px;background:white;color:#191a33}
+button{cursor:pointer}button.primary{background:#6846ed;color:white}
+#bars{display:flex;align-items:end;height:145px;gap:6px;border-bottom:1px solid #e3e5f0;margin:24px 0}
+#bars i{flex:1;background:#6846ed;border-radius:6px 6px 0 0}
+#bars i:last-child{background:#087560}
+#stats{font-size:22px;font-weight:700;letter-spacing:-.04em}
+article{margin:22px 0}#results a{display:block;padding:10px 0}
+</style>
+</head><body>
+<header><nav><a href="./"><img src="assets/inverse.svg" width="153" alt="Kiqside"></a><a href="#guide">Search docs</a><a href="https://github.com/alekpopovic/kiqside">GitHub ↗</a></nav></header>
+<main class="wrap">
+<small>Interactive demo · simulated data</small><h2>Queue simulator</h2>
+<p>Change the worker count, enqueue jobs and step through time. Each worker processes one sample job per second. All state stays in your browser.</p>
+<article>
+<div class="actions"><label>Workers <select id="workers"><option>1</option><option selected>4</option><option>8</option><option>16</option></select></label>
+<button class="primary" id="add">Add 24 jobs</button><button id="step">Run 1 second</button><button id="toggle">Pause</button><button id="reset">Reset</button></div>
+<div id="bars" role="img" aria-label="Pending jobs after each action"></div>
+<div id="stats" aria-live="polite"></div></article>
+<section id="guide"><small>Documentation</small><h2>Find a guide</h2>
+<label>Search documentation <input type="search" id="query" placeholder="Try cron or Redis"></label>
+<div id="results"></div></section>
+</main><script src="guides.js"></script><script src="demo.js"></script></body></html>
