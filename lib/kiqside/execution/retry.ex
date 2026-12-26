@@ -26,6 +26,7 @@ defmodule Kiqside.Retry do
        when reason in [
               :timeout,
               :workflow_timeout,
+              :operator_cancelled,
               :dependency_failed,
               :dependency_cancelled,
               :dependency_expired,

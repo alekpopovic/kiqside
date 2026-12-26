@@ -7,9 +7,26 @@ defmodule Kiqside.Checkpoint do
   def pause(id) when is_binary(id), do: set_pause(id, true)
   def resume(id) when is_binary(id), do: set_pause(id, false)
 
+  @doc "Request a terminal discard when a cooperative worker next calls yield_at/1. Propagate its return value."
+  def cancel(id) when is_binary(id) and byte_size(id) in 1..128, do: set_pause(id, "cancel")
+
+  @doc "Publish an integer completion percentage on the next worker heartbeat."
+  def progress(percent) when percent in 0..100 do
+    case Process.get(:kiqside_owner) do
+      {owner, token} ->
+        send(owner, {:job_progress, token, percent})
+        :ok
+
+      _ ->
+        {:error, :outside_worker}
+    end
+  end
+
+  def progress(_), do: {:error, :invalid_progress}
+
   defp set_pause(id, paused) do
     Meta.update("paused_jobs", %{}, fn jobs ->
-      next = if paused, do: Map.put(jobs, id, true), else: Map.delete(jobs, id)
+      next = if paused, do: Map.put(jobs, id, paused), else: Map.delete(jobs, id)
       if map_size(next) <= 1000, do: {:ok, next}, else: {:error, :limit}
     end)
   end
@@ -19,7 +36,11 @@ defmodule Kiqside.Checkpoint do
     with {:ok, job, _} <- context(),
          :ok <- save(cursor),
          {:ok, paused} <- Meta.read("paused_jobs", %{}) do
-      if paused[job.id], do: {:snooze, 5}, else: :ok
+      case paused[job.id] do
+        "cancel" -> {:discard, :operator_cancelled}
+        true -> {:snooze, 5}
+        _ -> :ok
+      end
     end
   end
 

@@ -30,6 +30,13 @@ defmodule GroupTest do
     assert {:ok, 2} = Checkpoint.read()
     assert {:ok, _} = Checkpoint.resume(j.id)
     assert :ok = Checkpoint.yield_at(3)
+    assert {:ok, _} = Checkpoint.cancel(j.id)
+    assert {:discard, :operator_cancelled} = Checkpoint.yield_at(4)
+    assert {:error, :outside_worker} = Checkpoint.progress(10)
+    assert {:error, :invalid_progress} = Checkpoint.progress(101)
+    Process.put(:kiqside_owner, {self(), "lease"})
+    assert :ok = Checkpoint.progress(51)
+    assert_receive {:job_progress, "lease", 51}
   end
 
   test "ranked submissions share global bands across batches" do

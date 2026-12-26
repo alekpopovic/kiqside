@@ -23,7 +23,7 @@ defmodule Kiqside.Nodes do
     active = for {_, pid, _, _} <- children, is_pid(pid), j = job_id(pid), do: j
 
     slow =
-      for {id, elapsed} <- active, elapsed >= Kiqside.Config.get(:slow_job_seconds, 60), do: id
+      for {id, elapsed, _} <- active, elapsed >= Kiqside.Config.get(:slow_job_seconds, 60), do: id
 
     if slow != [],
       do:
@@ -38,6 +38,7 @@ defmodule Kiqside.Nodes do
       hostname: to_string(host),
       processors: length(children),
       active: Enum.map(active, &elem(&1, 0)),
+      progress: Map.new(active, fn {id, _, percent} -> {id, percent} end),
       slow: slow,
       cpu: cpu(),
       memory: :erlang.memory(:total),
@@ -73,7 +74,9 @@ defmodule Kiqside.Nodes do
       {:dictionary, dict} ->
         if id = Keyword.get(dict, :kiqside_job) do
           now = System.monotonic_time(:second)
-          {id, now - Keyword.get(dict, :kiqside_started, now)}
+
+          {id, now - Keyword.get(dict, :kiqside_started, now),
+           Keyword.get(dict, :kiqside_progress)}
         end
 
       _ ->

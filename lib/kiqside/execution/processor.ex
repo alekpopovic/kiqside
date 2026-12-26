@@ -51,6 +51,12 @@ defmodule Kiqside.Processor do
     poll(state, 0)
   end
 
+  def handle_info({:job_progress, token, percent}, %{active: %{token: token}} = state)
+      when percent in 0..100 do
+    Process.put(:kiqside_progress, percent)
+    {:noreply, state}
+  end
+
   def handle_info(_, state), do: {:noreply, state}
 
   @impl true
@@ -76,8 +82,11 @@ defmodule Kiqside.Processor do
         start = System.monotonic_time()
         tenant = Kiqside.Tenant.current()
 
+        owner = self()
+
         task =
           Task.Supervisor.async(Kiqside.Tasks, fn ->
+            Process.put(:kiqside_owner, {owner, token})
             execute(tenant, token, job, reserved)
           end)
 
@@ -119,6 +128,7 @@ defmodule Kiqside.Processor do
   defp poll(state, delay) do
     Process.delete(:kiqside_job)
     Process.delete(:kiqside_started)
+    Process.delete(:kiqside_progress)
 
     timer =
       if delay == 0 do
@@ -149,6 +159,7 @@ defmodule Kiqside.Processor do
            System.convert_time_unit(System.monotonic_time() - active.start, :native, :microsecond)
          ) do
       {:ok, 1} ->
+        if result == {:discard, :operator_cancelled}, do: Kiqside.Checkpoint.resume(active.job.id)
         notify(active.job, outcome, result)
 
         if match?({:schedule, %{retry_count: n}} when n > active.job.retry_count, outcome),
