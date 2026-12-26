@@ -61,6 +61,11 @@ defmodule Kiqside.Web do
     cron = Kiqside.Runtime.entries()
 
     assign(socket,
+      controls:
+        Enum.filter(
+          ~w(create_queue scale rate drain restart),
+          &allowed?(socket, &1, socket.assigns.tenant)
+        ),
       editor: allowed?(socket, "workflow", socket.assigns.tenant) and Editor.workers() != [],
       outbox: outbox(socket),
       stats: value(Kiqside.stats(), nil),
@@ -182,6 +187,9 @@ defmodule Kiqside.Web do
   def handle_event("rate", %{"queue" => q, "target" => target}, socket) when is_binary(q),
     do: mutate(socket, "rate", [q], target)
 
+  def handle_event("create_queue", %{"queue" => q, "target" => target}, socket)
+      when is_binary(q) and is_binary(target), do: mutate(socket, "create_queue", [q], target)
+
   def handle_event("scale", %{"queue" => q, "target" => target}, socket) when is_binary(q),
     do: mutate(socket, "scale", [q], target)
 
@@ -192,7 +200,7 @@ defmodule Kiqside.Web do
   end
 
   def handle_event(action, params, socket)
-      when action in ~w(add-step undo-step launch timeline approve) do
+      when action in ~w(add-step undo-step launch timeline approve pause-flow resume-flow) do
     if allowed?(socket, "workflow", socket.assigns[:tenant]) do
       {:noreply, scoped(socket, fn -> edit(action, params, socket) end)}
     else
@@ -225,6 +233,23 @@ defmodule Kiqside.Web do
 
   defp edit("timeline", %{"workflow_id" => id}, socket) when is_binary(id),
     do: assign(socket, selected: id, timeline: value(Kiqside.Flow.history(id), []))
+
+  defp edit(action, %{"workflow_id" => id}, socket)
+       when action in ~w(pause-flow resume-flow) and is_binary(id) do
+    result = if action == "pause-flow", do: Kiqside.Flow.pause(id), else: Kiqside.Flow.resume(id)
+
+    Kiqside.Insights.audit(
+      action,
+      id,
+      elem(result, 0),
+      socket.assigns[:audit_actor] || "operator"
+    )
+
+    assign(socket,
+      selected: id,
+      notice: if(match?({:ok, _}, result), do: "Workflow updated", else: "Workflow unavailable")
+    )
+  end
 
   defp edit("approve", %{"workflow_id" => id, "name" => name}, socket)
        when is_binary(id) and is_binary(name) do
@@ -293,6 +318,13 @@ defmodule Kiqside.Web do
   defp operation("cancel", id, _), do: Kiqside.cancel(id)
   defp operation("retry", id, _), do: Kiqside.retry_dead(id)
 
+  defp operation("create_queue", id, target) do
+    case Integer.parse(target) do
+      {n, ""} -> Kiqside.Runtime.create_queue(id, n)
+      _ -> {:error, :invalid_target}
+    end
+  end
+
   defp operation("scale", id, target) do
     case Integer.parse(if(is_binary(target), do: target, else: "")) do
       {n, ""} when n in 0..100 -> Kiqside.Runtime.set_capacity(id, n)
@@ -306,6 +338,7 @@ defmodule Kiqside.Web do
       Map.merge(
         %{
           archive_hits: [],
+          controls: [],
           editor: false,
           outbox: [],
           css: @styles,
@@ -441,7 +474,24 @@ defmodule Kiqside.Web do
                 Drag IDs to a queue above to move to front
               </span>
             </form>
-            <form phx-submit="scale">
+            <form :if={"create_queue" in @controls} phx-submit="create_queue">
+              <input
+                name="queue"
+                placeholder="New queue name"
+                pattern="[a-z][a-z0-9_-]{0,47}"
+                required
+              />
+              <input
+                name="target"
+                type="number"
+                aria-label="Initial processors per node"
+                min="1"
+                max="100"
+                required
+              />
+              <button>Create queue</button>
+            </form>
+            <form :if={"scale" in @controls} phx-submit="scale">
               <input name="queue" placeholder="Dedicated queue" required /><input
                 name="target"
                 type="number"
@@ -450,7 +500,7 @@ defmodule Kiqside.Web do
                 required
               /><button>Scale per node</button>
             </form>
-            <form phx-submit="rate">
+            <form :if={"rate" in @controls} phx-submit="rate">
               <select name="queue">
                 <option :for={q <- Kiqside.Config.queues()}>{q}</option>
               </select>
@@ -460,13 +510,16 @@ defmodule Kiqside.Web do
               </button>
             </form>
             <button
+              :if={"drain" in @controls}
               phx-click="drain"
               phx-value-id="tenant"
               data-confirm="Stop new reservations for this tenant?"
             >
               Drain tenant
             </button>
-            <button phx-click="restart" phx-value-id="tenant">Resume tenant</button>
+            <button :if={"restart" in @controls} phx-click="restart" phx-value-id="tenant">
+              Resume tenant
+            </button>
             <details>
               <summary>Audit log</summary>
               <p :for={row <- @snapshot.audit}>

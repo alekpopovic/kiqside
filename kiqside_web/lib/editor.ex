@@ -93,6 +93,10 @@ defmodule Kiqside.Web.Editor do
           ] || event["name"]}
         </li>
       </ol>
+      <div :if={@selected != ""}>
+        <button phx-click="pause-flow" phx-value-workflow_id={@selected}>Pause workflow</button>
+        <button phx-click="resume-flow" phx-value-workflow_id={@selected}>Resume workflow</button>
+      </div>
       <form phx-submit="approve">
         <input name="workflow_id" value={@selected} placeholder="Workflow ID" required />
         <input name="name" placeholder="Step name" required />
