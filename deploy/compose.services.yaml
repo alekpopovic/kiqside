@@ -81,7 +81,8 @@ services:
     ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
     volumes:
       - grafana-data:/var/lib/grafana
-      - ./monitoring/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/provisioning/dashboards/queues.yaml:/etc/grafana/provisioning/dashboards/queues.yaml:ro
+      - ./monitoring/provisioning/datasources/prometheus.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
       - ./monitoring/grafana.json:/etc/grafana/kiqside/queues.json:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
