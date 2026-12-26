@@ -19,3 +19,8 @@ mark PNG fits avatars. SVG files are editable. PNGs preserve the typeface.
 To regenerate, install Lato, run `npm ci --prefix scripts/browser`, set
 `CHROMIUM_PATH` to a Chromium executable and run `node branding/build.cjs`
 from the project root. This also syncs the web package and Pages assets.
+
+Run `bash branding/preview.sh` after installing the web test dependencies
+and zip. It renders the dashboard with sample data and refreshes the public
+preview and brand archive. The static GitHub Pages source is `main:/docs`.
+It has no connection to a running Kiqside installation.

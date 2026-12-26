@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiqside · Background jobs for Elixir</title>
+<meta name="description" content="Run background jobs, coordinate workflows and monitor queues in Phoenix LiveView with Redis, PostgreSQL or ETS.">
+<meta property="og:title" content="Kiqside · Background jobs for Elixir">
+<meta property="og:description" content="Explore queues, workflows and a live operations dashboard for Elixir.">
+<meta property="og:image" content="https://alekpopovic.github.io/kiqside/assets/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/mark.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header><nav aria-label="Main">
+<a href="./"><img src="assets/inverse.svg" width="153" height="41" alt="Kiqside"></a>
+<a href="#dashboard">Dashboard</a><a href="#start">Quickstart</a>
+<a href="https://github.com/alekpopovic/kiqside">GitHub ↗</a>
+</nav></header>
+<main>
+<div class="hero">
+<div class="wrap intro">
+<div>
+<small>Open source · MIT</small>
+<h1>Background jobs for <em>Elixir.</em></h1>
+<p>Schedule work, retry failed jobs and follow every queue from a Phoenix LiveView dashboard.</p>
+<div class="actions"><a class="button" href="#start">Get started ↓</a><a href="https://github.com/alekpopovic/kiqside/blob/main/OPERATIONS.md">Operations guide ↗</a></div>
+</div>
+<a class="preview" href="assets/dashboard.png" aria-label="Open full-size dashboard preview with sample data"><img src="assets/dashboard.png" width="1360" height="959" alt="Kiqside overview with sample queue counts, execution times and job outcomes"></a>
+</div></div>
+<section id="dashboard" class="wrap">
+<small>Dashboard</small>
+<h2>From queue depth to a single job</h2>
+<div class="features">
+<article><b>01</b><h3>Queues and capacity</h3><p>See which queues are filling up. Pause processing, move ready jobs or adjust the processor count per node.</p></article>
+<article><b>02</b><h3>History and analytics</h3><p>Filter attempts by worker, duration or outcome. Inspect retries, compare execution times and export the matching history.</p></article>
+<article><b>03</b><h3>Workflow editor</h3><p>Link steps, choose a branch for failures and request approval before a step runs. Follow progress on the timeline.</p></article>
+</div>
+</section>
+<section id="start" class="wrap">
+<div><small>Quickstart</small><h2>Run locally</h2>
+<p>Use Docker Compose to start the web app, worker, Redis, PostgreSQL, Prometheus and Grafana.</p>
+<a href="https://github.com/alekpopovic/kiqside/blob/main/deploy/COMPOSE.md">Local login and setup guide ↗</a></div>
+<pre><code>git clone https://github.com/alekpopovic/kiqside.git
+cd kiqside
+docker compose up -d --build --wait</code></pre>
+</section>
+</main>
+<footer class="wrap"><img src="assets/mark.svg" width="32" height="32" alt="Kiqside"><a href="assets/kiqside-brand.zip" download>Brand kit ↓</a><a href="https://github.com/alekpopovic/kiqside/blob/main/LICENSE">MIT license</a><a href="https://github.com/alekpopovic/kiqside/issues">Issues ↗</a></footer>
+</body></html>
