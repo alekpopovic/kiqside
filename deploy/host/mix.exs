@@ -16,6 +16,7 @@ defmodule KiqsideHost.MixProject do
         {:opentelemetry_api, "~> 1.3"},
         {:opentelemetry, "~> 1.5"},
         {:opentelemetry_exporter, "~> 1.8"},
+        {:assent, "~> 0.3.0"},
         {:nimble_totp, "~> 1.0"},
         {:jason, "~> 1.4"}
       ]

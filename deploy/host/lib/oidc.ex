@@ -1,0 +1,45 @@
+defmodule KiqsideHost.OIDC do
+  use Phoenix.Controller, formats: [:html]
+  alias Assent.Strategy.OIDC
+
+  def settings, do: Application.get_env(:kiqside_host, :oidc)
+
+  def identity("oidc:" <> sub) do
+    if config = settings() do
+      if role = config[:subjects][sub], do: %{revision: config[:revision], role: role}
+    end
+  end
+
+  def identity(_), do: nil
+
+  def request(conn, _) do
+    with config when is_list(config) <- settings(),
+         {:ok, %{url: url, session_params: params}} <- OIDC.authorize_url(config) do
+      conn
+      |> put_session(:oidc, {params, System.system_time(:second) + 300})
+      |> redirect(external: url)
+    else
+      _ -> send_resp(conn, 403, "Single sign-on unavailable")
+    end
+  end
+
+  def callback(conn, params) do
+    saved = get_session(conn, :oidc)
+    conn = delete_session(conn, :oidc)
+    now = System.system_time(:second)
+
+    with config when is_list(config) <- settings(),
+         {session, expiry} when expiry > now <- saved,
+         {:ok, %{user: %{"sub" => sub}}} when is_binary(sub) <-
+           OIDC.callback(Keyword.put(config, :session_params, session), params),
+         name = "oidc:" <> sub,
+         %{revision: rev} <- identity(name) do
+      conn
+      |> configure_session(renew: true)
+      |> put_session("identity", KiqsideHost.Accounts.issue([name, rev, now + 28800]))
+      |> redirect(to: "/")
+    else
+      _ -> send_resp(conn, 403, "Sign-in denied")
+    end
+  end
+end

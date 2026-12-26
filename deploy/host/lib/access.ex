@@ -113,7 +113,7 @@ defmodule KiqsideHost.Access do
   end
 
   defp resolve([name, rev, expires]) do
-    with %{revision: ^rev, role: role} <- user(name),
+    with %{revision: ^rev, role: role} <- KiqsideHost.OIDC.identity(name) || user(name),
          true <- expires > System.system_time(:second),
          do: {name, role}
   end
@@ -193,7 +193,7 @@ defmodule KiqsideHost.Login do
     <label>Username<input name="username" autocomplete="username" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
     <label>Verification code (if enabled)<input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
-    <button>Sign in</button></form></main></html>
+    <button>Sign in</button></form>#{if KiqsideHost.OIDC.settings(), do: ~s(<a href="/auth/oidc">Single sign-on</a>), else: ""}</main></html>
     """)
   end
 

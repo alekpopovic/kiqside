@@ -98,3 +98,29 @@ if maximum = System.get_env("KIQSIDE_MAX_PROCESSORS") |> then(&if(&1 == "", do: 
     balance_nodes: true,
     scale_wait_seconds: 5
 end
+
+if role != "worker" and System.get_env("OIDC_ISSUER") not in [nil, ""] do
+  issuer = System.fetch_env!("OIDC_ISSUER")
+  callback = System.fetch_env!("OIDC_REDIRECT_URI")
+
+  for url <- [issuer, callback] do
+    %URI{scheme: "https", host: h} = URI.parse(url)
+    true = is_binary(h) and h != ""
+  end
+
+  subjects = Jason.decode!(System.fetch_env!("OIDC_SUBJECTS"))
+
+  true =
+    is_map(subjects) and
+      Enum.all?(subjects, fn {s, r} -> s != "" and r in ~w(viewer operator admin) end)
+
+  config :kiqside_host, :oidc,
+    base_url: issuer,
+    redirect_uri: callback,
+    client_id: System.fetch_env!("OIDC_CLIENT_ID"),
+    client_secret: System.fetch_env!("OIDC_CLIENT_SECRET"),
+    nonce: true,
+    code_verifier: true,
+    subjects: subjects,
+    revision: Base.url_encode64(:crypto.strong_rand_bytes(24))
+end

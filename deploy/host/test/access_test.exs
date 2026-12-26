@@ -57,3 +57,14 @@ defmodule AccessTest do
     refute Access.authenticate("reader", "other", nil)
   end
 end
+
+defmodule IdentityTest do
+  use ExUnit.Case
+  test "only named issuer subjects map to single sign-on roles" do
+    Application.put_env(:kiqside_host,:oidc,subjects: %{"42"=>"viewer"},revision: "r")
+    on_exit(fn -> Application.delete_env(:kiqside_host,:oidc) end)
+    assert %{role: "viewer"}=KiqsideHost.OIDC.identity("oidc:42")
+    refute KiqsideHost.OIDC.identity("42")
+    refute KiqsideHost.OIDC.identity("oidc:43")
+  end
+end

@@ -151,6 +151,8 @@ defmodule KiqsideHost.Router do
   scope "/" do
     pipe_through(:login)
     get("/login", KiqsideHost.Login, :form)
+    get("/auth/oidc", KiqsideHost.OIDC, :request)
+    get("/auth/oidc/callback", KiqsideHost.OIDC, :callback)
     post("/login", KiqsideHost.Login, :login)
     post("/logout", KiqsideHost.Login, :logout)
   end
@@ -194,7 +196,7 @@ end
 
 defmodule KiqsideHost.Endpoint do
   use Phoenix.Endpoint, otp_app: :kiqside_host
-  @session [store: :cookie, key: "_kiqside", signing_salt: "kiqside-session", same_site: "Strict"]
+  @session [store: :cookie, key: "_kiqside", signing_salt: "kiqside-session", same_site: "Lax"]
   socket("/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session]])
   plug(:restrict_worker)
 
