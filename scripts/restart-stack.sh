@@ -13,7 +13,7 @@ id=$(python3 -c 'import sys,json; print(json.loads(sys.argv[1])["id"])' "$payloa
 docker compose stop
 docker compose up -d --no-build --wait --wait-timeout 180
 for _ in {1..60}; do
-  result=$(probe_request "$url/jobs/$id")
+  result=$(probe_request "$url/jobs/$id" 2>/dev/null) || { sleep 1; continue; }
   if python3 -c 'import sys,json; sys.exit(json.loads(sys.argv[1])["probe"]!=json.loads(sys.argv[2]).get("probe"))' "$payload" "$result";then
     echo "Recovered the pending outbox job after full Compose restart"
     exit 0
