@@ -23,6 +23,56 @@ defmodule Kiqside.Web.Panels do
     |> Enum.take(10)
   end
 
+  def activity(assigns) do
+    counts = Enum.frequencies_by(assigns.rows, & &1["status"])
+    total = length(assigns.rows)
+    ack = Map.get(counts, "ack", 0)
+    dead = Map.get(counts, "dead", 0)
+
+    assigns =
+      assign(assigns,
+        total: total,
+        ack: ack,
+        dead: dead,
+        rate: Float.round(ack * 100 / max(total, 1), 1),
+        durations: Enum.reverse(Enum.take(assigns.rows, 60))
+      )
+
+    ~H"""
+    <div class="activity">
+      <section>
+        <h2>Execution time</h2>
+        <small>Latest {length(@durations)} attempts · microseconds</small>
+        <% peak = Enum.max([1 | Enum.map(@durations, & &1["duration_us"])]) %>
+        <div class="chart" aria-label="Execution durations">
+          <p :if={@total == 0}>Waiting for the first job</p>
+          <i
+            :for={r <- @durations}
+            title={"#{r["worker"]} · #{r["duration_us"]} μs"}
+            style={"height:#{100*r["duration_us"]/peak}%"}
+          >
+          </i>
+        </div>
+        <div class="flex justify-between"><small>Oldest</small><small>Latest</small></div>
+      </section>
+      <section>
+        <h2>Job outcomes</h2>
+        <small>Last {@total} recorded attempts</small>
+        <div class="flex flex-wrap items-center justify-around gap-4 py-5">
+          <div class="ring-chart" style={"--rate:#{@rate}%"}>
+            <b>{if @total > 0, do: "#{@rate}%", else: "—"}</b>
+          </div>
+          <div class="legend">
+            <div>Completed <b>{@ack}</b></div>
+            <div>Dead <b>{@dead}</b></div>
+            <div>Other <b>{@total - @ack - @dead}</b></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    """
+  end
+
   def overview(assigns) do
     assigns = assign(assigns, :summary, Kiqside.Insights.summarize(assigns.rows))
 

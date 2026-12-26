@@ -21,3 +21,14 @@ For tenant switching use an exported `allowed?(socket, action, tenant)` callback
 Set `socket.assigns.audit_actor` to an opaque string identifying the operator. Mutation results go to the tenant’s bounded audit history on a best-effort basis. Exported files contain the matching history sample. The active view samples a single Redis scan page or up to 100 records on ETS and PostgreSQL. Grant `create_queue` separately for runtime queue creation. The `scale` action sets a target per worker node in the tenant. Check the total across replicas before increasing it.
 
 Filter outcomes with `min_us:` and `category:`. Select ready jobs to move them in bulk or drag a job to the front of a queue. Review dependency stages and success, failure or completion conditions before submitting a workflow. Use the timeline to pause, resume or approve work.
+
+## Dashboard navigation and assets
+
+Use the existing LiveView route. Append `?view=overview`, `?view=queues`,
+`?view=history`, `?view=workflows`, `?view=analytics` or `?view=nodes` to
+bookmark a page. Live patches retain the current draft and filters in memory.
+A full reload starts a new session for the view.
+
+The package embeds precompiled Tailwind CSS scoped to `#ks`. To edit styles,
+run `npm ci && npm run build` in `kiqside_web/assets` and commit the generated
+`priv/dashboard.css`. Rebuild after adding utility classes in templates.

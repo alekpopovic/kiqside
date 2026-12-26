@@ -4,6 +4,31 @@ defmodule Kiqside.Web do
   alias Kiqside.Web.{Editor, Panels}
   @external_resource Path.expand("../priv/dashboard.css", __DIR__)
   @styles File.read!(hd(@external_resource))
+  @external_resource Path.expand("../priv/mark.svg", __DIR__)
+  @mark File.read!(Path.expand("../priv/mark.svg", __DIR__))
+  @views [
+    {"overview", "Overview", "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"},
+    {"queues", "Queues", "M3 5h18v5H3z M3 14h18v5H3z M6 7.5h2 M6 16.5h2"},
+    {"history", "Job history", "M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l4 2"},
+    {"workflows", "Workflows",
+     "M3 3h6v6H3z M15 15h6v6h-6z M6 9v6q0 3 3 3h6 M15 3h6v6h-6z M9 6h6"},
+    {"analytics", "Analytics", "M4 20V10 M12 20V4 M20 20v-7"},
+    {"nodes", "Infrastructure", "M8 3h8v6H8z M12 9v4 M5 16v-3h14v3 M2 16h6v5H2z M16 16h6v5h-6z"}
+  ]
+
+  @impl true
+  def handle_params(params, uri, socket) do
+    {view, title, _} = List.keyfind(@views, params["view"], 0, hd(@views))
+
+    {:noreply,
+     assign(socket,
+       view: view,
+       title: title,
+       path: URI.parse(uri).path,
+       page_title: title <> " · Kiqside"
+     )}
+  end
+
   @impl true
   def mount(_, _, socket) do
     if connected?(socket), do: :timer.send_interval(2000, :refresh)
@@ -342,6 +367,14 @@ defmodule Kiqside.Web do
           editor: false,
           outbox: [],
           css: @styles,
+          views: @views,
+          view: "overview",
+          path: "/",
+          title: "Overview",
+          mark: @mark,
+          role: nil,
+          audit_actor: nil,
+          logout_form: nil,
           theme: "system",
           tenant: nil,
           tenants: [],
@@ -364,316 +397,373 @@ defmodule Kiqside.Web do
         <%= Phoenix.HTML.raw(@css) %>
       </style>
 
-      <header>
-        <div>
-          <small>OPERATIONS</small>
-          <h1>Kiqside</h1>
-        </div>
-        <nav>
-          <a href="#queues">Queues</a><a href="#history">History</a><a href="#workflows">Workflows</a><a href="#nodes">Nodes</a>
-        </nav>
-        <form phx-change="theme">
-          <label>
-            Theme
-            <select name="theme">
-              <option :for={m <- ~w(system light dark)} selected={m == @theme}>{m}</option>
-            </select>
-          </label>
-        </form>
-      </header>
-      <form :if={@tenants != []} phx-change="tenant">
-        <label>
-          Tenant
-          <select name="tenant">
-            <option value="">Default</option>
-            <option :for={t <- @tenants} selected={t == @tenant}>{t}</option>
-          </select>
-        </label>
-      </form>
-      <aside aria-live="polite">
-        <b>Notifications</b>
-        <p :if={@notice} role="status">{@notice}</p>
-        <p :if={@stats && @stats.dead > 0}>
-          {@stats.dead} dead jobs · <a href="#history">Review history</a>
-        </p>
-        <p :if={@stats && @stats.dead == 0 && !@notice}>No dead jobs · Refreshing every 2 seconds</p>
-        <p :for={q <- Enum.filter(if(@stats, do: @stats.queues, else: []), & &1.paused)}>
-          Processing paused · {q.name}
-        </p>
-        <p :for={{id, count} <- Panels.duplicates(@history)}>
-          Repeated acknowledgement · {id} ({count})
-        </p>
-      </aside>
-      <Panels.overview rows={@history} snapshot={@snapshot} />
-      <p :if={!@stats} role="alert">Statistics unavailable. Retrying…</p>
-      <div :if={@stats}>
-        <div class="grid">
-          <article :for={
-            {label, count} <- [
-              {"Running", @stats.active},
-              {"Scheduled", @stats.scheduled},
-              {"Dead", @stats.dead},
-              {"Nodes", length(@nodes)}
-            ]
-          }>
-            {label}<strong>{count}</strong>
-          </article>
-        </div>
-        <section>
-          <h2 id="queues">Queues</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Queue</th>
-                <th>Status</th>
-                <th>Pending</th>
-                <th>Head age</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr :for={q <- @stats.queues} data-drop-queue={q.name}>
-                <td>{q.name}</td>
-                <td>{if q.paused, do: "Paused", else: "Open"}</td>
-                <td>{q.size}</td>
-                <td>{Map.get(q, :head_age, 0)} s</td>
-                <td>
-                  <button
-                    :if={@admin}
-                    phx-click={if q.paused, do: "resume", else: "pause"}
-                    phx-value-id={q.name}
-                  >
-                    {if q.paused, do: "Resume", else: "Pause"}
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
-        <div class="tools">
-          <section :if={@admin}>
-            <form phx-submit="bulk" data-confirm="Apply to up to 100 jobs?">
-              <input name="ids" placeholder="Space-separated job IDs" required />
-              <select name="op">
-                <option>retry</option>
-                <option>cancel</option>
-              </select>
-              <button>Apply</button>
-            </form>
-            <form id="transfer" phx-submit="move">
-              <input name="job_id" placeholder="Ready job IDs" required />
-              <select name="queue" aria-label="Target queue">
-                <option :for={q <- Kiqside.Config.queues()}>{q}</option>
-              </select>
-              <select name="position" aria-label="Position">
-                <option>front</option>
-                <option>back</option>
-              </select>
-              <button>Move job</button>
-              <span :if={@admin} draggable="true" id="priority-handle">
-                Drag IDs to a queue above to move to front
-              </span>
-            </form>
-            <form :if={"create_queue" in @controls} phx-submit="create_queue">
-              <input
-                name="queue"
-                placeholder="New queue name"
-                pattern="[a-z][a-z0-9_-]{0,47}"
-                required
-              />
-              <input
-                name="target"
-                type="number"
-                aria-label="Initial processors per node"
-                min="1"
-                max="100"
-                required
-              />
-              <button>Create queue</button>
-            </form>
-            <form :if={"scale" in @controls} phx-submit="scale">
-              <input name="queue" placeholder="Dedicated queue" required /><input
-                name="target"
-                type="number"
-                min="0"
-                max="100"
-                required
-              /><button>Scale per node</button>
-            </form>
-            <form :if={"rate" in @controls} phx-submit="rate">
-              <select name="queue">
-                <option :for={q <- Kiqside.Config.queues()}>{q}</option>
-              </select>
-              <input type="number" name="target" min="0" max="1000000" required />
-              <button>
-                Set jobs per second
-              </button>
-            </form>
-            <button
-              :if={"drain" in @controls}
-              phx-click="drain"
-              phx-value-id="tenant"
-              data-confirm="Stop new reservations for this tenant?"
+      <div class="shell">
+        <div class="rail">
+          <div class="brand flex items-center gap-3">{Phoenix.HTML.raw(@mark)}Kiqside</div>
+          <nav aria-label="Dashboard">
+            <.link
+              :for={{key, label, icon} <- @views}
+              patch={@path <> "?view=" <> key}
+              aria-current={if @view == key, do: "page"}
+              class="flex items-center gap-3 rounded-lg px-3 py-3"
             >
-              Drain tenant
-            </button>
-            <button :if={"restart" in @controls} phx-click="restart" phx-value-id="tenant">
-              Resume tenant
-            </button>
-            <details>
-              <summary>Audit log</summary>
-              <p :for={row <- @snapshot.audit}>
-                {row["at"]} · {row["actor"]} · {row["action"]} · {row["target"]} · {row["status"]}
-              </p>
-            </details>
-          </section>
-          <section :if={@outbox != []}>
-            <h2>Pending outbox deliveries</h2>
-            <p :for={[seq, attempts, error, failed] <- @outbox}>
-              #{seq} · {attempts} attempts · {error}
-              <button
-                :if={failed}
-                phx-click="outbox_retry"
-                phx-value-id={seq}
-                data-confirm="Retry delivery?"
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.7"
+                fill="none"
+                aria-hidden="true"
               >
-                Retry
-              </button>
-            </p>
-          </section>
-          <Editor.panel :if={@editor} draft={@draft} timeline={@timeline} selected={@selected} />
-          <section>
-            <h2 id="workflows">Workflow archive</h2>
-            <form phx-submit="archive">
-              <input
-                name="query"
-                placeholder="Step name or ID"
-                minlength="3"
-                maxlength="128"
-                required
-              />
-              <button>
-                Search archive
-              </button>
-            </form>
-            <p :for={step <- @archive_hits}>
-              {step["workflow_id"]} · {step["name"]} · {step["id"]} · {step["status"]}
-            </p>
-          </section>
-        </div>
-        <section>
-          <h2>Recent duration · microseconds</h2>
-          <div class="chart">
-            <% peak = Enum.max([1 | Enum.map(Enum.take(@history, 60), & &1["duration_us"])]) %>
-            <i
-              :for={r <- Enum.reverse(Enum.take(@history, 60))}
-              title={"#{r["id"]} · #{r["duration_us"]} μs"}
-              style={"height:#{100*r["duration_us"]/peak}%"}
-            >
-            </i>
+                <path d={icon} />
+              </svg>
+              {label}
+            </.link>
+          </nav>
+          <div :if={@logout_form} class="account">
+            <span class="avatar">{String.upcase(String.first(@audit_actor))}</span>
+            <div class="min-w-0 flex-1">
+              <b class="block truncate">{@audit_actor}</b><small>{@role}</small>
+            </div>
+            <button form={@logout_form}>Sign out</button>
           </div>
-        </section>
-        <section>
-          <h2 id="history">Live job history</h2>
-          <% filtered = Panels.filter(@history, @q) %>
-          <a
-            :for={fmt <- [:csv, :json]}
-            download={"history.#{fmt}"}
-            href={"data:text/plain;base64,"<>Base.encode64(Panels.export(filtered,fmt))}
-          >
-            Download {fmt}
-          </a>
-          <button phx-click="page" phx-value-n={@page - 1} disabled={@page == 0}>Previous</button>
-          <button
-            phx-click="page"
-            phx-value-n={@page + 1}
-            disabled={length(filtered) <= (@page + 1) * 25}
-          >
-            Next
-          </button>
-          <form phx-change="filter" phx-submit="lookup">
-            <input
-              aria-label="Search"
-              name="q"
-              value={@q}
-              placeholder="queue:emails status:dead attempt:2"
-            /><button>Look up ID</button>
-          </form>
+        </div>
+        <div class="content min-w-0">
+          <header class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <small>Operations / {@tenant || "Default"}</small>
+              <h1>{@title}</h1>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <span :if={@stats} class="pill"><i></i> Live · 2s</span>
+              <form phx-change="theme">
+                <label>
+                  Theme
+                  <select name="theme">
+                    <option :for={m <- ~w(system light dark)} selected={m == @theme}>{m}</option>
+                  </select>
+                </label>
+              </form>
+              <form :if={@tenants != []} phx-change="tenant">
+                <label>
+                  Tenant
+                  <select name="tenant">
+                    <option value="">Default</option>
+                    <option :for={t <- @tenants} selected={t == @tenant}>{t}</option>
+                  </select>
+                </label>
+              </form>
+            </div>
+          </header>
+          <aside aria-live="polite">
+            <p :if={@notice} role="status">{@notice}</p>
+            <p :if={@stats && @stats.dead > 0}>
+              {@stats.dead} dead jobs · <.link patch={@path <> "?view=history"}>Review history</.link>
+            </p>
 
-          <ol :if={@detail}>
-            <li :for={event <- Enum.filter(@history, &(&1["id"] == (@detail[:id] || @detail["id"])))}>
-              Attempt {event["attempt"]} · {event["status"]} · {event["duration_us"]} μs · {event[
-                "error"
-              ]}
-            </li>
-          </ol>
-          <pre :if={@detail}>{inspect(@detail,pretty: true)}</pre>
-          <button
-            :if={@admin and @detail != nil and @detail[:status] == "pending"}
-            phx-click="cancel"
-            phx-value-id={@detail.id}
-            data-confirm="Cancel pending job?"
-          >
-            Cancel
-          </button>
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Worker</th>
-                <th>Queue</th>
-                <th>Outcome</th>
-                <th>Time (UTC)</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr :for={r <- Enum.slice(filtered, @page * 25, 25)}>
-                <td><button phx-click="lookup" phx-value-q={r["id"]}>{r["id"]}</button></td>
-                <td>{r["worker"]}</td>
-                <td>{r["queue"]}</td>
-                <td>{r["status"]} {r["error"]}</td>
-                <td>{DateTime.from_unix!(String.to_integer(r["at"]))}</td>
-                <td>
+            <p :for={q <- Enum.filter(if(@stats, do: @stats.queues, else: []), & &1.paused)}>
+              Processing paused · {q.name}
+            </p>
+            <p :for={{id, count} <- Panels.duplicates(@history)}>
+              Repeated acknowledgement · {id} ({count})
+            </p>
+          </aside>
+
+          <p :if={!@stats} role="alert">Statistics unavailable. Retrying…</p>
+          <div :if={@stats}>
+            <div :if={@view == "overview"} class="grid metrics">
+              <article :for={
+                {label, count} <- [
+                  {"Running", @stats.active},
+                  {"Scheduled", @stats.scheduled},
+                  {"Dead", @stats.dead},
+                  {"Nodes", length(@nodes)}
+                ]
+              }>
+                <span class="metric" data-label={label}>{label}</span><strong>{count}</strong>
+              </article>
+            </div>
+            <Panels.activity :if={@view == "overview"} rows={@history} />
+            <section :if={@view in ["overview", "queues"]}>
+              <div class="flex items-center justify-between">
+                <h2 id="queues">Queues</h2>
+                <.link :if={@view == "overview"} patch={@path <> "?view=queues"}>View queues →</.link>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Queue</th>
+                    <th>Status</th>
+                    <th>Pending</th>
+                    <th>Head age</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr :for={q <- @stats.queues} data-drop-queue={q.name}>
+                    <td>{q.name}</td>
+                    <td>
+                      <span class={if q.paused, do: "pill warn", else: "pill"}>
+                        <i></i>{if q.paused, do: "Paused", else: "Open"}
+                      </span>
+                    </td>
+                    <td>{q.size}</td>
+                    <td>{Map.get(q, :head_age, 0)} s</td>
+                    <td>
+                      <button
+                        :if={@admin}
+                        phx-click={if q.paused, do: "resume", else: "pause"}
+                        phx-value-id={q.name}
+                      >
+                        {if q.paused, do: "Resume", else: "Pause"}
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+            <div :if={@view == "queues"} class="tools">
+              <section :if={@admin}>
+                <h2>Job actions</h2>
+                <form phx-submit="bulk" data-confirm="Apply to up to 100 jobs?">
+                  <input name="ids" placeholder="Space-separated job IDs" required />
+                  <select name="op">
+                    <option>retry</option>
+                    <option>cancel</option>
+                  </select>
+                  <button>Apply</button>
+                </form>
+                <form id="transfer" phx-submit="move">
+                  <input name="job_id" placeholder="Ready job IDs" required />
+                  <select name="queue" aria-label="Target queue">
+                    <option :for={q <- Kiqside.Config.queues()}>{q}</option>
+                  </select>
+                  <select name="position" aria-label="Position">
+                    <option>front</option>
+                    <option>back</option>
+                  </select>
+                  <button>Move job</button>
+                  <span :if={@admin} draggable="true" id="priority-handle">
+                    Drag IDs to a queue above to move to front
+                  </span>
+                </form>
+                <h2 :if={@controls != []}>Queue settings</h2>
+                <form :if={"create_queue" in @controls} phx-submit="create_queue">
+                  <input
+                    name="queue"
+                    placeholder="New queue name"
+                    pattern="[a-z][a-z0-9_-]{0,47}"
+                    required
+                  />
+                  <input
+                    name="target"
+                    type="number"
+                    aria-label="Initial processors per node"
+                    min="1"
+                    max="100"
+                    required
+                  />
+                  <button>Create queue</button>
+                </form>
+                <form :if={"scale" in @controls} phx-submit="scale">
+                  <input name="queue" placeholder="Dedicated queue" required /><input
+                    name="target"
+                    type="number"
+                    min="0"
+                    max="100"
+                    required
+                  /><button>Scale per node</button>
+                </form>
+                <form :if={"rate" in @controls} phx-submit="rate">
+                  <select name="queue">
+                    <option :for={q <- Kiqside.Config.queues()}>{q}</option>
+                  </select>
+                  <input type="number" name="target" min="0" max="1000000" required />
+                  <button>
+                    Set jobs per second
+                  </button>
+                </form>
+                <button
+                  :if={"drain" in @controls}
+                  phx-click="drain"
+                  phx-value-id="tenant"
+                  data-confirm="Stop new reservations for this tenant?"
+                >
+                  Drain tenant
+                </button>
+                <button :if={"restart" in @controls} phx-click="restart" phx-value-id="tenant">
+                  Resume tenant
+                </button>
+                <details>
+                  <summary>Audit log</summary>
+                  <p :for={row <- @snapshot.audit}>
+                    {row["at"]} · {row["actor"]} · {row["action"]} · {row["target"]} · {row["status"]}
+                  </p>
+                </details>
+              </section>
+              <section :if={@outbox != []}>
+                <h2>Pending outbox deliveries</h2>
+                <p :for={[seq, attempts, error, failed] <- @outbox}>
+                  #{seq} · {attempts} attempts · {error}
                   <button
-                    :if={@admin and r["status"] == "dead"}
-                    phx-click="retry"
-                    phx-value-id={r["id"]}
-                    data-confirm="Retry job?"
+                    :if={failed}
+                    phx-click="outbox_retry"
+                    phx-value-id={seq}
+                    data-confirm="Retry delivery?"
                   >
                     Retry
                   </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
-        <div class="grid">
-          <section>
-            <h2 id="nodes">Nodes</h2>
-            <p :for={n <- @nodes}>
-              <b>{if System.system_time(:second) - n["at"] > 10, do: "Delayed", else: "Online"}</b>
-              {n["hostname"]} · {length(n["active"] || [])} active · {n["processors"]} processors · {div(
-                n["memory"],
-                1_048_576
-              )} MiB · v{n[
-                "version"
-              ]}
-            </p>
-          </section>
-          <section>
-            <h2>Cron · UTC</h2>
-            <p :for={{id, expr, worker, on} <- @cron}>
-              {expr} · {worker} · {if on, do: "Enabled", else: "Disabled"}
-              <button
-                :if={@admin}
-                phx-click={if on, do: "cron_off", else: "cron_on"}
-                phx-value-id={id}
+                </p>
+              </section>
+            </div>
+            <div :if={@view == "workflows"}>
+              <Editor.panel :if={@editor} draft={@draft} timeline={@timeline} selected={@selected} />
+              <section>
+                <h2 id="workflows">Workflow archive</h2>
+                <form phx-submit="archive">
+                  <input
+                    name="query"
+                    placeholder="Step name or ID"
+                    minlength="3"
+                    maxlength="128"
+                    required
+                  />
+                  <button>
+                    Search archive
+                  </button>
+                </form>
+                <p :for={step <- @archive_hits}>
+                  {step["workflow_id"]} · {step["name"]} · {step["id"]} · {step["status"]}
+                </p>
+              </section>
+            </div>
+            <Panels.overview :if={@view == "analytics"} rows={@history} snapshot={@snapshot} />
+            <pre :if={@view == "analytics" and @detail != nil}>{inspect(@detail,pretty: true)}</pre>
+            <section :if={@view == "analytics"}>
+              <h2>Recent duration · microseconds</h2>
+              <div class="chart">
+                <% peak = Enum.max([1 | Enum.map(Enum.take(@history, 60), & &1["duration_us"])]) %>
+                <i
+                  :for={r <- Enum.reverse(Enum.take(@history, 60))}
+                  title={"#{r["id"]} · #{r["duration_us"]} μs"}
+                  style={"height:#{100*r["duration_us"]/peak}%"}
+                >
+                </i>
+              </div>
+            </section>
+            <section :if={@view == "history"}>
+              <h2 id="history">Live job history</h2>
+              <% filtered = Panels.filter(@history, @q) %>
+              <a
+                :for={fmt <- [:csv, :json]}
+                download={"history.#{fmt}"}
+                href={"data:text/plain;base64,"<>Base.encode64(Panels.export(filtered,fmt))}
               >
-                Toggle
+                Download {fmt}
+              </a>
+              <button phx-click="page" phx-value-n={@page - 1} disabled={@page == 0}>Previous</button>
+              <button
+                phx-click="page"
+                phx-value-n={@page + 1}
+                disabled={length(filtered) <= (@page + 1) * 25}
+              >
+                Next
               </button>
-            </p>
-          </section>
+              <form phx-change="filter" phx-submit="lookup">
+                <input
+                  aria-label="Search"
+                  name="q"
+                  value={@q}
+                  placeholder="queue:emails status:dead attempt:2"
+                /><button>Look up ID</button>
+              </form>
+
+              <p :if={filtered == []}>No jobs match this view.</p>
+              <ol :if={@detail}>
+                <li :for={
+                  event <- Enum.filter(@history, &(&1["id"] == (@detail[:id] || @detail["id"])))
+                }>
+                  Attempt {event["attempt"]} · {event["status"]} · {event["duration_us"]} μs · {event[
+                    "error"
+                  ]}
+                </li>
+              </ol>
+              <pre :if={@detail}>{inspect(@detail,pretty: true)}</pre>
+              <button
+                :if={@admin and @detail != nil and @detail[:status] == "pending"}
+                phx-click="cancel"
+                phx-value-id={@detail.id}
+                data-confirm="Cancel pending job?"
+              >
+                Cancel
+              </button>
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Worker</th>
+                    <th>Queue</th>
+                    <th>Outcome</th>
+                    <th>Time (UTC)</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr :for={r <- Enum.slice(filtered, @page * 25, 25)}>
+                    <td><button phx-click="lookup" phx-value-q={r["id"]}>{r["id"]}</button></td>
+                    <td>{r["worker"]}</td>
+                    <td>{r["queue"]}</td>
+                    <td>{r["status"]} {r["error"]}</td>
+                    <td>{DateTime.from_unix!(String.to_integer(r["at"]))}</td>
+                    <td>
+                      <button
+                        :if={@admin and r["status"] == "dead"}
+                        phx-click="retry"
+                        phx-value-id={r["id"]}
+                        data-confirm="Retry job?"
+                      >
+                        Retry
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+            <div :if={@view == "nodes"} class="grid">
+              <section>
+                <h2 id="nodes">Nodes</h2>
+                <p :if={@nodes == []}>No worker heartbeats received.</p>
+                <p :for={n <- @nodes}>
+                  <b>
+                    {if System.system_time(:second) - n["at"] > 10, do: "Delayed", else: "Online"}
+                  </b>
+                  {n["hostname"]} · {length(n["active"] || [])} active · {n["processors"]} processors · {div(
+                    n["memory"],
+                    1_048_576
+                  )} MiB · v{n[
+                    "version"
+                  ]}
+                </p>
+              </section>
+              <section>
+                <h2>Cron · UTC</h2>
+                <p :if={@cron == []}>No scheduled tasks.</p>
+                <p :for={{id, expr, worker, on} <- @cron}>
+                  {expr} · {worker} · {if on, do: "Enabled", else: "Disabled"}
+                  <button
+                    :if={@admin}
+                    phx-click={if on, do: "cron_off", else: "cron_on"}
+                    phx-value-id={id}
+                  >
+                    Toggle
+                  </button>
+                </p>
+              </section>
+            </div>
+          </div>
         </div>
       </div>
     </main>
