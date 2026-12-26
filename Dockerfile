@@ -17,7 +17,15 @@ COPY deploy/host/lib ./lib
 COPY deploy/host/priv ./priv
 RUN mix compile --warnings-as-errors && mix release
 
-FROM elixir:1.19-alpine
+# Keep the release and matching Alpine libraries, excluding Mix, build tools
+# and the second Erlang runtime from /usr/local.
+FROM scratch
+COPY --from=builder /bin /bin
+COPY --from=builder /lib /lib
+COPY --from=builder /usr/lib /usr/lib
+COPY --from=builder /usr/bin /usr/bin
+COPY --from=builder /etc/ssl /etc/ssl
+COPY --from=builder /etc/passwd /etc/group /etc/
 WORKDIR /app
 COPY --from=builder /src/deploy/host/_build/prod/rel/kiqside_host ./
 USER 65534:65534
