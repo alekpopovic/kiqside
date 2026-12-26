@@ -1,7 +1,7 @@
 defmodule PortableOperationsTest do
   use ExUnit.Case
   alias Kiqside.{Archiver, CLI, Flow, History, Insights, Metrics, Nodes}
-  alias Kiqside.Storage.{ETS, Meta, Postgres}
+  alias Kiqside.Storage.{ETS, Index, Listener, Meta, Postgres, State}
 
   defmodule Worker do
     use Kiqside.Worker
@@ -13,7 +13,7 @@ defmodule PortableOperationsTest do
   end
 
   setup do
-    settings = [:storage, :repo, :queues, :storage_only, :max_pending, :namespace]
+    settings = [:testing, :storage, :repo, :queues, :storage_only, :max_pending, :namespace]
     saved = Map.take(Map.new(Application.get_all_env(:kiqside)), settings)
     :ok = Application.stop(:kiqside)
 
@@ -35,6 +35,56 @@ defmodule PortableOperationsTest do
     :ok
   end
 
+  test "manual apps do not start processors or metrics owners" do
+    Application.put_env(:kiqside, :testing, :manual)
+    {:ok, _} = Application.ensure_all_started(:kiqside)
+    assert [] = Supervisor.which_children(Kiqside.ApplicationSupervisor)
+    assert :ok = Kiqside.Distributions.increment("expired_leases", "all", 1)
+    assert :ok = Kiqside.Distributions.observe(:start, Kiqside.Job.new(Worker, []), %{})
+  end
+
+  test "bounded promotion, stale renewal and corrupt transfers on ETS" do
+    state = State.empty()
+    idx = state["ready"]
+
+    for i <- 1..102 do
+      Index.insert(
+        idx,
+        %{"id" => to_string(i), "q" => "default", "at" => 100, "raw" => "bad"},
+        :back
+      )
+    end
+
+    assert 100 = Index.promote(idx, 101)
+    assert 2 = Index.promote(idx, 101)
+    assert {{:error, _}, _} = State.run(state, {:move, "2", "default", :front}, 101)
+
+    Index.insert(
+      idx,
+      %{
+        "id" => "hold",
+        "q" => "default",
+        "at" => 0,
+        "waiting" => ["lost"],
+        "raw" => "bad"
+      },
+      :back
+    )
+
+    assert {{:ok, 0}, _} = State.run(state, {:move, "hold", "default", :front}, 101)
+    assert {{:ok, 0}, _} = State.run(state, {:renew, "lost"}, 101)
+    assert {{:ok, 0}, _} = State.run(state, {:finish, "lost", :ok, 0}, 101)
+  end
+
+  test "a missing postgres repo degrades inspection without crashing the caller" do
+    Application.put_env(:kiqside, :storage, Postgres)
+    Application.put_env(:kiqside, :repo, Repo)
+    assert {:error, :repo_unavailable} = Postgres.stats()
+    assert %{active: [], audit: []} = Insights.snapshot()
+    Process.register(self(), __MODULE__)
+    assert {:noreply, [repo: __MODULE__], 2000} = Listener.handle_info(:timeout, repo: __MODULE__)
+  end
+
   test "ETS diagnostics and capacity" do
     Application.put_env(:kiqside, :storage, ETS)
     {:ok, _} = Application.ensure_all_started(:kiqside)
@@ -48,6 +98,7 @@ defmodule PortableOperationsTest do
       Application.put_env(:kiqside, :repo, Repo)
       start_supervised!({Repo, url: System.fetch_env!("KIQ_TEST_PG"), log: false})
       assert {:ok, :initialized} = CLI.execute("migrate", [])
+      assert ExUnit.CaptureIO.capture_io(fn -> CLI.run("migrate", []) end) =~ "initialized"
       assert [_] = Postgres.children()
       check_backend(Postgres)
     end

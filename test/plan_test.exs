@@ -31,6 +31,7 @@ defmodule PlanTest do
 
   test "template migration never rewrites scheduled steps" do
     Kiqside.Tenant.bind("template-v6")
+    assert {:error, :not_found} = Kiqside.Template.migrate("absent", 1, __MODULE__, 1, 2, %{})
     assert {:ok, %{"id" => id}} = Kiqside.Template.start(__MODULE__, 1, %{}, "key")
 
     assert {:error, :incompatible_template} =

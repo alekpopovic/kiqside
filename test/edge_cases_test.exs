@@ -134,6 +134,12 @@ defmodule EdgeCasesTest do
     assert {:error, {:connection_exit, _}} = External.command(["PING"])
     assert {:error, _} = Kiqside.pending("lost")
     assert {:error, _} = Archiver.archive("offline")
+    assert {:error, _} = Kiqside.move("offline", "default", :front)
+    assert Enum.all?(Kiqside.Migration.run(), fn {_, result} -> match?({:error, _}, result) end)
+    setting(:batch_size, 4)
+    assert {:error, _} = Kiqside.Batch.reserve(["default"])
+    setting(:balance_nodes, true)
+    assert MapSet.new() == Kiqside.Policy.tick([], MapSet.new())
     assert {:error, _} = Archiver.reconcile("offline")
     assert :busy = Archiver.audit(1)
     assert {:noreply, _, 5000} = Kiqside.Policy.handle_info(:timeout, MapSet.new())
@@ -144,6 +150,15 @@ defmodule EdgeCasesTest do
 
     assert {:noreply, [repo: MissingRepo], 1000} =
              Listener.handle_info(:timeout, repo: MissingRepo)
+  end
+
+  test "duplicate signals are acknowledged and stored once" do
+    Kiqside.Tenant.bind("duplicate-signal")
+    assert {:ok, %{"id" => id}} = Flow.start([{"send", Work, [], [await: "ok"]}])
+    assert :ok = Flow.signal(id, "ok")
+    assert :ok = Flow.signal(id, "ok")
+    assert {:ok, %{"signals" => ["ok"]}} = Flow.get(id)
+    assert {:error, :duplicate} = Work.enqueue_bulk([[], []], unique_for: 20)
   end
 
   test "retry and deadline errors are classified" do
