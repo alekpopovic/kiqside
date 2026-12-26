@@ -52,3 +52,26 @@ el('copy').onclick = async () => {
     el('copy').textContent = 'Select and copy the command above';
   }
 };
+
+function compareRuns() {
+  const read = {
+    commands: row => row.redis_commands_per_job,
+    throughput: row => row.jobs_per_second,
+    wait: row => row.queue_latency_us['95'] / 1000,
+    cpu: row => row.redis_cpu_percent
+  }[el('metric').value];
+  const max = Math.max(...window.benchmarks.map(read));
+  const names = ['Original', 'Batched ACKs', 'Both · 1', 'Both · 2', 'Both · 3', 'Both · 4'];
+  el('bars').replaceChildren(...window.benchmarks.map((row, index) => {
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = 'https://github.com/alekpopovic/kiqside/commit/' + row.revision;
+    link.textContent = names[index];
+    const bar = document.createElement('i');
+    bar.style.width = (100 * read(row) / max) + '%';
+    item.append(link, bar, read(row).toLocaleString('en-US', {maximumFractionDigits:2}));
+    return item;
+  }));
+}
+el('metric').onchange = compareRuns;
+compareRuns();

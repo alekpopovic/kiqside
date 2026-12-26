@@ -53,3 +53,15 @@ footer{padding:32px 0}
 .handbook span{display:block;font-size:15px;font-weight:500;color:#565c77;margin-top:6px}
 #matches a{display:block;padding:10px 4px;border-bottom:1px solid #dadbea}
 #parameters input{margin-top:5px;font-weight:400}
+#bars{list-style:none;padding:0;display:grid;gap:14px;font-variant-numeric:tabular-nums}
+#bars li{display:grid;grid-template-columns:8em minmax(0,1fr) 5em;align-items:center;gap:10px;text-align:right;font-size:clamp(12px,2vw,16px)}
+#bars a{text-align:left}
+#bars i{height:20px;border-radius:0 6px 6px 0;background:linear-gradient(90deg,#603bd7,#9277f7)}
+#bars li:nth-child(n+3) i{background:linear-gradient(90deg,#087560,#17b495)}
+@media(prefers-color-scheme:dark){
+ body:has(.handbook,.hero){color-scheme:dark;color:#f7f7ff;background:#101123}
+ body:has(.handbook,.hero) :is(p,article p),.handbook span{color:#c7c7df}
+ body:has(.handbook,.hero) :is(main,footer) a:not(.button),.handbook em,body:has(.handbook,.hero) :is(small,article b){color:#c5b8ff}
+ .handbook :is(input,select),.handbook .features a,body:has(.hero) article{background:#202138;border-color:#494b6b;color:#f7f7ff}
+ .handbook section,#start,footer,#matches a{border-color:#393c56}
+}

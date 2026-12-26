@@ -5,7 +5,7 @@
 <title>Developer guides &amp; API · Kiqside</title>
 <meta name="description" content="Choose a queue backend, explore the host API and compare two Redis workloads.">
 <link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="site.css">
-<script defer src="guides.js"></script><script defer src="guide.js"></script>
+<script defer src="guides.js"></script><script defer src="benchmarks.js"></script><script defer src="guide.js"></script>
 </head>
 <body>
 <header><nav aria-label="Main">
@@ -33,6 +33,20 @@
 <div id="parameters"></div><p id="summary" aria-live="polite"></p>
 <pre><code id="command"></code></pre>
 <button id="copy" type="button">Copy command</button> <a href="openapi.json">OpenAPI 3.1 ↗</a>
+</section>
+<section id="runs">
+<small>Benchmark explorer · 15,000 jobs per run</small>
+<h2>What changed with batching?</h2>
+<p>Compare six local runs of the same workload with 32 workers. Lower command volume did not guarantee a faster queue. Each bar starts at zero.</p>
+<label for="metric">Compare runs by</label>
+<select id="metric">
+<option value="commands">Redis commands per job</option>
+<option value="throughput">Completed jobs per second</option>
+<option value="wait">P95 queue wait in milliseconds</option>
+<option value="cpu">Redis CPU usage in percent</option>
+</select>
+<ol id="bars" aria-live="polite"></ol>
+<a href="benchmarks.js">Inspect the raw samples ↗</a>
 </section>
 <section id="benchmarks"><small>Performance · Redis</small><h2>How quickly does work start?</h2>
 <p>Both samples used 32 workers and 5,000 jobs on a shared machine. In the burst test, the producer submitted every job in 186 ms. Queue wait increased as the backlog grew.</p>

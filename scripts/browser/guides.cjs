@@ -13,6 +13,13 @@ const {pathToFileURL} = require("node:url");
         await page.goto(pathToFileURL("docs/"+file+".html").href);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && [...document.images].every(img=>img.naturalWidth)),file);
       }
+      for (const metric of ["commands","throughput","wait","cpu"]) {
+        await page.selectOption("#metric",metric);
+        assert.equal(await page.locator("#bars li").count(),6);
+        assert(!/NaN|undefined/.test(await page.textContent("#bars")));
+      }
+      await page.emulateMedia({colorScheme:"dark"});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.fill("#query","backup");
       assert(await page.locator("#matches a").count());
       await page.selectOption("#endpoint","GET /jobs/{id}");
