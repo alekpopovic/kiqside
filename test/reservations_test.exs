@@ -104,6 +104,6 @@ defmodule ReservationsTest do
     assert {:ok, "2"} = Redis.command(["HGET", Config.key("counts"), "ack"])
     {:ok, entries} = Redis.command(["LRANGE", Config.key("history"), 0, -1])
     assert Enum.map(entries, &Jason.decode!(&1)["id"]) == ["3", "1"]
-    assert {:ok, [b]} = Redis.command(["HKEYS", Config.key("active")])
+    assert {:ok, [^b]} = Redis.command(["HKEYS", Config.key("active")])
   end
 end

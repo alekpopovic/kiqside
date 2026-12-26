@@ -15,10 +15,7 @@ for i=4,#KEYS do
       raw=redis.call('HGET',ARGV[#ARGV]..'jobs',ref)
       if not raw then redis.call('RPOP',KEYS[i]) return nil end
     end
-    local ok,j=pcall(cjson.decode,raw)
-    local timeout=ok and type(j)=='table' and tonumber(j.timeout) or 30000
-    local now=batch_time or redis.call('TIME')
-    local deadline=now[1]*1000+math.floor(now[2]/1000)+math.min(10000,math.max(timeout,0))+5000
+    local deadline=lease_deadline(raw,batch_time or redis.call('TIME'))
     ARGV[1]=redis.call("INCR",ARGV[#ARGV].."fence")..":"..ARGV[1]
     if max>0 then
       redis.call('SADD',slots,ARGV[1])

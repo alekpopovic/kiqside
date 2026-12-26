@@ -5,7 +5,14 @@ defmodule Kiqside.Storage.Reservations do
   @keys ~w(active expires)
   @external_resource Path.expand("../../../priv/lua/reserve.lua", __DIR__)
   @claim File.read!(hd(@external_resource))
+  @external_resource Path.expand("../../../priv/lua/bulk_reserve.lua", __DIR__)
+  @bulk File.read!(hd(@external_resource))
   @guard """
+  local function lease_deadline(raw,now)
+    local ok,j=pcall(cjson.decode,raw)
+    local timeout=ok and type(j)=='table' and tonumber(j.timeout) or 30000
+    return now[1]*1000+math.floor(now[2]/1000)+math.min(10000,math.max(timeout,0))+5000
+  end
   local controls=redis.call("HGET",ARGV[#ARGV].."meta","controls")
   local suspended=controls and cjson.decode(controls).suspended
   """
@@ -73,6 +80,7 @@ defmodule Kiqside.Storage.Reservations do
         end
         local count=tonumber(table.remove(ARGV,1))
         local seed=ARGV[1]
+        #{@bulk}
         local rows={}
         for i=1,count do
           ARGV[1]=seed..':'..i

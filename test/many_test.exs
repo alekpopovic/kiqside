@@ -14,6 +14,24 @@ defmodule ManyTest do
     assert {:ok, [1, 0, 1]} = Reservations.ack_many([a, a, b])
   end
 
+  test "unrestricted bursts reserve oldest references and leave the rest in place" do
+    Kiqside.Tenant.bind("bulk")
+    alias Kiqside.Config
+
+    for i <- 1..5 do
+      Adapter.command(["HSET", Config.key("jobs"), "@#{i}", to_string(i)])
+      Adapter.command(["LPUSH", Config.key("queue:one"), "@#{i}"])
+    end
+
+    assert {:ok, [[a, "1"], [b, "2"], [c, "3"]]} = Reservations.reserve_many(["one"], 3)
+    assert {:ok, ["@5", "@4"]} = Adapter.command(["LRANGE", Config.key("queue:one"), 0, -1])
+    assert {:ok, [1, 1, 1]} = Reservations.ack_many([a, b, c])
+    assert {:ok, [[_, "4"], [_, "5"]]} = Reservations.reserve_many(["one"], 5)
+    assert {:ok, []} = Reservations.reserve_many(["one"], 2)
+    Adapter.command(["LPUSH", Config.key("queue:one"), "@missing"])
+    assert {:ok, []} = Reservations.reserve_many(["one"], 2)
+  end
+
   defmodule Work do
     use Kiqside.Worker
 
