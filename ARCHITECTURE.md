@@ -1,5 +1,13 @@
 # Runtime architecture
 
+![A worker holds a renewable lease until it acknowledges the job](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/lifecycle.svg)
+
+| Store | Choose it for | Plan for |
+|---|---|---|
+| Redis | Shared queues and Lua transitions | Persistence, memory limits and recovery after failover |
+| PostgreSQL | SQL operations alongside application data | Pool sizing, indexes and migration windows |
+| ETS | Tests and disposable single-node work | Loss of queued data when the owner stops |
+
 The application supervises the configured storage children, registries, task supervisor and one processor group per tenant. Each processor runs one monitored job at a time. A reservation has a unique token. Only its current owner may renew or finish it. Losing the reply to a successful write leaves the client uncertain about the outcome.
 
 ## Storage contract

@@ -28,8 +28,7 @@ Use the existing LiveView route. Append `?view=overview`, `?view=queues`,
 `?view=history`, `?view=workflows`, `?view=analytics` or `?view=nodes` to
 bookmark a page. Live patches retain the current draft and filters in memory.
 An ordinary reload resets filters. The supplied host keeps the last draft per
-actor and tenant in private ETS for up to one hour on the same web instance.
-A restart drops drafts. Avoid concurrent edits to the same draft across tabs.
+actor and tenant in PostgreSQL for an hour, including job arguments. Keep sensitive data out of drafts. Embedded installations without a draft adapter use private ETS until expiry or restart. Avoid concurrent edits to the same draft across tabs.
 Retries of an unchanged draft reuse its submission key. Confirm the previous
 result before editing a draft after an uncertain submission.
 

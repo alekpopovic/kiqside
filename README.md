@@ -2,14 +2,38 @@
 
 ![Kiqside — Background jobs for Elixir](https://raw.githubusercontent.com/alekpopovic/kiqside/main/branding/social.png)
 
-[Interactive demo](https://www.alekpopovic.com/kiqside/demo.html) · [Search guides](https://www.alekpopovic.com/kiqside/demo.html#guide) · [Quickstart](#installation) · [Deployment](https://github.com/alekpopovic/kiqside/blob/main/deploy/COMPOSE.md) · [Dashboard](https://github.com/alekpopovic/kiqside/tree/main/kiqside_web) · [Brand kit (ZIP)](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/kiqside-brand.zip)
+[![Elixir CI](https://github.com/alekpopovic/kiqside/actions/workflows/ci.yml/badge.svg)](https://github.com/alekpopovic/kiqside/actions/workflows/ci.yml)
+![Elixir 1.18 or later](https://img.shields.io/badge/Elixir-1.18%2B-6846ed?style=flat-square&logo=elixir)
+![Redis 7 and 8](https://img.shields.io/badge/Redis-7%20%7C%208-b33236?style=flat-square&logo=redis)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%20%7C%2017-326790?style=flat-square&logo=postgresql&logoColor=white)
+[![MIT license](https://img.shields.io/badge/License-MIT-147260?style=flat-square)](https://github.com/alekpopovic/kiqside/blob/main/LICENSE)
 
-Start the [complete local stack](https://github.com/alekpopovic/kiqside/blob/main/deploy/COMPOSE.md) with `docker compose up -d --build --wait` and open http://localhost:4000/login. Local defaults are `admin` and `local-example-only`. Change both dashboard passwords before deployment.
+**Run background jobs and coordinate workflows in Elixir.** Schedule a job, follow each attempt in Phoenix LiveView and recover unfinished work after a worker stops.
 
-Kiqside executes background jobs on Elixir 1.18+ with Redis 7 or 8, ETS or PostgreSQL.
-Read the [version 7 upgrade guide](UPGRADING.md) and [operations guide](OPERATIONS.md) before upgrading.
-It uses supervised tasks, leased reservations and JSON payloads. Design workers
-for **at-least-once execution**. An interrupted acknowledgement can cause a replay.
+[Open the demo](https://www.alekpopovic.com/kiqside/demo.html) · [Documentation](https://www.alekpopovic.com/kiqside/guide.html) · [Install the library](#installation) · [Benchmarks](BENCHMARKS.md) · [Brand kit](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/kiqside-brand.zip)
+
+## Run locally
+
+```sh
+git clone https://github.com/alekpopovic/kiqside.git
+cd kiqside
+docker compose up -d --build --wait
+```
+
+Open [the dashboard](http://localhost:4000/login) with `admin` and `local-example-only`. The local stack also starts a worker, Redis, PostgreSQL, [Grafana](http://localhost:3000) and [Prometheus](http://localhost:9090). Use the [production configuration](https://github.com/alekpopovic/kiqside/blob/main/deploy/COMPOSE.md) for a deployment.
+
+| | Start here | What you can do |
+|:---:|---|---|
+| ![Queues](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/queues.svg) | [First worker](#example) | Pick a queue, set retry limits and enqueue JSON arguments. |
+| ![Workflow](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/workflow.svg) | [Workflows](#workflow-example) | Run independent steps in parallel and combine their results. |
+| ![Storage](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/worker.svg) | [Architecture](ARCHITECTURE.md) | Choose Redis, PostgreSQL or volatile ETS storage. |
+| ![Metrics](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/metrics.svg) | [Operations](OPERATIONS.md) | Diagnose backlogs, restore a snapshot and recover a workflow. |
+
+## How a job runs
+
+![Job lifecycle from submission through queueing, execution and acknowledgement](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/lifecycle.svg)
+
+Kiqside uses **at-least-once execution**. If a worker sends an email and crashes before acknowledgement, another worker can receive the same job. Use a stable business identifier to deduplicate the email. Review the [upgrade guide](UPGRADING.md) before switching versions.
 
 ## Live dashboard
 
@@ -153,6 +177,12 @@ keys, and migrate only this application's keys into an empty namespace.
 The default prefix is `kiqside:`. Confirm queue names and worker modules
 before restarting. Old payloads receive the new field defaults on decode.
 
+## Performance
+
+![Redis queue wait for paced and bulk submissions](https://raw.githubusercontent.com/alekpopovic/kiqside/main/docs/assets/latency.svg)
+
+The paced test sustained 200 jobs/s with a 1.399 ms P95 queue wait. A simultaneous burst of 5,000 trivial jobs averaged 4,634 jobs/s with a P95 wait of 876 ms. Both samples used a shared development machine. [Reproduce the runs and inspect the raw data](BENCHMARKS.md).
+
 ## Development
 
 Use an isolated Redis database. Tests select a fresh namespace per run.
@@ -172,11 +202,7 @@ The load script uses four producers and five processors. It verifies IDs,
 drained queues and duplicates for trivial jobs. Measure your own workload
 before selecting concurrency.
 
-## License
-
-MIT. See LICENSE.
-
-## Getting started with version 3
+## Workflow example
 
 Try `docker compose up -d redis`, then `elixir examples/phoenix.exs` and `curl -X POST http://localhost:4000/jobs`. The demo listens on loopback. For a volatile single-node queue, configure `storage: Kiqside.Storage.ETS` instead. Read the [architecture guide](ARCHITECTURE.md) for backend capabilities.
 
@@ -224,3 +250,7 @@ mix kiqside.benchmark
 ```
 
 The benchmark reports percentiles of configuration validation and a storage probe in microseconds. The jobs command lists recent outcomes. Run `mix kiqside.migrate` only during offline maintenance.
+
+## License
+
+[MIT](https://github.com/alekpopovic/kiqside/blob/main/LICENSE) · [Contributing](https://github.com/alekpopovic/kiqside/blob/main/CONTRIBUTING.md) · [Security](https://github.com/alekpopovic/kiqside/blob/main/SECURITY.md)
