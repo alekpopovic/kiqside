@@ -52,7 +52,7 @@ defmodule Kiqside.MixProject do
       {:ecto_sql, "~> 3.15", optional: true},
       {:postgrex, "~> 0.23.1", optional: true},
       {:opentelemetry_api, "~> 1.3", optional: true},
-      {:crontab, "~> 1.1.14"},
+      {:crontab, "~> 1.2.1"},
       {:telemetry, "~> 1.3"},
       {:redix, "~> 1.2"},
       {:jason, "~> 1.4"}
