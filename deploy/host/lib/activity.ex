@@ -18,6 +18,7 @@ defmodule KiqsideHost.Activity do
     """)
 
     Repo.query!("CREATE INDEX IF NOT EXISTS kiqside_hourly_expiry ON kiqside_hourly(hour)")
+    Repo.query!("CREATE TABLE IF NOT EXISTS kiqside_reporting(minute bigint PRIMARY KEY)")
     :ok
   end
 
@@ -83,7 +84,18 @@ defmodule KiqsideHost.Activity do
           do: :ets.delete_object(__MODULE__, row)
     end
 
-    if cleaned != now, do: Repo.query!("DELETE FROM kiqside_hourly WHERE hour < $1", [now - 2160])
+    minute = div(System.system_time(:second), 60)
+
+    if Process.get(:reported_minute) != minute do
+      Repo.query!("INSERT INTO kiqside_reporting VALUES ($1) ON CONFLICT DO NOTHING", [minute])
+      Process.put(:reported_minute, minute)
+    end
+
+    if cleaned != now do
+      Repo.query!("DELETE FROM kiqside_hourly WHERE hour < $1", [now - 2160])
+      Repo.query!("DELETE FROM kiqside_reporting WHERE minute < $1", [(now - 2160) * 60])
+    end
+
     {stream, now}
   rescue
     _ ->
@@ -94,9 +106,13 @@ defmodule KiqsideHost.Activity do
   def read(days, queue) when days in [1, 7, 30, 90] and is_binary(queue) do
     case Repo.query(
            """
-             SELECT hour,sum(attempts)::bigint,sum(CASE WHEN outcome='dead' THEN attempts ELSE 0 END)::bigint
+             WITH counts AS (SELECT hour,sum(attempts)::bigint AS attempts,sum(CASE WHEN outcome='dead' THEN attempts ELSE 0 END)::bigint AS dead
              FROM kiqside_hourly WHERE tenant=$1 AND hour BETWEEN $2 AND $3 AND ($4='' OR queue=$4)
-             GROUP BY hour ORDER BY hour
+             GROUP BY hour), reporting AS (
+              SELECT minute/60 AS hour,count(*) AS minutes FROM kiqside_reporting
+              WHERE minute >= $2*60 AND minute < ($3+1)*60 GROUP BY minute/60)
+             SELECT hour,coalesce(attempts,0),coalesce(dead,0),coalesce(minutes,0)
+             FROM counts FULL JOIN reporting USING(hour) ORDER BY hour
            """,
            [
              Tenant.prefix(),
@@ -105,8 +121,12 @@ defmodule KiqsideHost.Activity do
              queue
            ]
          ) do
-      {:ok, result} -> for [h, n, dead] <- result.rows, do: %{hour: h, attempts: n, dead: dead}
-      _ -> :unavailable
+      {:ok, result} ->
+        for [h, n, dead, minutes] <- result.rows,
+            do: %{hour: h, attempts: n, dead: dead, minutes: minutes}
+
+      _ ->
+        :unavailable
     end
   end
 end

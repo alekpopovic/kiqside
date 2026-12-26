@@ -63,6 +63,13 @@ defmodule TrendTest do
   test "recorded bars are dense and use UTC boundaries" do
     rows = [%{hour: 23, attempts: 1250, dead: 5}, %{hour: 24, attempts: 1, dead: 0}]
     assert [%{total: 1250}, %{total: 1}] = Enum.take(Analytics.buckets(rows, 90, 86400), -2)
+
+    assert [%{coverage: "missing"}, %{coverage: "observed", total: 0}] =
+             Enum.take(
+               Analytics.buckets([%{hour: 24, attempts: 0, dead: 0, minutes: 1}], 1, 86400),
+               -2
+             )
+
     assert length(Analytics.buckets(rows, 1, 86400)) == 24
   end
 end

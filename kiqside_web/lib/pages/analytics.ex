@@ -7,14 +7,14 @@ defmodule Kiqside.Web.Pages.Analytics do
     grid(counts, today)
   end
 
-  defp grid(counts, today) do
+  defp grid(counts, today, empty \\ 0) do
     peak = Enum.max([1 | Map.values(counts)])
 
     for day <- (today - 6)..today do
       hours =
         for h <- 0..23 do
-          n = Map.get(counts, day * 24 + h, 0)
-          {h, n, if(n == 0, do: 0, else: ceil(4 * :math.sqrt(n / peak)))}
+          n = Map.get(counts, day * 24 + h, empty)
+          {h, n, if(n in [nil, 0], do: 0, else: ceil(4 * :math.sqrt(n / peak)))}
         end
 
       {Date.add(~D[1970-01-01], day), hours}
@@ -28,10 +28,18 @@ defmodule Kiqside.Web.Pages.Analytics do
 
     for key <- (last - div(days * 24, step) + 1)..last do
       group = Map.get(data, key, [])
+      minutes = Enum.sum(Enum.map(group, &Map.get(&1, :minutes, 0)))
+      expected = min(step * 60, div(now, 60) - key * step * 60 + 1)
       time = DateTime.from_unix!(key * step * 3600)
 
       %{
         time: Calendar.strftime(time, if(step == 1, do: "%Y-%m-%d %H:00", else: "%Y-%m-%d")),
+        coverage:
+          cond do
+            group == [] -> "missing"
+            minutes < expected -> "partial"
+            true -> "observed"
+          end,
         total: Enum.sum(Enum.map(group, & &1.attempts)),
         dead: Enum.sum(Enum.map(group, & &1.dead))
       }
@@ -39,9 +47,23 @@ defmodule Kiqside.Web.Pages.Analytics do
   end
 
   defp download(rows, :csv),
-    do: "utc,attempts,dead\n" <> Enum.map_join(rows, "\n", &"#{&1.time},#{&1.total},#{&1.dead}")
+    do:
+      "utc,coverage,attempts,dead\n" <>
+        Enum.map_join(
+          rows,
+          "\n",
+          &"#{&1.time},#{&1.coverage},#{display(&1, &1.total)},#{display(&1, &1.dead)}"
+        )
 
   defp download(rows, :json), do: Jason.encode!(rows)
+
+  defp display(%{coverage: "missing"}, _), do: ""
+  defp display(_, n), do: n
+
+  defp description(bar),
+    do:
+      "#{bar.time} UTC · #{bar.coverage}" <>
+        if(bar.coverage == "missing", do: "", else: " · #{bar.total} attempts · #{bar.dead} dead")
 
   defp trend(assigns) do
     bars = buckets(assigns.rows, assigns.days, System.system_time(:second))
@@ -77,7 +99,7 @@ defmodule Kiqside.Web.Pages.Analytics do
       </form>
       <strong>{@total} attempts · {@dead} terminal failures</strong>
       <p>
-        Worker observations since collection started. Empty intervals can include gaps in reporting.
+        Worker observations since collection started. Hatched bars lack reports. Partial periods have gaps in worker heartbeats.
       </p>
       <div class="trend-scroll">
         <div class="trend-bars" style={"min-width:#{length(@bars)*10}px"}>
@@ -85,8 +107,9 @@ defmodule Kiqside.Web.Pages.Analytics do
             :for={bar <- @bars}
             type="button"
             style={"height:#{max(2,100*bar.total/@peak)}%"}
-            data-value={"#{bar.time} UTC · #{bar.total} attempts · #{bar.dead} dead"}
-            aria-label={"#{bar.time} UTC · #{bar.total} attempts · #{bar.dead} dead"}
+            data-coverage={bar.coverage}
+            data-value={description(bar)}
+            aria-label={description(bar)}
           >
           </button>
         </div>
@@ -98,6 +121,7 @@ defmodule Kiqside.Web.Pages.Analytics do
           <thead>
             <tr>
               <th>UTC</th>
+              <th>Coverage</th>
               <th>Attempts</th>
               <th>Dead</th>
             </tr>
@@ -105,8 +129,9 @@ defmodule Kiqside.Web.Pages.Analytics do
           <tbody>
             <tr :for={bar <- @bars}>
               <th scope="row">{bar.time}</th>
-              <td>{bar.total}</td>
-              <td>{bar.dead}</td>
+              <td>{bar.coverage}</td>
+              <td>{display(bar, bar.total)}</td>
+              <td>{display(bar, bar.dead)}</td>
             </tr>
           </tbody>
         </table>
@@ -118,7 +143,7 @@ defmodule Kiqside.Web.Pages.Analytics do
   defp heat(rows, _) when is_list(rows) do
     today = div(System.system_time(:second), 86400)
     counts = for r <- rows, div(r.hour, 24) >= today - 6, into: %{}, do: {r.hour, r.attempts}
-    grid(counts, today)
+    grid(counts, today, nil)
   end
 
   defp heat(_, sample), do: activity(sample, System.system_time(:second))
@@ -212,10 +237,11 @@ defmodule Kiqside.Web.Pages.Analytics do
               <th scope="row">{Calendar.strftime(date, "%d %b")}</th>
               <td
                 :for={{h, n, level} <- hours}
-                title={"#{date} · #{h}:00 UTC · #{n} attempts"}
+                title={"#{date} · #{h}:00 UTC · " <> if(is_nil(n),do: "No report",else: "#{n} attempts")}
                 data-level={level}
+                data-coverage={if is_nil(n), do: "missing"}
               >
-                <span class="sr-only">{n} attempts</span>
+                <span class="sr-only">{if is_nil(n), do: "No report", else: "#{n} attempts"}</span>
               </td>
             </tr>
           </tbody>

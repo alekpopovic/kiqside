@@ -125,3 +125,5 @@
 #ks-commands :is(input,button){width:100%;padding:.75rem;border-radius:8px;font:1rem system-ui}
 #ks-commands button{border:0;text-align:left;background:none;cursor:pointer;overflow-wrap:anywhere}
 #ks-commands button:is(:focus,:hover){background:#603bd7;color:white}
+#ks [data-coverage=missing]{background:repeating-linear-gradient(135deg,var(--line),var(--line) 2px,transparent 2px,transparent 5px)!important;min-height:10px}
+#ks [data-coverage=partial]{border-bottom:3px solid #d98a24}

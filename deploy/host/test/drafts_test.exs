@@ -96,9 +96,10 @@ defmodule ActivityTest do
       send(pid,:flush)
       :sys.get_state(pid)
     end
-    assert [%{attempts: 1201,dead: 1}] = Activity.read(90,q)
-    assert [] = Activity.read(1,q<>"other")
+    assert Enum.any?(Activity.read(90,q), &(&1.attempts == 1201 and &1.dead == 1 and &1.minutes > 0))
+    assert %{attempts: 0,minutes: m} = List.last(Activity.read(1,q<>"other"))
+    assert m > 0
     Kiqside.Tenant.bind(nil)
-    assert [] = Activity.read(7,q)
+    assert Enum.all?(Activity.read(7,q), &(&1.attempts == 0))
   end
 end
