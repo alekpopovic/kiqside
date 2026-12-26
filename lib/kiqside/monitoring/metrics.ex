@@ -8,6 +8,37 @@ defmodule Kiqside.Metrics do
          do: {:ok, stats, values}
   end
 
+  @doc "Collect configured tenant samples for a private host endpoint."
+  def all_tenants do
+    tenants = Kiqside.Config.get(:tenants, [])
+
+    Enum.reduce_while([nil | tenants], {:ok, []}, fn id, {:ok, acc} ->
+      result = if id, do: Kiqside.Tenant.run(id, &prometheus/0), else: prometheus()
+
+      case result do
+        {:ok, text} -> {:cont, {:ok, [acc, tag(text, id)]}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp tag(text, id) do
+    label = "tenant=" <> Jason.encode!(id || "")
+
+    for line <- String.split(text, "\n", trim: true) do
+      cond do
+        String.starts_with?(line, "#") ->
+          if id, do: "", else: line <> "\n"
+
+        String.contains?(line, "{") ->
+          String.replace(line, "{", "{" <> label <> ",", global: false) <> "\n"
+
+        true ->
+          String.replace(line, " ", "{" <> label <> "} ", global: false) <> "\n"
+      end
+    end
+  end
+
   def prometheus do
     with {:ok, stats, values} <- snapshot(Kiqside.Storage.backend()) do
       gauges = for key <- [:active, :scheduled, :dead], do: "kiqside_#{key} #{stats[key]}\n"

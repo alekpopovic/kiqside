@@ -22,7 +22,7 @@ for i in {1..30}; do
   sleep 1
 done
 python3 -c 'import json,sys; assert json.loads(sys.argv[1])["probe"]==json.loads(sys.argv[2])["probe"]' "$job" "$response"
-curl -fsS "$base/metrics" | grep -q 'kiqside_jobs_total{outcome="ack"}'
+curl -fsS "$base/metrics" | grep -q 'kiqside_jobs_total{[^}]*outcome="ack"'
 echo "Outbox job $id completed"
 
 grafana="http://127.0.0.1:${GRAFANA_PORT:-3000}"

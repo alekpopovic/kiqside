@@ -58,7 +58,7 @@ defmodule KiqsideHost.Controller do
   end
 
   def metrics(conn, _) do
-    case Kiqside.Metrics.prometheus() do
+    case Kiqside.Metrics.all_tenants() do
       {:ok, text} -> conn |> put_resp_content_type("text/plain") |> send_resp(200, text)
       _ -> send_resp(conn, 503, "unavailable")
     end
