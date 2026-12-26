@@ -8,6 +8,46 @@ defmodule Kiqside.Flow do
 
   @type step :: {String.t(), module(), list(), keyword()}
   @type response :: {:ok, map()} | {:error, term()}
+  @doc "Validate the full definition without submitting jobs or invoking workers."
+  def preview(steps) do
+    with {:ok, rows} <- prepare("preview", steps, %{}) do
+      {:ok,
+       Enum.map(rows, fn {j, _} ->
+         %{
+           step: j.workflow_step,
+           queue: j.queue,
+           condition: j.condition,
+           dependencies: length(j.depends_on),
+           signal: j.await
+         }
+       end)}
+    end
+  end
+
+  @doc "Start a keyed child workflow whose roots depend on a named parent step."
+  def child(id, parent, steps, key) when is_list(steps) and is_binary(key) and key != "" do
+    with {:ok, flow} <- get(id),
+         :ok <- replayable(flow),
+         {:ok, job} <- step_id(id, parent),
+         {:ok, _} <- preview(steps) do
+      nested =
+        for {name, w, args, opts} <- steps do
+          opts =
+            if Keyword.get(opts, :after, []) == [],
+              do: Keyword.update(opts, :requires, [job], &[job | &1]),
+              else: opts
+
+          {name, w, args, opts}
+        end
+
+      with {:ok, %{"id" => child}} = reply <-
+             start(nested, digest(:erlang.term_to_binary({id, parent, key}))) do
+        event(id, "child", %{"name" => parent, "child_id" => child})
+        reply
+      end
+    end
+  end
+
   @spec start([step()]) :: response()
   def start(steps) do
     id = Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
