@@ -10,7 +10,9 @@ defmodule Kiqside.Storage.Reservations do
   local suspended=controls and cjson.decode(controls).suspended
   """
   @reserve Adapter.script(
-             @guard <> "local batch_time=nil\n" <> "if suspended then return nil end\n" <> @claim
+             @guard <>
+               "local batch_time,paused=nil,{}\n" <>
+               "if suspended then return nil end\n" <> @claim
            )
   def reserve(queues) do
     token = Base.url_encode64(:crypto.strong_rand_bytes(18))
@@ -36,7 +38,9 @@ defmodule Kiqside.Storage.Reservations do
   @external_resource Path.expand("../../../priv/lua/finish.lua", __DIR__)
   @body File.read!(hd(@external_resource))
   @external_resource Path.expand("../../../priv/lua/dependents.lua", __DIR__)
-  @finish Kiqside.Storage.Adapter.script(File.read!(hd(@external_resource)) <> @body)
+  @finish Kiqside.Storage.Adapter.script(
+            "local batch_time=nil\n" <> File.read!(hd(@external_resource)) <> @body
+          )
   def finish(token, result), do: finish(token, result, 0)
   def finish(token, :ok, us), do: finish(token, "ack", "", 0, us)
   def finish(token, {:value, raw}, us), do: finish(token, "ack", raw, 0, us)
@@ -62,6 +66,7 @@ defmodule Kiqside.Storage.Reservations do
         #{@guard}
         if suspended then return {} end
         local batch_time=redis.call('TIME')
+        local paused={}
         local function claim(ARGV, batch_time)
         #{@claim}
         end
@@ -92,12 +97,13 @@ defmodule Kiqside.Storage.Reservations do
   end
 
   @acks Adapter.script("""
-        local function ack(ARGV)
-        #{elem(@finish, 1)}
+        local batch_time=redis.call("TIME")
+        local function ack(ARGV, batch_time)
+        #{File.read!(hd(@external_resource)) <> @body}
         end
         local rows={}
         for i=4,#ARGV-1,2 do
-          rows[#rows+1]=ack({ARGV[i],'ack','',0,ARGV[1],ARGV[2],ARGV[i+1],ARGV[3],ARGV[#ARGV]})
+          rows[#rows+1]=ack({ARGV[i],'ack','',0,ARGV[1],ARGV[2],ARGV[i+1],ARGV[3],ARGV[#ARGV]},batch_time)
         end
         return rows
         """)

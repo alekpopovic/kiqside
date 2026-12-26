@@ -1,7 +1,8 @@
 local cap=tonumber(ARGV[#ARGV-1]) or 0
 if cap>0 and redis.call('HLEN',KEYS[1])>=cap then return nil end
 for i=4,#KEYS do
-  local raw=redis.call('SISMEMBER',KEYS[3],KEYS[i])==0 and redis.call('LINDEX',KEYS[i],-1)
+  if paused[i]==nil then paused[i]=redis.call('SISMEMBER',KEYS[3],KEYS[i]) end
+  local raw=paused[i]==0 and redis.call('LINDEX',KEYS[i],-1)
   local offset=2+(i-4)*3
   local limit=tonumber(ARGV[offset])
   local max=tonumber(ARGV[offset+1])
