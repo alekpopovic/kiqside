@@ -57,4 +57,20 @@ defmodule WorkerRateTest do
     assert Enum.count(calls, &(&1 == {:ok, true})) == 3
     assert Kiqside.Tenant.run("east", fn -> WorkerRate.allow?(__MODULE__) end)
   end
+
+  test "weighted polls keep every fallback available" do
+    Application.put_env(:kiqside, :queue_weights, %{"high" => 3, "default" => 2})
+    on_exit(fn -> Application.delete_env(:kiqside, :queue_weights) end)
+
+    turns =
+      for _ <- 1..60 do
+        queues = Kiqside.Processor.order(~w(high default low), 20)
+        assert Enum.sort(queues) == ~w(default high low)
+        hd(queues)
+      end
+
+    assert Enum.frequencies(turns) == %{"high" => 30, "default" => 20, "low" => 10}
+    Application.put_env(:kiqside, :queue_weights, %{"high" => 0})
+    assert_raise ArgumentError, fn -> Kiqside.Config.validate!() end
+  end
 end

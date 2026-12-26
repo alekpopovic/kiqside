@@ -399,3 +399,7 @@ Use `config :kiqside, plugins: [{MyApp.QueueObserver, []}]` to start an OTP chil
 ## Long-running verification
 
 Run `bash scripts/endurance.sh smoke` for 1,000 jobs. Use `volume` for ten million jobs and `soak` for 72 hours. Each command starts a private local Redis. Save stdout to a file and check it using `python3 scripts/endurance-report.py FILE`. A complete run must report drained as true.
+
+### Shared queue weights
+
+For a shared processor pool, set `config :kiqside, queue_weights: %{"high" => 3, "default" => 2, "low" => 1}` to distribute first polls in a 3:2:1 ratio. Use integer weights from 1 to 100. Omitted queues receive weight 1. A nonempty map replaces periodic rotation. Empty or blocked queues still fall through to other queues. These are polling shares per processor, so job duration and batch sizes can affect completion shares. Dedicated single-queue pools keep their configured concurrency.

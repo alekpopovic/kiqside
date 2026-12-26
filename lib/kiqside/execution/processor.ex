@@ -194,6 +194,23 @@ defmodule Kiqside.Processor do
   def order([_] = queues, _), do: queues
 
   def order(queues, n) do
+    case Config.get(:queue_weights, %{}) do
+      weights when map_size(weights) > 0 -> weighted(queues, weights)
+      _ -> rotate(queues, n)
+    end
+  end
+
+  # Smooth weighted round-robin for the first poll. Keep fallback queues available.
+  defp weighted(queues, weights) do
+    scores = Process.get(:kiqside_weights, %{})
+    next = Map.new(queues, fn q -> {q, Map.get(scores, q, 0) + Map.get(weights, q, 1)} end)
+    winner = Enum.max_by(queues, &Map.fetch!(next, &1))
+    total = Enum.sum(Enum.map(queues, &Map.get(weights, &1, 1)))
+    Process.put(:kiqside_weights, Map.update!(next, winner, &(&1 - total)))
+    [winner | List.delete(queues, winner)]
+  end
+
+  defp rotate(queues, n) do
     i = Process.get(:kiqside_turn, 0) + 1
     Process.put(:kiqside_turn, i)
 

@@ -171,6 +171,13 @@ defmodule Kiqside.Config do
 
   defp validate_queues! do
     names = queues()
+    weights = get(:queue_weights, %{})
+
+    check(
+      :queue_weights,
+      is_map(weights) and Enum.all?(weights, fn {q, w} -> q in names and w in 1..100 end)
+    )
+
     bands = get(:priority_queues, %{})
 
     check(
