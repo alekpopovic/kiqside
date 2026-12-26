@@ -25,6 +25,24 @@ const path=require('node:path');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),key);
     await page.setViewportSize({width:1360,height:920});
   }
+  const navigate = async view => {
+    const link = page.locator('nav a[href$="view=' + view + '"]');
+    await link.click();
+    await page.locator('nav a[href$="view=' + view + '"][aria-current]').waitFor();
+  };
+  await navigate('logs');
+  const query = page.getByLabel('Filter logs');
+  await query.fill('queue:default');
+  await page.getByText('Save filter',{exact:true}).click();
+  await query.fill('');
+  await page.getByText('Load filter',{exact:true}).click();
+  assert.equal(await query.inputValue(),'queue:default');
+  await page.getByText('Forget filter',{exact:true}).click();
+  await navigate('settings');
+  await page.selectOption('#leading-widget','Dead');
+  await page.getByText('Save layout',{exact:true}).click();
+  await navigate('overview');
+  await page.waitForFunction(() => document.querySelector('[data-label="Dead"]')?.closest('article')?.style.order === '-1');
   await page.keyboard.press('Control+k');
   await page.locator('input[name=q]:focus').waitFor();
   assert.deepEqual(failures,[]);
