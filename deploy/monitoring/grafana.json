@@ -471,6 +471,142 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Outstanding quota used",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$source"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * max by (tenant) (kiqside_outstanding{tenant=~\"$tenant\"}) / (max by (tenant) (kiqside_outstanding_limit{tenant=~\"$tenant\"}) > 0)",
+          "legendFormat": "{{tenant}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "percent"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Concurrent leases used",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$source"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * max by (tenant) (kiqside_active{tenant=~\"$tenant\"}) / (max by (tenant) (kiqside_concurrency_limit{tenant=~\"$tenant\"}) > 0)",
+          "legendFormat": "{{tenant}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "percent"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Wait percentiles by tenant",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$source"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5,sum by (tenant,le)(rate(kiqside_wait_seconds_bucket{tenant=~\"$tenant\"}[5m])))",
+          "legendFormat": "{{tenant}} P50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95,sum by (tenant,le)(rate(kiqside_wait_seconds_bucket{tenant=~\"$tenant\"}[5m])))",
+          "legendFormat": "{{tenant}} P95"
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99,sum by (tenant,le)(rate(kiqside_wait_seconds_bucket{tenant=~\"$tenant\"}[5m])))",
+          "legendFormat": "{{tenant}} P99"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Execution percentiles by tenant",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "$source"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 72,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5,sum by (tenant,le)(rate(kiqside_execution_seconds_bucket{tenant=~\"$tenant\"}[5m])))",
+          "legendFormat": "{{tenant}} P50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95,sum by (tenant,le)(rate(kiqside_execution_seconds_bucket{tenant=~\"$tenant\"}[5m])))",
+          "legendFormat": "{{tenant}} P95"
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99,sum by (tenant,le)(rate(kiqside_execution_seconds_bucket{tenant=~\"$tenant\"}[5m])))",
+          "legendFormat": "{{tenant}} P99"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "s"
+        },
+        "overrides": []
+      }
     }
   ],
   "links": [
