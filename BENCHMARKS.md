@@ -21,3 +21,40 @@ to an isolated instance and run from the repository root.
     MIX_ENV=test WORKERS=32 BATCH_SIZE=32 RATE=500 mix run --no-start bench/load.exs 5000
     MIX_ENV=test WORKERS=32 BATCH_SIZE=32 mix run --no-start bench/load.exs 100000
     MIX_ENV=test WORKERS=32 BATCH_SIZE=32 mix run --no-start bench/load.exs 1000000
+
+## Version 5 development comparison
+
+Each cell below is a median of three 10,000-job bursts. We alternated the
+version 4 baseline (7f86f59) and version 5 development code (44ec3d6) on
+the same local Redis with four BEAM schedulers. Two endurance tests used
+separate Redis instances on the same host. These samples include contention.
+They do not establish a production capacity limit.
+
+| Workers | Batch | Baseline jobs/s | New jobs/s | Baseline P95 ms | New P95 ms |
+|---:|---:|---:|---:|---:|---:|
+| 5 | 1 | 1,757 | 1,577 | 4,833 | 5,655 |
+| 32 | 32 | 2,861 | 3,009 | 2,968 | 2,781 |
+
+The small configuration regressed by 10.2%. The larger configuration gained
+5.2%, but individual runs ranged from 2,363 to 3,570 jobs/s. A separate
+5,000-job run paced at 500/s with 32 workers completed 498/s, with P95
+5.86 ms and P99 9.77 ms. The 5 ms P95 and 10,000/s goals remain open.
+Use a dedicated machine for release decisions.
+
+    WORKERS=5 BATCH_SIZE=1 bash scripts/compare.sh 7f86f59 10000
+    WORKERS=32 BATCH_SIZE=32 bash scripts/compare.sh 7f86f59 10000
+
+## Endurance checks
+
+Run each command on its own disposable Redis with REDIS_URL set and no
+other consumers. Leave space for retained results. The first run verifies
+a fixed count in windows and the second samples smaller windows every five
+seconds plus processing time. Each window verifies the sequence of worker
+invocations. A window alone does not prove final acknowledgement.
+
+    mkdir -p tmp
+    MIX_ENV=test JOBS=10000000 mix run --no-start bench/endurance.exs >tmp/count.log 2>&1
+    MIX_ENV=test WINDOW=100 SECONDS_TO_RUN=86400 mix run --no-start bench/endurance.exs >tmp/day.log 2>&1
+
+Check the exit status, the final verified count and the Drained marker
+before reporting completion. Use the last JSON row for progress only.
