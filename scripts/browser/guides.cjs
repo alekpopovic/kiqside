@@ -48,7 +48,7 @@ const {pathToFileURL} = require("node:url");
       await page.fill("#parameters input","demo id");
       assert.match(await page.textContent("#command"),/jobs\/demo%20id/);
     }
-    for(const id of ['8.0.0-rc.2','8.0.0-rc.3']){
+    for(const id of ['8.0.0-rc.2','8.0.0-rc.3','8.0.0-rc.4']){
       await page.selectOption('#edition',id);
       await page.waitForFunction(id=>document.querySelector('#api-version')?.textContent===id,id);
       await page.fill('#query','backup');

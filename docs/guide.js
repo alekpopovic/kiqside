@@ -1,5 +1,5 @@
 const el = id => document.getElementById(id);
-const choices = ['8.0.0-rc.3', '8.0.0-rc.2'];
+const choices = ['8.0.0-rc.4', '8.0.0-rc.3', '8.0.0-rc.2'];
 const version = new URLSearchParams(location.search).get('version');
 const archive = choices.includes(version);
 const revision = archive ? 'v'+version : 'main';

@@ -6,7 +6,8 @@ const operations = {
   "GET /workflows/{id}": true,
   "POST /workflows/{id}/signals/{name}": true,
   "GET /health": false,
-  "GET /metrics": false
+  "GET /metrics": false,
+  "GET /openapi.json": true
 };
 
 export function kiqside(origin, token) {
