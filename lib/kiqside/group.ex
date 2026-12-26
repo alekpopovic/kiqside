@@ -6,6 +6,9 @@ defmodule Kiqside.Group do
   """
   alias Kiqside.{Client, Job}
 
+  @doc "Route ranks to shared priority queues across submissions. Processors rotate bands according to fair_every."
+  def enqueue_ranked(group, rows), do: enqueue({:bands}, group, rows)
+
   def enqueue(queue, group, rows)
       when is_binary(group) and byte_size(group) in 1..80 and is_list(rows) and
              length(rows) in 1..1000 do
@@ -21,6 +24,8 @@ defmodule Kiqside.Group do
   def enqueue(_, _, _), do: {:error, :invalid_group}
 
   defp prepare({rank, w, args}, {:ok, acc}, q, group) when rank in 0..9 and is_list(args) do
+    q = if q == {:bands}, do: Job.priority_queue(rank), else: q
+
     case Job.prepare(w, args, [queue: q, metadata: %{"group" => group, "rank" => rank}], nil) do
       {:ok, j, raw} -> {:cont, {:ok, [{rank, {j, raw}} | acc]}}
       error -> {:halt, error}

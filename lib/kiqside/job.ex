@@ -138,6 +138,9 @@ defmodule Kiqside.Job do
     end
   end
 
+  @doc "Resolve a global priority rank through configured queue bands."
+  def priority_queue(rank) when rank in 0..9, do: route(priority: rank)
+
   defp default_band(n) when n < 3, do: "high"
   defp default_band(n) when n < 7, do: "default"
   defp default_band(_), do: "low"

@@ -29,7 +29,7 @@ defmodule Kiqside.Application do
                 id: Kiqside.Webhooks
               ),
               {Task.Supervisor, name: Kiqside.Tasks}
-            ] ++ Enum.flat_map([nil | tenants], &Kiqside.Tenant.children/1)
+            ] ++ Enum.flat_map([nil | tenants], &Kiqside.Tenant.children/1) ++ [Kiqside.Plugins]
       end
 
     opts = [strategy: :rest_for_one, name: Kiqside.ApplicationSupervisor]

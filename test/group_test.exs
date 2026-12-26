@@ -31,4 +31,25 @@ defmodule GroupTest do
     assert {:ok, _} = Checkpoint.resume(j.id)
     assert :ok = Checkpoint.yield_at(3)
   end
+
+  test "ranked submissions share global bands across batches" do
+    queues = Application.fetch_env!(:kiqside, :queues)
+    Application.delete_env(:kiqside, :queues)
+    on_exit(fn -> Application.put_env(:kiqside, :queues, queues) end)
+    Kiqside.Tenant.bind("bands-#{System.system_time()}")
+    assert {:ok, [slow]} = Group.enqueue_ranked("first", [{9, Work, []}])
+    assert {:ok, [fast]} = Group.enqueue_ranked("second", [{0, Work, []}])
+    assert [slow.queue, fast.queue] == ["low", "high"]
+    assert {:ok, [first, second]} = Kiqside.Inventory.list(:ready)
+    assert first["id"] == fast.id
+    assert second["id"] == slow.id
+  end
+
+  test "static schedules validate zones and plugin children are supervised" do
+    assert {:ok, _} = Kiqside.Cron.local_time(DateTime.utc_now(), timezone: "Etc/UTC")
+    assert {:error, _} = Kiqside.Cron.local_time(DateTime.utc_now(), timezone: "Unknown/Nowhere")
+    assert {:ok, _} = Supervisor.start_child(Kiqside.Plugins, {Agent, fn -> 42 end})
+    assert :ok = Supervisor.terminate_child(Kiqside.Plugins, Agent)
+    assert :ok = Supervisor.delete_child(Kiqside.Plugins, Agent)
+  end
 end
