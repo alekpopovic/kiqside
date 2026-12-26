@@ -27,7 +27,8 @@ jobs:
       - run: mix deps.get
       - shell: bash
         run: |
-          bash scripts/compare.sh HEAD^ 10000 | tee load.txt
+          # Last v6 dashboard revision, kept fixed across v7 changes.
+          bash scripts/compare.sh 839ee09f7bb22ec720f4662f1cad0256848b4cce 10000 | tee load.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
