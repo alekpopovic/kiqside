@@ -1,0 +1,9 @@
+# 06 · Tenant lifecycle and fairness
+
+Kiqside.Application currently starts configured tenant groups from a static list. Kiqside.Tenant.run uses process-local binding and checks configured IDs. Tenant-specific cron, archival, wake signals and runtime state make permanent process groups per customer expensive. Preserve static mode and the nil namespace. Dynamic mode is optional.
+
+Proposed record fields are opaque tenant_id, generation, desired_state, routing_partition, quota_version, outstanding_cap, active_cap, weight, home_region, updated_at and audit_ref. Persist per-node observation separately. Use compare-and-swap transitions with an explicit request ID. Introduce provisioning, active, suspending, suspended, draining and archived states. Suspended stops claims and new submissions. Draining stops admission but allows defined pending work to finish. Define the disposition of future timers and pending approvals before archive. Retain tombstones. Require monotonically increasing generation on reactivation.
+
+- Reconcile snapshots after gaps. Reject stale admission and descriptor generation at the storage boundary. A control change is complete only when the effective store version is observed. Handle Redis control and tenant slots as distinct failure domains.
+- Keep independent caps for resident tenant groups, global active work, accepted outstanding jobs, worker starts and memory pressure. Dormant tenants need a durable next-due index or bounded sweeper. Recheck the authoritative version before execution.
+- Test one noisy producer against sparse accounts. Measure p95 ready wait, maximum eligible delay, service share versus weight and over-quota rejection. Report both active and registered tenants. Include runtime rebinds, old tasks, cron deduplication, nil context and outbox retries. A Redis hash tag gives slot affinity, not complete resource isolation.

@@ -1,0 +1,25 @@
+{
+  "status": "proposed-v1-contract",
+  "runtimes": ["ruby","go","python","typescript"],
+  "stores": ["postgres","redis"],
+  "cases": [
+    ["R01","accepted job, repeat same principal/key/body","same receipt, one job"],
+    ["R02","repeat key with different fingerprint","409, original unchanged"],
+    ["R03","worker without grant for requested queue","denied, no job metadata"],
+    ["R04","concurrent claims at one remaining credit","one owner, capacity respected"],
+    ["R05","repeated renewal with active generation","server deadline updated, one owner"],
+    ["R06","late finish after recovery and second claim","expired or conflict, successor unchanged"],
+    ["R07","same successful finish after lost reply","original receipt, join released once"],
+    ["R08","contradictory outcome with existing receipt","409, prior result unchanged"],
+    ["R09","temporary failure then reconnect","one scheduled retry using server policy"],
+    ["R10","handler crash after writing a business effect","redelivery allowed, ledger suppresses duplicate effect"],
+    ["R11","session drain during handler execution","no new claims, active grant expires or finishes"],
+    ["R12","tenant disabled or generation changed","old session cannot mutate new ownership"],
+    ["R13","unsupported type or invalid schema","stable validation failure before persistence"],
+    ["R14","oversize envelope, nested invalid field or invalid encoding","bounded rejection, no raw input logged"],
+    ["R15","job ID larger than JavaScript safe integer","string preserved across every runtime"],
+    ["R16","overloaded queue with Retry-After","bounded jitter, no hidden enqueue"],
+    ["R17","host restart between claim and finish","durable grant resolved or fenced"],
+    ["R18","mixed-language fan-out, one retry and Elixir join","stable output order, one terminal join"]
+  ]
+}

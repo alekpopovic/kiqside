@@ -14,7 +14,7 @@
 
 ## Explore the release candidate
 
-[Generate a worker](https://www.alekpopovic.com/kiqside/guide.html#worker) · [Try the API client](https://www.alekpopovic.com/kiqside/guide.html#api) · [Python, Go, TypeScript, PHP and Ruby](https://github.com/alekpopovic/kiqside/tree/main/sdk) · [Plugin catalog](https://www.alekpopovic.com/kiqside/plugins.html) · [Review upgrades](https://github.com/alekpopovic/kiqside/blob/main/UPGRADING.md) · [Development roadmap](https://github.com/alekpopovic/kiqside/blob/main/ROADMAP.md)
+[Generate a worker](https://www.alekpopovic.com/kiqside/guide.html#worker) · [Try the API client](https://www.alekpopovic.com/kiqside/guide.html#api) · [Python, Go, TypeScript, PHP and Ruby](https://github.com/alekpopovic/kiqside/tree/main/sdk) · [Plugin catalog](https://www.alekpopovic.com/kiqside/plugins.html) · [Review upgrades](https://github.com/alekpopovic/kiqside/blob/main/UPGRADING.md) · [Development roadmap](https://github.com/alekpopovic/kiqside/blob/main/ROADMAP.md) · [Codex development plan](https://github.com/alekpopovic/kiqside/tree/main/codex)
 
 Run `make doctor` to check local prerequisites. From the standalone dashboard press **Ctrl+K** or **⌘K** to jump to a page or filter history. Open a queue to inspect its head age, estimated drain time and recorded activity.
 

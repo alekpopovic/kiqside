@@ -1,0 +1,1798 @@
+{
+  "pack": "Kiqside-P0-P2-1.0.0",
+  "repository": "https://github.com/alekpopovic/kiqside",
+  "base": "8d6f0b80edd268546dc3f839d28f72c38d033ec7",
+  "version": "8.0.0-rc.5",
+  "tasks": [
+    {
+      "id": "K001",
+      "deps": [],
+      "mode": "local",
+      "effort": "high",
+      "title": "Map the live baseline and branch drift",
+      "paths": [
+        "ROADMAP.md",
+        "mix.exs",
+        "kiqside_web/mix.exs",
+        ".github/workflows/release.yml"
+      ],
+      "action": "Compare the current checkout with the pinned main SHA and v8.0.0-rc.5. Inventory package versions, schema levels, queued payload readers, CI triggers, local changes and postponed work. Produce a gap ledger under tmp/kiq-review outside tracked release files.",
+      "accept": "Record actual git status, tag ancestry or missing history and paths for each workstream. Distinguish shipped code, tests only, documentation only and unknown. No version bump.",
+      "guard": "Stop at conflicts with owner edits. Reconcile moved modules in the ledger before the next prompt.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Foundation",
+      "spec": "docs/01-foundation.md",
+      "prompt": "prompts/P0/K001.md"
+    },
+    {
+      "id": "K002",
+      "deps": [
+        "K001"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Establish a reproducible development baseline",
+      "paths": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/integration.yml",
+        "test/test_helper.exs",
+        "Makefile"
+      ],
+      "action": "Document and exercise isolated Redis and PostgreSQL fixtures using the repository environment variables. Capture Elixir, OTP, dependency lock, locale and shell prerequisites. Add a repeatable local smoke target that refuses non-test data stores.",
+      "accept": "Compile with warnings as errors. Run the existing worker suite, backend tests with KIQ_TEST_PG and the dashboard suite. Report skips separately and verify the no-Ecto consumer path.",
+      "guard": "Keep slow and privileged tests opt-in. Never use a developer’s live REDIS_URL.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Foundation",
+      "spec": "docs/01-foundation.md",
+      "prompt": "prompts/P0/K002.md"
+    },
+    {
+      "id": "K003",
+      "deps": [
+        "K002"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Prove reservation ownership on all engines",
+      "paths": [
+        "test/reservations_test.exs",
+        "test/backend_test.exs",
+        "lib/kiqside/storage/reservations.ex",
+        "lib/kiqside/storage/postgres.ex",
+        "lib/kiqside/storage/ets.ex"
+      ],
+      "action": "Build one parameterized transition trace for ready, claim A, expire, recover, claim B, stale renew and stale finish A, finish B. Compare normalized results and stored state after every transition.",
+      "accept": "Race 100 claimants, include mixed valid and expired batched acknowledgements, and verify one final transition for B with no leaked slot. Save the failing seed on mismatch.",
+      "guard": "Inject time only through test seams. Avoid changing production clock semantics to satisfy a test.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Foundation",
+      "spec": "docs/01-foundation.md",
+      "prompt": "prompts/P0/K003.md"
+    },
+    {
+      "id": "K004",
+      "deps": [
+        "K003"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Resolve simultaneous retry and quota races",
+      "paths": [
+        "lib/kiqside/admission.ex",
+        "priv/lua/replay.lua",
+        "lib/kiqside/storage/postgres.ex",
+        "lib/kiqside/storage/state.ex",
+        "test/redrive_test.exs"
+      ],
+      "action": "Reproduce an automatic redrive racing manual retry at tenant capacity minus one and at full capacity. Trace the actual admission checks for Redis scripts, SQL locks and ETS owners. Fix only demonstrated paths using an atomic store operation.",
+      "accept": "One eligible ID admitted at most once, rejected work remains recoverable, unrelated tenant progresses, and a later replay succeeds after capacity returns. Repeat with a deferred job and a batch.",
+      "guard": "Preserve dead payloads and existing error tuples. No process-only lock for distributed stores.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Foundation",
+      "spec": "docs/01-foundation.md",
+      "prompt": "prompts/P0/K004.md"
+    },
+    {
+      "id": "K005",
+      "deps": [
+        "K003"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Exercise crash windows and downstream effects",
+      "paths": [
+        "lib/kiqside/execution/heartbeat.ex",
+        "lib/kiqside/execution/processor.ex",
+        "lib/kiqside/scheduling/recovery.ex",
+        "test/reliability_test.exs"
+      ],
+      "action": "Drive worker death before effect, after effect before finish and during a lost completion reply. Use a fixture ledger with a stable business key and separate attempt IDs. Record requeue latency and count effects.",
+      "accept": "A live long job renews. An expired owner cannot remove a successor. A deliberately duplicated attempt charges the fixture once with idempotency and may run twice without it.",
+      "guard": "Document at-least-once semantics. Do not promise exactly-once I/O or a fixed failover bound.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Foundation",
+      "spec": "docs/01-foundation.md",
+      "prompt": "prompts/P0/K005.md"
+    },
+    {
+      "id": "K006",
+      "deps": [
+        "K004",
+        "K005"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Qualify workflow recovery and migration compatibility",
+      "paths": [
+        "lib/kiqside/flow.ex",
+        "lib/kiqside/workflow.ex",
+        "lib/kiqside/saga.ex",
+        "test/flow_test.exs",
+        "test/workflow_test.exs",
+        "UPGRADING.md"
+      ],
+      "action": "Create a persisted RC5 workflow fixture including signal, branch, join and compensation. Restore with the candidate, replay only a suffix, then simulate missing retained inputs and a failed compensation.",
+      "accept": "Ensure completed parents are reused, missing dependencies produce actionable state, reverse steps follow dependency order and a retry of the same request key cannot create a second run.",
+      "guard": "Keep archived definitions immutable. Document the last reversible migration step and recovery from a snapshot.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Foundation",
+      "spec": "docs/01-foundation.md",
+      "prompt": "prompts/P0/K006.md"
+    },
+    {
+      "id": "K007",
+      "deps": [
+        "K002"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Audit RC5 logs and disk capacity",
+      "paths": [
+        "ROADMAP.md",
+        "scripts/preflight.py",
+        "scripts/endurance-report.py",
+        "scripts/test-endurance.py"
+      ],
+      "action": "Improve the local preflight report for missing RC logs, low disk and stale revisions. Discover the RC tag commit with git. Treat original machine logs as optional historical inputs. Add a dry report showing expected paths and remaining checks.",
+      "accept": "Test fixtures for missing, truncated, wrong revision and good logs. Record available real RC results separately from fixtures. Flag free disk at or below the roadmap threshold.",
+      "guard": "Do not remove volumes or launch volume runs. Missing historical logs cannot substitute for stable evidence.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Foundation",
+      "spec": "docs/01-foundation.md",
+      "prompt": "prompts/P0/K007.md"
+    },
+    {
+      "id": "K008",
+      "deps": [
+        "K002"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Validate API clients and plugin compatibility",
+      "paths": [
+        "sdk/README.md",
+        "scripts/check-sdk.sh",
+        "test/plugin_catalog_test.exs",
+        "docs/openapi.json"
+      ],
+      "action": "Compare both OpenAPI copies and the five clients against all current routes. Add a loopback fixture matrix covering auth scope, errors, timeouts, redirects, signals and the restricted probe. Validate both bundled plugins.",
+      "accept": "Run bash scripts/check-sdk.sh and mix test test/plugin_catalog_test.exs with isolated dependencies. Fail on schema drift. Show clearly that these clients do not yet run jobs.",
+      "guard": "Preserve old client signatures and probe semantics. Separate future remote execution endpoints.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Foundation",
+      "spec": "docs/01-foundation.md",
+      "prompt": "prompts/P0/K008.md"
+    },
+    {
+      "id": "K009",
+      "deps": [
+        "K002"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Finish dashboard localization and keyboard paths",
+      "paths": [
+        "kiqside_web/lib/i18n.ex",
+        "kiqside_web/test/navigation_test.exs",
+        "scripts/browser/quality.cjs",
+        "scripts/browser/roles.cjs"
+      ],
+      "action": "Inventory every dashboard route including the 16 listed in the roadmap. Finish Serbian Latin and Croatian labels, errors and destructive confirmations. Check mobile layouts, keyboard focus and role-restricted controls.",
+      "accept": "Add catalog parity and route tests, include empty state, invalid draft and missing translation fallback. Verify browser screenshots at narrow and wide sizes.",
+      "guard": "Never expose raw arguments or admin actions through localized views. Keep English fallback.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Foundation",
+      "spec": "docs/01-foundation.md",
+      "prompt": "prompts/P0/K009.md"
+    },
+    {
+      "id": "K010",
+      "deps": [
+        "K006",
+        "K008",
+        "K009"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Rehearse production integration without real credentials",
+      "paths": [
+        "deploy/host/lib/access.ex",
+        "deploy/host/lib/oidc.ex",
+        "scripts/check-observability.sh",
+        "scripts/backup-check.sh"
+      ],
+      "action": "Build an opt-in staging checklist and local fixtures for login claims, role mapping, alert delivery and resolution, isolated backup restore and worker image identity. Validate a synthetic canary before and after restore.",
+      "accept": "Check denied role, unknown issuer, test alert correlation and restored queue counts. Separate simulated and provider-backed evidence in a machine-readable report.",
+      "guard": "Never send a real alert or touch a shared bucket from CI. Preserve existing backup retention.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Foundation",
+      "spec": "docs/01-foundation.md",
+      "prompt": "prompts/P0/K010.md"
+    },
+    {
+      "id": "K011",
+      "deps": [
+        "K002"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Specify the direct Ecto.Multi contract",
+      "paths": [
+        "lib/kiqside/outbox.ex",
+        "lib/kiqside/storage/postgres.ex",
+        "lib/kiqside/client.ex",
+        "examples/postgres.exs"
+      ],
+      "action": "Write failing integration tests and an API decision for Kiqside.Multi.insert/5 with literal or prior-result arguments. Define expected job value, named errors, repository identity, prefix, tenant scope and optional dependency behavior.",
+      "accept": "Cover Multi.run returning a job, a later failing operation, duplicate step name and wrong storage. Confirm existing Outbox.add still works. Keep this contract commit buildable with a test-first implementation slice.",
+      "guard": "Do not silently route unsupported transactions through a second connection. Keep legacy Redis and ETS paths explicit.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Native Ecto",
+      "spec": "docs/02-ecto.md",
+      "prompt": "prompts/P0/K011.md"
+    },
+    {
+      "id": "K012",
+      "deps": [
+        "K011"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Share PostgreSQL submission inside the caller transaction",
+      "paths": [
+        "lib/kiqside/storage/postgres.ex",
+        "lib/kiqside/storage/state.ex",
+        "lib/kiqside/client.ex",
+        "lib/kiqside/job.ex",
+        "lib/kiqside/admission.ex"
+      ],
+      "action": "Extract the neutral prepare and persist stages. Thread the validated repo and connection context through SQL helpers without leaking process state. Use the same namespace, quota, unique key, codec, insert and transaction-scoped notification as ordinary submission.",
+      "accept": "Prove backend PID and transaction identity, invisibility from another connection until commit and absence after rollback. Exercise a second named repo. Verify ordinary enqueue unchanged.",
+      "guard": "Avoid a nested rollback poisoning the parent unexpectedly. Map known failures at the named Multi step and preserve DB exceptions appropriately.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Native Ecto",
+      "spec": "docs/02-ecto.md",
+      "prompt": "prompts/P0/K012.md"
+    },
+    {
+      "id": "K013",
+      "deps": [
+        "K012"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Expose typed single and bulk Multi operations",
+      "paths": [
+        "lib/kiqside.ex",
+        "lib/kiqside/client.ex",
+        "lib/kiqside/outbox.ex",
+        "lib/kiqside/schema.ex"
+      ],
+      "action": "Implement optional Kiqside.Multi entry points using Ecto.Multi.run. Resolve previous operation results inside the transaction. Validate the entire group before writing, accept only the supported repo context and preserve result order.",
+      "accept": "Test 1 and 1000 jobs, oversized group, invalid item midway, duplicate and quota conflict. Verify no partial jobs or outbox rows. Compile without optional Ecto dependencies.",
+      "guard": "Use a dedicated module. Keep ordinary worker functions and outbox compatibility intact.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Native Ecto",
+      "spec": "docs/02-ecto.md",
+      "prompt": "prompts/P0/K013.md"
+    },
+    {
+      "id": "K014",
+      "deps": [
+        "K013",
+        "K004"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Prove concurrent inserts and commit notifications",
+      "paths": [
+        "lib/kiqside/storage/listener.ex",
+        "lib/kiqside/storage/postgres.ex",
+        "test/outbox_test.exs",
+        "test/distributed_test.exs"
+      ],
+      "action": "Use two genuinely independent database connections. Synchronize unique submissions and capacity races with barriers. Inspect committed visibility and PostgreSQL NOTIFY delivery after commit, rollback and listener restart.",
+      "accept": "Observe exactly one accepted unique job, no pre-commit processing, no wake-up attributable to rollback and eventual polling fallback. Check tenant separation across simultaneous transactions.",
+      "guard": "Use a separate integration database. Sandbox sharing of one connection cannot establish visibility.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Native Ecto",
+      "spec": "docs/02-ecto.md",
+      "prompt": "prompts/P0/K014.md"
+    },
+    {
+      "id": "K015",
+      "deps": [
+        "K014"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Ship transactional examples and migration guidance",
+      "paths": [
+        "examples/postgres.exs",
+        "MIGRATION.md",
+        "README.md",
+        "OPERATIONS.md"
+      ],
+      "action": "Build a runnable invoice example with prior step data and a later rollback. Explain direct same-Postgres operations, Redis plus outbox, publisher retries and stable business keys. State how telemetry distinguishes attempted and committed work.",
+      "accept": "Run the example in a clean consumer with commit, rollback and duplicate paths. Include one mixed-backend negative test and a rollback to the outbox path after draining.",
+      "guard": "Never dual-write the same invoice from both producers. No documentation claims of atomic external side effects.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Native Ecto",
+      "spec": "docs/02-ecto.md",
+      "prompt": "prompts/P0/K015.md"
+    },
+    {
+      "id": "K016",
+      "deps": [
+        "K002"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Define an unbiased comparison manifest",
+      "paths": [
+        "BENCHMARKS.md",
+        "bench/comparison/run.sh",
+        "bench/comparison/oban.exs",
+        "bench/load.exs"
+      ],
+      "action": "Keep historical Redis results intact. Add a new PostgreSQL comparison harness directory and versioned manifest matching the pack comparison contract. Freeze workloads, payload bytes, concurrency, warm-up, checkpoints and thresholds before running.",
+      "accept": "Reject unequal producer counts, polling settings without disclosure, missing durability settings, stale versions, reused DB state and different completion definitions. Include a paired negative fixture.",
+      "guard": "License-restricted packages must stay outside public source, CI logs and caches.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Evidence",
+      "spec": "docs/03-benchmark.md",
+      "prompt": "prompts/P0/K016.md"
+    },
+    {
+      "id": "K017",
+      "deps": [
+        "K016",
+        "K013"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Build an isolated Kiqside PostgreSQL runner",
+      "paths": [
+        "bench/portable.exs",
+        "bench/load.exs",
+        "lib/kiqside/storage/postgres.ex",
+        "bench/stores.exs"
+      ],
+      "action": "Create a PostgreSQL-only workload runner using the public API, fixed-length payload and receipt ledger. Separate insertion, ready wait, execution and committed terminal observation. Sample CPU, RSS, pool wait and WAL deltas.",
+      "accept": "Run 1000 deterministic IDs with a bounded timeout. Prove no Redis connection, complete ID reconciliation and identical warm-up reset. Capture terminal evidence even if success rows are pruned.",
+      "guard": "Use a run-scoped DB. Do not change retention or durability on a live cluster.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Evidence",
+      "spec": "docs/03-benchmark.md",
+      "prompt": "prompts/P0/K017.md"
+    },
+    {
+      "id": "K018",
+      "deps": [
+        "K016"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Build the matched Oban OSS runner",
+      "paths": [
+        "bench/comparison/oban.exs",
+        "bench/comparison/run.sh",
+        "BENCHMARKS.md"
+      ],
+      "action": "Resolve a current supported release and record its lockfile separately. Reuse the same worker payload and producer plan as Kiqside. Use public insertion APIs, equal pool resources, identical observation delay and completion accounting.",
+      "accept": "Run the same smoke seed as the Kiqside harness. Verify repeatability and post-commit reconciliation. Report any unavoidable engine-specific behavior such as pruning.",
+      "guard": "Retain the old 2.21.1 baseline under historical results only. Never compare Redis numbers as PostgreSQL parity.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Evidence",
+      "spec": "docs/03-benchmark.md",
+      "prompt": "prompts/P0/K018.md"
+    },
+    {
+      "id": "K019",
+      "deps": [
+        "K018"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Prepare a private licensed Pro adapter boundary",
+      "paths": [
+        "bench/comparison/run.sh",
+        ".github/workflows/benchmark.yml"
+      ],
+      "action": "Design a local-only adapter interface for an authorized Oban Pro installation. Document comparable Pro configuration using public APIs. Accept only sanitized metadata and output records in the public harness. Keep the default test offline.",
+      "accept": "An absent license yields unavailable, never a synthetic Pro score. Verify a dummy adapter fixture exercises the interface with an unmistakable synthetic marker. Check the public checkout has no private dependency.",
+      "guard": "Do not fetch, bundle or emulate paid source or place credentials in the repository.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Evidence",
+      "spec": "docs/03-benchmark.md",
+      "prompt": "prompts/P0/K019.md"
+    },
+    {
+      "id": "K020",
+      "deps": [
+        "K017",
+        "K018",
+        "K019"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Pair, randomize and analyze trials",
+      "paths": [
+        "bench/comparison/run.sh",
+        "bench/comparison/samples.json",
+        "BENCHMARKS.md"
+      ],
+      "action": "Implement paired AB and BA order, reproducible seeds, disposable DB reset, warm-up, measurement and cooldown. Add the pack analyzer or equivalent to the new harness. Preserve raw samples and test plan hashes.",
+      "accept": "Run synthetic positive, mismatch, loss, tail regression, duplicate seed and insufficient sample scenarios. Produce per-workload paired confidence intervals. Smoke trials remain non-qualifying.",
+      "guard": "No pooling across workloads. Invalidate the pair on environmental drift and record excluded trials.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Evidence",
+      "spec": "docs/03-benchmark.md",
+      "prompt": "prompts/P0/K020.md"
+    },
+    {
+      "id": "K021",
+      "deps": [
+        "K020",
+        "K014"
+      ],
+      "mode": "lab",
+      "effort": "xhigh",
+      "title": "Run dedicated PostgreSQL vs Oban OSS trials",
+      "paths": [
+        "BENCHMARKS.md",
+        "bench/pressure.sh",
+        ".github/workflows/benchmark.yml"
+      ],
+      "action": "Use isolated equal resources and the frozen plan. Measure saturated producer bursts, paced traffic, retry-heavy and mixed tenant cases. Collect at least 12 pairs per selected profile and compare a clean revision to the pinned OSS version.",
+      "accept": "Archive manifest, pair rows, analyzer JSON, traces of outliers, failed attempts and all raw checksums. Report tail latency, throughput, resource costs and correctness, including every loss.",
+      "guard": "A failed target is an honest result. Pin the new revision and repeat impacted runs after tuning.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Evidence",
+      "spec": "docs/03-benchmark.md",
+      "prompt": "prompts/P0/K021.md"
+    },
+    {
+      "id": "K022",
+      "deps": [
+        "K020",
+        "K014"
+      ],
+      "mode": "licensed",
+      "effort": "xhigh",
+      "title": "Run a licensed Pro comparison",
+      "paths": [
+        "BENCHMARKS.md",
+        "bench/comparison/oban.exs"
+      ],
+      "action": "On licensed isolated infrastructure repeat the paired protocol against the real Pro engine. Match global capacity, queue partitioning and enabled features for the common profile. Record actual versions, knobs and license-permitted disclosure scope.",
+      "accept": "Reconcile unique effects, compare committed throughput, p95 and p99, and attach redacted raw report references. Include profiles where Pro wins. Keep unsupported features outside aggregate scores.",
+      "guard": "If unavailable leave this task blocked without delaying OSS work. No comparative marketing from a mock or OSS result.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Evidence",
+      "spec": "docs/03-benchmark.md",
+      "prompt": "prompts/P0/K022.md"
+    },
+    {
+      "id": "K023",
+      "deps": [
+        "K020",
+        "K006"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Profile hot paths and bound regressions",
+      "paths": [
+        "lib/kiqside/storage/postgres.ex",
+        "lib/kiqside/execution/batch.ex",
+        "priv/lua/bulk_reserve.lua",
+        "bench/pressure.sh"
+      ],
+      "action": "Build a repeatable profile capturing queue selection cost, lock wait, acknowledgment batch latency, reductions, memory and query plans. Choose one measured bottleneck and implement the smallest reversible improvement, or record measured justification for no change.",
+      "accept": "Compare before and after on identical seeds. Require correctness traces from K003 and K004, no material tail regression and bounded memory under slow consumers.",
+      "guard": "Avoid unbounded prefetch, relaxed persistence or removal of ownership checks. Gate speculative paths behind an off switch.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Evidence",
+      "spec": "docs/03-benchmark.md",
+      "prompt": "prompts/P0/K023.md"
+    },
+    {
+      "id": "K024",
+      "deps": [
+        "K007",
+        "K010",
+        "K015",
+        "K023"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Rehearse the release pipeline locally",
+      "paths": [
+        "scripts/prepare-release.sh",
+        ".github/workflows/release.yml",
+        "deploy/host/mix.exs",
+        "deploy/kiqside/Chart.yaml"
+      ],
+      "action": "Validate candidate versions in core, dashboard, host, chart and both API documents. Check package inclusion and restrictive file lists, build an RC in an isolated clean checkout and install both artifacts in a sample Phoenix app.",
+      "accept": "Prove mismatched version, stale OpenAPI, dirty tree and incomplete evidence fail before staging. Run dashboard smoke with consumer dependencies and inspect artifacts for secrets.",
+      "guard": "Dry build only. Publishing a GitHub stable release currently triggers Hex and must remain a separate operator action.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Stable release",
+      "spec": "docs/04-release.md",
+      "prompt": "prompts/P0/K024.md"
+    },
+    {
+      "id": "K025",
+      "deps": [
+        "K024"
+      ],
+      "mode": "lab",
+      "effort": "xhigh",
+      "title": "Validate production-like staging",
+      "paths": [
+        "ROADMAP.md",
+        "scripts/check-scaling.sh",
+        "bench/postgres_failover.sh",
+        "bench/sentinel.sh",
+        "scripts/backup-upload.sh"
+      ],
+      "action": "Use approved independent hosts and a staging namespace. Exercise Redis and PostgreSQL failover, metrics-driven HPA, OIDC role denial, test alert recovery and isolated backup restore from a dedicated prefix. Capture each as an independent check.",
+      "accept": "Record elapsed failover, stale owner outcomes, potential duplicate effects, HPA events, restoration reconciliation and teardown of only lab resources. Preserve blocked checks individually.",
+      "guard": "No production traffic, real customer data or changes to a shared identity provider. Stop on ambiguous scope.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Stable release",
+      "spec": "docs/04-release.md",
+      "prompt": "prompts/P0/K025.md"
+    },
+    {
+      "id": "K026",
+      "deps": [
+        "K024",
+        "K021",
+        "K025"
+      ],
+      "mode": "review",
+      "effort": "xhigh",
+      "title": "Freeze the stable source revision",
+      "paths": [
+        "ROADMAP.md",
+        ".github/workflows/release.yml",
+        "scripts/prepare-release.sh",
+        "CHANGELOG.md"
+      ],
+      "action": "Prepare reviewed release notes and matching stable metadata in a dedicated release worktree. Have the maintainer designate the final clean commit after review. Record the full SHA, toolchains, frozen build inputs and four fresh evidence destinations.",
+      "accept": "Detect a dirty tree and mismatched version across every project. Confirm CI against the exact candidate. Archive the plan outside the checkout. No commit edits during K027–K032.",
+      "guard": "The prior stable hold remains until explicitly lifted. Any source change after freeze requires a new freeze and new logs.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Stable release",
+      "spec": "docs/04-release.md",
+      "prompt": "prompts/P0/K026.md"
+    },
+    {
+      "id": "K027",
+      "deps": [
+        "K026"
+      ],
+      "mode": "lab",
+      "effort": "xhigh",
+      "title": "Run ten million jobs on the frozen revision",
+      "paths": [
+        "scripts/endurance.sh",
+        "bench/endurance.exs",
+        "scripts/endurance-report.py"
+      ],
+      "action": "Execute volume once on the authorized isolated runner after checking existing logs, disk and CPU budget. Capture unmodified stdout, separate stderr, timing and machine manifest using the release guide.",
+      "accept": "Require exactly 10000000 validated completions, final drain and passing revision check. Record peak memory and p95 trajectory outside the checkout.",
+      "guard": "Preserve failed attempts separately. Never append to an old log.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Stable release",
+      "spec": "docs/04-release.md",
+      "prompt": "prompts/P0/K027.md"
+    },
+    {
+      "id": "K028",
+      "deps": [
+        "K027"
+      ],
+      "mode": "lab",
+      "effort": "xhigh",
+      "title": "Run one hundred million jobs",
+      "paths": [
+        "scripts/endurance.sh",
+        "bench/endurance.exs",
+        "scripts/endurance-report.py"
+      ],
+      "action": "Run stress with the same immutable revision and a fresh temporary store. Monitor memory, disk, throughput and lease expiries over time. Keep stderr out of the evidence stream.",
+      "accept": "Verify 100000000 completions with contiguous windows and clean final drain. Compare steady-state memory against the volume run and investigate growth.",
+      "guard": "A stopped or partial run is not a pass. Rerun only in a new directory.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Stable release",
+      "spec": "docs/04-release.md",
+      "prompt": "prompts/P0/K028.md"
+    },
+    {
+      "id": "K029",
+      "deps": [
+        "K027"
+      ],
+      "mode": "lab",
+      "effort": "xhigh",
+      "title": "Run the seventy-two hour soak",
+      "paths": [
+        "scripts/endurance.sh",
+        "bench/endurance.exs",
+        "scripts/endurance-report.py"
+      ],
+      "action": "Start the soak profile on reserved capacity. Log external resource samples and wall time without modifying the captured job stream. Preserve time-series artifacts and toolchain versions.",
+      "accept": "Validate at least 259200 seconds through the repository parser, contiguous progress and final drain. Report latency drift, GC and resource spikes.",
+      "guard": "No accelerated time, stitched logs or co-located stress jobs on the same resources.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Stable release",
+      "spec": "docs/04-release.md",
+      "prompt": "prompts/P0/K029.md"
+    },
+    {
+      "id": "K030",
+      "deps": [
+        "K029"
+      ],
+      "mode": "lab",
+      "effort": "xhigh",
+      "title": "Run seven-day endurance qualification",
+      "paths": [
+        "scripts/endurance.sh",
+        "bench/endurance.exs",
+        "scripts/endurance-report.py"
+      ],
+      "action": "Run week in a persistent isolated session with monitoring for disk pressure and interruptions. Track daily memory, scheduler utilization and backlog. Keep workload defaults untouched.",
+      "accept": "Require at least 604800 seconds, passing full-SHA verification and final drain. Analyze every anomaly including clock changes or missing samples.",
+      "guard": "No reuse of RC5 data. Restore capacity after collecting immutable evidence.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Stable release",
+      "spec": "docs/04-release.md",
+      "prompt": "prompts/P0/K030.md"
+    },
+    {
+      "id": "K031",
+      "deps": [
+        "K028",
+        "K030"
+      ],
+      "mode": "review",
+      "effort": "xhigh",
+      "title": "Verify four logs and stage exact tarballs",
+      "paths": [
+        "scripts/prepare-release.sh",
+        "scripts/endurance-report.py",
+        ".github/workflows/release.yml"
+      ],
+      "action": "Validate all four original logs against the frozen SHA and stage a fresh stable release directory. Inspect tar contents, checksums, host dependency resolution and reproducibility. Test both packages from a new application.",
+      "accept": "Reject swapped modes, missing logs and SHA mismatch. Record digests, full frozen revision, clean-install transcript, smoke and previous-version rollback procedure.",
+      "guard": "Do not write a tag, create a public release or regenerate evidence on a different revision.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Stable release",
+      "spec": "docs/04-release.md",
+      "prompt": "prompts/P0/K031.md"
+    },
+    {
+      "id": "K032",
+      "deps": [
+        "K031"
+      ],
+      "mode": "release",
+      "effort": "xhigh",
+      "title": "Publish and verify both Hex packages",
+      "paths": [
+        ".github/workflows/release.yml",
+        ".github/workflows/image.yml",
+        "UPGRADING.md"
+      ],
+      "action": "Prepare the final operator checklist for the exact tested tag, draft assets and protected Hex environment. Only the explicitly authorized maintainer publishes the stable release. Observe the existing workflow, core first, dashboard second.",
+      "accept": "Verify registry versions, fresh consumer install, docs, image provenance and scan, migration and first job. Document partial publication recovery by checking existing registry state before any retry.",
+      "guard": "No automatic publication. Never replace an immutable package or expose HEX_API_KEY. Use a forward patch for released defects.",
+      "priority": "P0",
+      "target": "8.0",
+      "track": "Stable release",
+      "spec": "docs/04-release.md",
+      "prompt": "prompts/P0/K032.md"
+    },
+    {
+      "id": "K033",
+      "deps": [
+        "K008",
+        "K014"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Define remote worker protocol v1",
+      "paths": [
+        "lib/kiqside/job.ex",
+        "lib/kiqside/worker.ex",
+        "sdk/README.md",
+        "docs/openapi.json",
+        "deploy/host/lib/host.ex"
+      ],
+      "action": "Define a versioned job type registry and explicit remote queue mode. Start from the pack state machine. Decide supported envelopes, lease ownership, server time, idempotent requests, maximum bytes, capability negotiation and result schema.",
+      "accept": "Round-trip canonical fixtures with Unicode, long IDs and unknown optional fields. Reject incompatible versions and invalid type names. Verify existing eight host routes unchanged.",
+      "guard": "External input must resolve through bounded allowlists. Never turn user strings into atoms or executable modules.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K033.md"
+    },
+    {
+      "id": "K034",
+      "deps": [
+        "K033"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Introduce a safe remote job representation",
+      "paths": [
+        "lib/kiqside/job.ex",
+        "lib/kiqside/codec.ex",
+        "lib/kiqside/execution/executor.ex",
+        "lib/kiqside/execution/processor.ex",
+        "lib/kiqside/config.ex"
+      ],
+      "action": "Use a registered Elixir wrapper and a versioned remote descriptor. Validate job type, schema version, arguments and result limits. Route only to dedicated remote queues that ordinary processors cannot claim.",
+      "accept": "Existing payloads decode unmodified, unknown types receive a stable error, local workers never execute a remote job and a disabled remote mode leaves existing queues unchanged.",
+      "guard": "Deploy readers before producers. Drain remote queues before disabling compatibility code.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K034.md"
+    },
+    {
+      "id": "K035",
+      "deps": [
+        "K033"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Implement tenant-scoped remote authorization",
+      "paths": [
+        "deploy/host/lib/access.ex",
+        "deploy/host/lib/throttle.ex",
+        "deploy/host/lib/host.ex",
+        "deploy/host/test/access_test.exs"
+      ],
+      "action": "Define separate enqueue, claim, heartbeat, finish and read permissions per worker identity, tenant and queue. Bind claims to authenticated sessions, add bounded rate controls and redact tokens from telemetry.",
+      "accept": "Exercise permission matrix, expired session, rotated credentials, denied cross-tenant operations and least-privilege monitoring. All denied operations leave storage unchanged.",
+      "guard": "Default remote routes off. Keep dashboard users and diagnostic credentials separate.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K035.md"
+    },
+    {
+      "id": "K036",
+      "deps": [
+        "K034",
+        "K035"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Add durable idempotent enqueue",
+      "paths": [
+        "lib/kiqside/client.ex",
+        "lib/kiqside/admission.ex",
+        "priv/lua/insert.lua",
+        "lib/kiqside/storage/postgres.ex",
+        "lib/kiqside/storage/meta.ex"
+      ],
+      "action": "Accept a versioned request key scoped to tenant, type and caller. Persist the fingerprint and job identity atomically with admission in each supported durable backend. Return the prior receipt on an identical retry.",
+      "accept": "Concurrent duplicate calls produce one accepted job. Same key with different arguments conflicts. Quota rejection leaves no phantom receipt. Simulate a lost reply and restart.",
+      "guard": "Document expiry and delayed replay beyond the window. ETS may be explicitly unsupported for remote production.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K036.md"
+    },
+    {
+      "id": "K037",
+      "deps": [
+        "K036",
+        "K005"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Claim remote leases and renew ownership",
+      "paths": [
+        "lib/kiqside/storage/reservations.ex",
+        "lib/kiqside/execution/heartbeat.ex",
+        "lib/kiqside/storage/postgres.ex",
+        "priv/lua/reserve.lua",
+        "priv/lua/recover.lua"
+      ],
+      "action": "Implement bounded claim with session credit, deadline and cancellation. Bind the receipt, lease generation, store token and tenant in one durable transition. Renew only the live owner using server time.",
+      "accept": "Two clients racing obtain one job, wrong owner cannot renew, a slow poll cannot exceed credit and a disconnected worker stops receiving lease extensions. Demonstrate expiry and reclaim on both durable stores.",
+      "guard": "Never rely on a process-local session map as the sole fence. Do not send storage tokens or DB credentials to clients.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K037.md"
+    },
+    {
+      "id": "K038",
+      "deps": [
+        "K037"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Commit remote outcomes safely",
+      "paths": [
+        "priv/lua/finish.lua",
+        "lib/kiqside/execution/retry.ex",
+        "lib/kiqside/storage/postgres.ex",
+        "lib/kiqside/result.ex",
+        "lib/kiqside/monitoring/history.ex"
+      ],
+      "action": "Implement success, retryable failure, discard and snooze using the existing transition policy. Atomically store a short-lived receipt for duplicate finish. Integrate progress, result TTL, dependency release and audit events.",
+      "accept": "A lost success reply returns the same receipt on retry. A conflicting outcome fails. A superseded generation cannot overwrite the new attempt. A joined workflow runs once after acknowledgment.",
+      "guard": "Keep retry scheduling server-side and count attempts consistently. Preserve external idempotency requirements.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K038.md"
+    },
+    {
+      "id": "K039",
+      "deps": [
+        "K038"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Deliver the host API and conformance service",
+      "paths": [
+        "deploy/host/lib/host.ex",
+        "docs/openapi.json",
+        "deploy/host/priv/openapi.json",
+        "scripts/check-sdk.sh"
+      ],
+      "action": "Publish the remote contract in both OpenAPI copies with example envelopes and stable error codes. Add a local fixture server, real host integration suite, session drain and bounded long-poll timeouts.",
+      "accept": "Run all protocol cases against Redis and PostgreSQL. Reject unsupported methods and oversized data. Check all legacy SDK routes and consumer compilation without host dependencies.",
+      "guard": "Require explicit enablement, authenticated transport outside loopback and request budgets. Keep client libraries free of direct datastore access.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K039.md"
+    },
+    {
+      "id": "K040",
+      "deps": [
+        "K039"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Implement Python workers",
+      "paths": [
+        "sdk/python/kiqside.py",
+        "sdk/python/test_client.py",
+        "sdk/test_http.py"
+      ],
+      "action": "Add a bounded asyncio worker with a handler registry, cooperative shutdown, reconnect jitter and independent lease renewal. Isolate blocking work and document process mode for CPU-bound tasks.",
+      "accept": "Test signal shutdown, cancelled coroutine, delayed heartbeat, structured retry and lost finish response against shared vectors and live host. Preserve synchronous client behavior.",
+      "guard": "Cancel or isolate a handler after lease loss. Suppress stale results even when cancellation is cooperative.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K040.md"
+    },
+    {
+      "id": "K041",
+      "deps": [
+        "K039"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Implement Go workers",
+      "paths": [
+        "sdk/go/client.go",
+        "sdk/go/client_test.go",
+        "sdk/go/go.mod"
+      ],
+      "action": "Add typed handlers using context.Context, a bounded goroutine pool and per-attempt cancellation. Separate renewal from handler execution and close idle requests on drain.",
+      "accept": "Run go test -race ./... in sdk/go. Test panic containment, session expiry, result serialization, lease loss and no goroutine growth over repeated reconnects.",
+      "guard": "Preserve public client API and existing module path. No unbounded queue of claimed jobs.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K041.md"
+    },
+    {
+      "id": "K042",
+      "deps": [
+        "K039"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Implement Ruby workers",
+      "paths": [
+        "sdk/ruby/kiqside.rb",
+        "sdk/ruby/test.rb",
+        "sdk/test_http.py"
+      ],
+      "action": "Add a block-based handler registry, bounded thread pool with independent HTTP connections, monotonic renewal timers and TERM drain. Include a Rails executor wrapper example with database connection release.",
+      "accept": "Exercise concurrent handlers, an exception before response, replayed finish, shutdown during a long job and a Rails lifecycle fixture. Validate released connections.",
+      "guard": "Cancellation must not kill threads inside unrelated application transactions. Use a process isolation option for hard deadlines.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K042.md"
+    },
+    {
+      "id": "K043",
+      "deps": [
+        "K039"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Implement TypeScript workers",
+      "paths": [
+        "sdk/typescript/client.ts",
+        "sdk/typescript/test.cjs",
+        "sdk/test_http.py"
+      ],
+      "action": "Build a Node worker with typed JSON handlers, AbortSignal deadlines, bounded promises and optional worker_threads for CPU work. Keep IDs as strings and validate unknown payloads at runtime.",
+      "accept": "Test event-loop delay, deadline cancellation, rejection handling, retry-after and a finish receipt after reconnect. Check the compiled client on the supported Node matrix.",
+      "guard": "No browser credential or untrusted dynamic import. Preserve existing server-side SDK methods.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K043.md"
+    },
+    {
+      "id": "K044",
+      "deps": [
+        "K040",
+        "K041",
+        "K042",
+        "K043"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Cross-language failure and compatibility suite",
+      "paths": [
+        "scripts/check-sdk.sh",
+        ".github/workflows/integration.yml",
+        "sdk/php/Client.php",
+        "scripts/browser/roles.cjs"
+      ],
+      "action": "Run all four runtimes against one disposable host on each durable backend. Include a mixed-language fan-out and Elixir join. Add compatibility checks for the existing PHP control client without promising PHP worker support.",
+      "accept": "Kill one child mid-job, rotate a test credential, restart host, replay a receipt and reconcile per-language outcomes, unique business effects and lease leaks. Verify previous minor clients.",
+      "guard": "Make language images reproducible and opt-in where costly. Collect metadata only, never argument bodies.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K044.md"
+    },
+    {
+      "id": "K045",
+      "deps": [
+        "K044"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Expose worker health and safe canary rollout",
+      "paths": [
+        "kiqside_web/lib/pages/infrastructure.ex",
+        "kiqside_web/lib/pages/queues.ex",
+        "lib/kiqside/monitoring/metrics.ex",
+        "deploy/monitoring/grafana.json"
+      ],
+      "action": "Add counts by bounded runtime family, active sessions, renewal failures, drain status and protocol versions. Design a one-queue canary with admission stop, in-flight drain and fallback producer routing.",
+      "accept": "Simulate obsolete clients, missing heartbeat and partial deploy. Ensure no unbounded job, actor or tenant labels and no role can inspect another tenant’s data.",
+      "guard": "Document a rollback preserving queued descriptors and old readers. Publish no SDK from CI by default.",
+      "priority": "P1",
+      "target": "8.1",
+      "track": "Remote workers",
+      "spec": "docs/05-remote.md",
+      "prompt": "prompts/P1/K045.md"
+    },
+    {
+      "id": "K046",
+      "deps": [
+        "K004",
+        "K014"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Specify online tenant lifecycle",
+      "paths": [
+        "lib/kiqside/application.ex",
+        "lib/kiqside/tenant.ex",
+        "lib/kiqside/runtime.ex",
+        "lib/kiqside/cluster_control.ex"
+      ],
+      "action": "Map static tenant enumeration and process-local context propagation across scheduling, outbox, storage and admin. Design a durable catalog with desired state, observed generation, execution budget, owner and tombstone.",
+      "accept": "Provide model tests for create, repeat, update conflict, suspension, drain, archive and restart. Explicitly handle the default namespace and legacy config imports.",
+      "guard": "Use a bounded pool for large catalogs. Do not instantiate every processor group on every node for every customer.",
+      "priority": "P1",
+      "target": "8.2",
+      "track": "Dynamic tenants",
+      "spec": "docs/06-tenants.md",
+      "prompt": "prompts/P1/K046.md"
+    },
+    {
+      "id": "K047",
+      "deps": [
+        "K046"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Build durable versioned tenant catalog",
+      "paths": [
+        "lib/kiqside/storage/meta.ex",
+        "lib/kiqside/storage/postgres.ex",
+        "lib/kiqside/storage/schema.ex",
+        "lib/kiqside/storage/cluster.ex"
+      ],
+      "action": "Implement create-if-absent and compare-and-swap updates with tenant generation and idempotency. Scope Redis catalog operations to a control slot. Separate cross-slot execution using versioned reconciliation. Use transactional SQL for PostgreSQL.",
+      "accept": "Two concurrent creates converge, stale update fails, a restart preserves disabled state and missing backing store fails closed for changes. Test tombstone reuse and existing static names.",
+      "guard": "Never assume multi-key Redis operations are atomic across slots. Provide export and safe catalog rollback.",
+      "priority": "P1",
+      "target": "8.2",
+      "track": "Dynamic tenants",
+      "spec": "docs/06-tenants.md",
+      "prompt": "prompts/P1/K047.md"
+    },
+    {
+      "id": "K048",
+      "deps": [
+        "K047"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Start and drain supervised tenant groups",
+      "paths": [
+        "lib/kiqside/application.ex",
+        "lib/kiqside/tenant.ex",
+        "lib/kiqside/supervisor.ex",
+        "lib/kiqside/runtime.ex"
+      ],
+      "action": "Introduce a bounded DynamicSupervisor and registry reconciler with an explicit active tenant budget. Reuse existing children for runtime queues, policies and cron. Add idle eviction with a durable wake path for future scheduled work.",
+      "accept": "Create and suspend tenants without reboot, crash the reconciler, restart a node and verify no duplicate child sets. Verify timers and cron progress after idle eviction with no inbound jobs.",
+      "guard": "Keep static mode as the default migration path. Never evict active work or lose scheduled wakeups.",
+      "priority": "P1",
+      "target": "8.2",
+      "track": "Dynamic tenants",
+      "spec": "docs/06-tenants.md",
+      "prompt": "prompts/P1/K048.md"
+    },
+    {
+      "id": "K049",
+      "deps": [
+        "K048"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Propagate tenant generations across paths",
+      "paths": [
+        "lib/kiqside/tenant.ex",
+        "lib/kiqside/outbox.ex",
+        "lib/kiqside/cluster_control.ex",
+        "lib/kiqside/scheduling/cron.ex"
+      ],
+      "action": "Replace stale config-only enumeration with consistent snapshots. Explicitly propagate tenant and generation through tasks, HTTP, outbox, telemetry, archival, cron, dashboard and background publishers. Reject stale sessions.",
+      "accept": "Exercise pooled process reuse, a failed nested context switch, retired tenants with pending outbox rows and a node missing a change. Check no cross-tenant result or metadata access.",
+      "guard": "Restore previous process context on every exit. Quarantine unresolved ownership for operator reconciliation.",
+      "priority": "P1",
+      "target": "8.2",
+      "track": "Dynamic tenants",
+      "spec": "docs/06-tenants.md",
+      "prompt": "prompts/P1/K049.md"
+    },
+    {
+      "id": "K050",
+      "deps": [
+        "K049"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Enforce quotas and fair shared scheduling",
+      "paths": [
+        "lib/kiqside/admission.ex",
+        "lib/kiqside/queues.ex",
+        "lib/kiqside/execution/processor.ex",
+        "lib/kiqside/storage/postgres.ex",
+        "priv/lua/bulk_reserve.lua"
+      ],
+      "action": "Apply quota version and active budget atomically at admission and reservation. Add bounded weighted deficit scheduling for runnable tenants within a pool. Include scheduled work, redrive and bulk claims in the accounting.",
+      "accept": "Drive a hot tenant alongside 99 sparse tenants. Report maximum ready wait, per-tenant share, memory and refused counts. Shrinking a cap blocks new claims without killing existing owners.",
+      "guard": "Keep hard limits independent of fairness weights. Never discard backlog on plan downgrade.",
+      "priority": "P1",
+      "target": "8.2",
+      "track": "Dynamic tenants",
+      "spec": "docs/06-tenants.md",
+      "prompt": "prompts/P1/K050.md"
+    },
+    {
+      "id": "K051",
+      "deps": [
+        "K050",
+        "K035"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Add tenant administration and audit",
+      "paths": [
+        "deploy/host/lib/access.ex",
+        "kiqside_web/lib/admin.ex",
+        "lib/kiqside/monitoring/inventory.ex",
+        "lib/mix/tasks/kiqside.tools.ex"
+      ],
+      "action": "Add scoped API, CLI and dashboard actions for preview, create, quota change, suspend, drain, resume and archive. Require expected revision, reason and audit identity. Include reversible dry-run output.",
+      "accept": "Check stale writes, missing roles, invalid quotas and archive with active claims. Verify pagination, role-based redaction and accurate node convergence indicators.",
+      "guard": "No administrative hard-delete. Keep archive metadata sufficient for rollback.",
+      "priority": "P1",
+      "target": "8.2",
+      "track": "Dynamic tenants",
+      "spec": "docs/06-tenants.md",
+      "prompt": "prompts/P1/K051.md"
+    },
+    {
+      "id": "K052",
+      "deps": [
+        "K051",
+        "K044"
+      ],
+      "mode": "lab",
+      "effort": "xhigh",
+      "title": "Qualify tenant churn at scale",
+      "paths": [
+        "bench/mutations.exs",
+        "test/tenant_test.exs",
+        "test/tenant_metrics_test.exs",
+        "test/distributed_test.exs"
+      ],
+      "action": "Run staged 10, 100 and 1000 registered tenant profiles, with a capped active set, four worker runtimes and high-cardinality queue churn. Inject one unavailable catalog replica in the lab.",
+      "accept": "Report convergence, BEAM memory per active and dormant tenant, scheduler lag, fairness and lifecycle audit counts. Zero observed namespace leaks or admitted duplicate owners is mandatory.",
+      "guard": "Declare only measured support limits. Retain a smaller validated tier if the target exceeds the memory budget.",
+      "priority": "P1",
+      "target": "8.2",
+      "track": "Dynamic tenants",
+      "spec": "docs/06-tenants.md",
+      "prompt": "prompts/P1/K052.md"
+    },
+    {
+      "id": "K053",
+      "deps": [
+        "K003",
+        "K008"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Normalize queue telemetry and age",
+      "paths": [
+        "lib/kiqside/monitoring/metrics.ex",
+        "lib/kiqside/monitoring/insights.ex",
+        "test/ready_time_test.exs",
+        "deploy/kiqside/templates/hpa.yaml"
+      ],
+      "action": "Define ready depth, oldest ready age, deferred work, arrival and completion deltas, service percentiles, available global slots and pool pressure. Trace where identical shared queue values are emitted on multiple nodes.",
+      "accept": "A delayed job cannot inflate ready age. Verify time units, counter reset, duplicate scraping and missing values. Provide queries that deduplicate shared gauges while summing local counters.",
+      "guard": "Use bounded labels. Report unknown explicitly instead of replacing stale measurements with zero.",
+      "priority": "P1",
+      "target": "8.3",
+      "track": "Autoscaling",
+      "spec": "docs/07-scaling.md",
+      "prompt": "prompts/P1/K053.md"
+    },
+    {
+      "id": "K054",
+      "deps": [
+        "K053"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Build a deterministic sizing controller",
+      "paths": [
+        "lib/kiqside/monitoring/policy.ex",
+        "lib/kiqside/runtime.ex",
+        "test/policy_v6_test.exs"
+      ],
+      "action": "Implement a pure recommendation function based on arrivals, backlog clearance deadline, measured service time and target utilization. Clamp by memory, DB pool, tenant, global rate budgets and physical maxima. Add shadow mode and explanation codes.",
+      "accept": "Replay flat, step, noisy, saturated and idle traces. Test zero service, expired measurements and unknown nodes. Check bounded step changes, scale-up latency, cooldown and min floor.",
+      "guard": "No live capacity writes in shadow mode. Retain current settings when samples are stale.",
+      "priority": "P1",
+      "target": "8.3",
+      "track": "Autoscaling",
+      "spec": "docs/07-scaling.md",
+      "prompt": "prompts/P1/K054.md"
+    },
+    {
+      "id": "K055",
+      "deps": [
+        "K054",
+        "K050"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Coordinate local scaling and shared permits",
+      "paths": [
+        "lib/kiqside/monitoring/policy.ex",
+        "lib/kiqside/cluster_control.ex",
+        "lib/kiqside/supervisor.ex",
+        "lib/kiqside/execution/batch.ex"
+      ],
+      "action": "Separate processor adjustment from replica scaling. Assign a single writer per control variable, apply cooldown and drain before shrinking. Include remote session credits, tenant limits and store pressure in capacity accounting.",
+      "accept": "Simulate partition and rejoin, simultaneous node adjustments and a manual override. Verify no oscillatory changes under steady load, cap compliance and no killed active jobs.",
+      "guard": "On telemetry failure keep safe capacity and freeze downscaling. Manual override wins with documented expiry.",
+      "priority": "P1",
+      "target": "8.3",
+      "track": "Autoscaling",
+      "spec": "docs/07-scaling.md",
+      "prompt": "prompts/P1/K055.md"
+    },
+    {
+      "id": "K056",
+      "deps": [
+        "K054"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Harden existing Helm HPA paths",
+      "paths": [
+        "deploy/kiqside/templates/hpa.yaml",
+        "deploy/kiqside/values.yaml",
+        "scripts/check-scaling.sh",
+        "deploy/kiqside/templates/worker.yaml"
+      ],
+      "action": "Extend the existing HPA chart with optional external recommendation metrics, explicit controller modes, tenant selectors and stabilization. Document a Prometheus adapter mapping and handling for per-pod versus shared metrics.",
+      "accept": "Render CPU-only, age, depth and recommendation variants. Reject two replica owners, invalid bounds and absent selectors. Verify readiness, disruption budget and termination grace.",
+      "guard": "Do not deploy on chart render. Reverting to fixed replicas must preserve running work.",
+      "priority": "P1",
+      "target": "8.3",
+      "track": "Autoscaling",
+      "spec": "docs/07-scaling.md",
+      "prompt": "prompts/P1/K056.md"
+    },
+    {
+      "id": "K057",
+      "deps": [
+        "K055",
+        "K056"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Add repeatable load and cost replay",
+      "paths": [
+        "bench/pressure.sh",
+        "bench/concurrency.sh",
+        "deploy/monitoring/grafana.json",
+        "deploy/monitoring/alerts.yml"
+      ],
+      "action": "Build a deterministic load trace and compare fixed replicas, current adaptive policy and proposed control. Record queue latency, oldest age, throttle duration, replica seconds and changes per hour.",
+      "accept": "Include a rate-limited downstream service and a missing metric. Verify extra replicas cannot bypass configured limits. Add a panel showing which clamp dominated and when.",
+      "guard": "Counts of requested replicas alone cannot support cost savings. Report actual resource consumption and SLO breaches.",
+      "priority": "P1",
+      "target": "8.3",
+      "track": "Autoscaling",
+      "spec": "docs/07-scaling.md",
+      "prompt": "prompts/P1/K057.md"
+    },
+    {
+      "id": "K058",
+      "deps": [
+        "K057",
+        "K052"
+      ],
+      "mode": "lab",
+      "effort": "xhigh",
+      "title": "Validate scale-out and scale-in on Kubernetes",
+      "paths": [
+        "scripts/check-scaling.sh",
+        "scripts/kubernetes.sh",
+        "deploy/kiqside/templates/disruption.yaml"
+      ],
+      "action": "Run the isolated staging drill with the actual external metrics adapter. Step the load, drain it, remove a metric, restart a worker pod and roll back to the prior policy.",
+      "accept": "Capture event timeline, recommendation vs actual replicas, p95 ready age and CPU seconds at equal completed work. Verify capacity returns to target floor and no tenant starvation.",
+      "guard": "Abort on namespace mismatch, runaway replicas or unexpected shared resources. Preserve events and remove only labeled fixtures.",
+      "priority": "P1",
+      "target": "8.3",
+      "track": "Autoscaling",
+      "spec": "docs/07-scaling.md",
+      "prompt": "prompts/P1/K058.md"
+    },
+    {
+      "id": "K059",
+      "deps": [
+        "K006",
+        "K008"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Make workflow planning reproducible",
+      "paths": [
+        "lib/kiqside/flow.ex",
+        "lib/kiqside/template.ex",
+        "kiqside_web/lib/editor.ex",
+        "test/plan_test.exs"
+      ],
+      "action": "Extend preview and simulate with a versioned export of graph, conditions, known and unknown outcomes, unresolved approvals and affected descendants. Introduce a deterministic input fingerprint and sanitized diff.",
+      "accept": "The same version and fixture outcomes produce identical plans. Missing results stay unknown. Compare simulation with real executions for matched success, dead and cancellation paths.",
+      "guard": "Run no workers during preview. Do not include encoded secrets in portable plans.",
+      "priority": "P1",
+      "target": "8.4",
+      "track": "Workflow operations",
+      "spec": "docs/08-workflows.md",
+      "prompt": "prompts/P1/K059.md"
+    },
+    {
+      "id": "K060",
+      "deps": [
+        "K059",
+        "K005"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Make partial replay auditable and safe",
+      "paths": [
+        "lib/kiqside/flow.ex",
+        "kiqside_web/lib/workflow_actions.ex",
+        "test/workflow_test.exs",
+        "lib/kiqside/result.ex"
+      ],
+      "action": "Before replay compute retained parent dependencies, external effects, approvals and version conflicts. Require an explicit replay key plus expected definition version. Audit original and fork IDs and redacted scope.",
+      "accept": "Two operators repeating a key create one fork. Expired required results block replay. A successful unrelated branch cannot rerun. Confirm previous history remains immutable.",
+      "guard": "Keep normal retries distinct from operator replay. No implicit re-execution of compensated or chargeable steps.",
+      "priority": "P1",
+      "target": "8.4",
+      "track": "Workflow operations",
+      "spec": "docs/08-workflows.md",
+      "prompt": "prompts/P1/K060.md"
+    },
+    {
+      "id": "K061",
+      "deps": [
+        "K060"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Extend compensation and durable approvals",
+      "paths": [
+        "lib/kiqside/saga.ex",
+        "lib/kiqside/checkpoint.ex",
+        "lib/kiqside/flow.ex",
+        "test/flow_test.exs"
+      ],
+      "action": "Add a versioned opt-in compensation plan for fan-out and joins. Save completion order and reverse dependencies. Bind approvals to step generation and actor with an explicit deadline and resumable repair cursor.",
+      "accept": "Exercise one failed branch, concurrent approval and cancellation, duplicate signals and a crash in compensation. Each eligible completed step is reversed in safe dependency order or awaits intervention.",
+      "guard": "Never imply rollback of arbitrary side effects. Keep legacy sequential Saga inputs valid.",
+      "priority": "P1",
+      "target": "8.4",
+      "track": "Workflow operations",
+      "spec": "docs/08-workflows.md",
+      "prompt": "prompts/P1/K061.md"
+    },
+    {
+      "id": "K062",
+      "deps": [
+        "K060",
+        "K009"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Expose a workflow incident view",
+      "paths": [
+        "kiqside_web/lib/pages/workflow.ex",
+        "kiqside_web/lib/pages/dependencies.ex",
+        "kiqside_web/lib/workflow_actions.ex",
+        "scripts/browser/dashboard.cjs"
+      ],
+      "action": "Extend LiveView with a safe replay preview, dependency diff, blocked reason, attempt timeline and a copyable scrubbed incident summary. Include revision conflict, missing parents and operator role states.",
+      "accept": "Check keyboard navigation and small screens in all supported locales. A read-only role may inspect a sanitized graph but cannot approve or launch. Verify drill-down under a large DAG.",
+      "guard": "Avoid loading unbounded histories or exposing raw secrets. Existing workflow URLs must remain valid.",
+      "priority": "P1",
+      "target": "8.4",
+      "track": "Workflow operations",
+      "spec": "docs/08-workflows.md",
+      "prompt": "prompts/P1/K062.md"
+    },
+    {
+      "id": "K063",
+      "deps": [
+        "K061",
+        "K062",
+        "K045",
+        "K051",
+        "K057"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Qualify additive minor releases",
+      "paths": [
+        "UPGRADING.md",
+        ".github/workflows/release.yml",
+        "mix.exs",
+        "CHANGELOG.md"
+      ],
+      "action": "Define reader-first deployment and compatibility windows for remote queues, catalog generations, scaling and workflow changes. Assemble a per-minor migration matrix and local consumer fixtures for pre-feature clients.",
+      "accept": "Run old writer with new reader, new writer with disabled feature, rollback after drain and plugin compatibility. Include contract tests for worker loss during an approved workflow.",
+      "guard": "Version labels are planning targets. Apply K024–K032 checks anew to each proposed stable source. Lab results are tracked independently.",
+      "priority": "P1",
+      "target": "8.4",
+      "track": "Workflow operations",
+      "spec": "docs/08-workflows.md",
+      "prompt": "prompts/P1/K063.md"
+    },
+    {
+      "id": "K064",
+      "deps": [
+        "K047",
+        "K005",
+        "K014"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Define regional safety boundaries",
+      "paths": [
+        "ARCHITECTURE.md",
+        "lib/kiqside/storage/cluster.ex",
+        "lib/kiqside/storage/postgres.ex",
+        "lib/kiqside/cluster_control.ex"
+      ],
+      "action": "Write a failure model for per-tenant home regions, acknowledged writes, ambiguous writes, stale consumers and side effects. Specify a single writer per tenant, a monotonic epoch from an authoritative quorum service and explicit dependencies.",
+      "accept": "Model regional partitions, minority isolation, lagging replica, lost clock sync and restore from snapshot. State RPO and RTO as per-profile targets with no implicit zero data loss.",
+      "guard": "A Redis counter or restored database cannot alone establish globally monotonic authority. Default to no promotion without proven fencing.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Regional recovery",
+      "spec": "docs/09-regions.md",
+      "prompt": "prompts/P2/K064.md"
+    },
+    {
+      "id": "K065",
+      "deps": [
+        "K064"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Implement an executable ownership model",
+      "paths": [
+        "test/property_test.exs",
+        "test/reservations_test.exs",
+        "bench/handoff.exs"
+      ],
+      "action": "Create a small deterministic state explorer for grant, renew, enqueue, claim, finish, revoke, isolate, replication lag, promote and restore. Track current authority separately from copied queue data.",
+      "accept": "Enumerate bounded traces and seeded longer runs. Demonstrate a failing counterexample with fencing intentionally disabled in the test model and no dual accepted writer with fencing enabled.",
+      "guard": "Document model bounds and unmodeled failure modes. No assumption of instantaneous invalidation during a partition.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Regional recovery",
+      "spec": "docs/09-regions.md",
+      "prompt": "prompts/P2/K065.md"
+    },
+    {
+      "id": "K066",
+      "deps": [
+        "K065",
+        "K049"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Introduce a fenced routing interface",
+      "paths": [
+        "lib/kiqside/tenant.ex",
+        "lib/kiqside/runtime.ex",
+        "lib/kiqside/client.ex",
+        "lib/kiqside/storage.ex"
+      ],
+      "action": "Create a region authority behaviour and lab implementation with compare-and-swap epochs, lease expiry, refusal on uncertainty and assignment history. Resolve tenant to home region and require a valid write grant on every mutating path.",
+      "accept": "Simulate concurrent promotions, stale router cache and expired grant during a request. A stale caller cannot enqueue, retry, alter schedules or finish. Read-only inspection identifies freshness.",
+      "guard": "Infrastructure must enforce old-writer isolation. A preflight lookup alone cannot close the check-to-write race.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Regional recovery",
+      "spec": "docs/09-regions.md",
+      "prompt": "prompts/P2/K066.md"
+    },
+    {
+      "id": "K067",
+      "deps": [
+        "K066"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Fence PostgreSQL transitions and promotion",
+      "paths": [
+        "lib/kiqside/storage/postgres.ex",
+        "lib/kiqside/storage/schema.ex",
+        "bench/postgres_failover.sh",
+        "bench/replica_lag.sh"
+      ],
+      "action": "Implement an approved single-writer PostgreSQL topology with a durable epoch guard inside state-changing transactions, external old-primary fencing and a replay-position barrier. Include in-flight outbox rows and ledger cuts.",
+      "accept": "Rehearse isolated primary, denied old writes, pending transactions, lag beyond budget, promotion refusal and catch-up. Prove newly admitted work survives the planned switchover.",
+      "guard": "Do not auto-promote on health failure alone. Require authoritative infrastructure fencing and measured replication position.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Regional recovery",
+      "spec": "docs/09-regions.md",
+      "prompt": "prompts/P2/K067.md"
+    },
+    {
+      "id": "K068",
+      "deps": [
+        "K066"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Constrain Redis regional recovery",
+      "paths": [
+        "priv/lua/reserve.lua",
+        "priv/lua/finish.lua",
+        "priv/lua/replay.lua",
+        "lib/kiqside/storage/cluster.ex",
+        "scripts/sentinel-drill.sh"
+      ],
+      "action": "Map every mutation including bulk claims, cron, retry, metadata and finish to tenant-local epoch guards. Combine store isolation with an independent authority and replica watermark check. Default to manual cold restore when proof is absent.",
+      "accept": "Exercise stale token after replica promotion, same-slot script keys, restored old counter and paused producer. Verify unsupported topologies reject writes during failover.",
+      "guard": "Redis asynchronous replication can lose acknowledged writes. Never advertise zero loss for this profile.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Regional recovery",
+      "spec": "docs/09-regions.md",
+      "prompt": "prompts/P2/K068.md"
+    },
+    {
+      "id": "K069",
+      "deps": [
+        "K067",
+        "K068",
+        "K038"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Reconcile effects and remote receipts",
+      "paths": [
+        "lib/kiqside/outbox.ex",
+        "lib/kiqside/execution/idempotency.ex",
+        "lib/kiqside/result.ex",
+        "lib/kiqside/flow.ex"
+      ],
+      "action": "Add a dry-run reconciliation tool keyed by stable business ID and source generation. Classify completed, definitely pending, duplicate receipt, uncertain effect, missing dependency and diverging result. Version each decision.",
+      "accept": "Restore intentionally lagged fixture data and delayed remote finishes. Produce the same reconciliation plan twice. A missing provider receipt stays held until reviewed.",
+      "guard": "No blind replay of payments, notifications or partially compensated workflows. Store only redacted evidence.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Regional recovery",
+      "spec": "docs/09-regions.md",
+      "prompt": "prompts/P2/K069.md"
+    },
+    {
+      "id": "K070",
+      "deps": [
+        "K069",
+        "K061"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Build region-aware backup and restore verification",
+      "paths": [
+        "scripts/backup.sh",
+        "scripts/restore.sh",
+        "scripts/backup-check.sh",
+        "scripts/daily-backup.sh"
+      ],
+      "action": "Create manifests with backend, schema, epoch, cutoff, replication position, object digest, retention and key reference. Restore to a quarantined target with writers, retries, cron, remote pollers and publishers disabled.",
+      "accept": "Reject incomplete, inconsistent and wrong-generation snapshots. Validate reachable results, job counts, deferred timers, workflow inputs and audit continuity before admission.",
+      "guard": "No secrets in the manifest. Never attach a restored instance to production endpoints during validation.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Regional recovery",
+      "spec": "docs/09-regions.md",
+      "prompt": "prompts/P2/K070.md"
+    },
+    {
+      "id": "K071",
+      "deps": [
+        "K070",
+        "K055"
+      ],
+      "mode": "local",
+      "effort": "xhigh",
+      "title": "Implement planned switchover and failback",
+      "paths": [
+        "lib/kiqside/cluster_control.ex",
+        "bench/handoff.exs",
+        "scripts/restore.sh",
+        "lib/kiqside/runtime.ex"
+      ],
+      "action": "Implement a resumable operator plan with precheck, freeze, drain, final position, isolate source, validate destination, issue higher epoch, canary, reconcile and ramp. Reuse the process for failback with another higher epoch.",
+      "accept": "Interrupt and resume each phase. Downgrade attempts, insufficient evidence or loss of quorum keep writes disabled. Confirm the old region cannot resume stale tasks.",
+      "guard": "Before promotion abort only with proven single ownership. After promotion use a new transition, never toggle a stale primary back on.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Regional recovery",
+      "spec": "docs/09-regions.md",
+      "prompt": "prompts/P2/K071.md"
+    },
+    {
+      "id": "K072",
+      "deps": [
+        "K071",
+        "K051",
+        "K062"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Expose a read-only regional operations view",
+      "paths": [
+        "kiqside_web/lib/pages/infrastructure.ex",
+        "lib/kiqside/monitoring/alerts.ex",
+        "deploy/monitoring/grafana.json",
+        "deploy/monitoring/alerts.yml"
+      ],
+      "action": "Show tenant home, authority age, applied position, last verified restore, RPO estimate, in-flight uncertainty and recovery phase. Add a role-scoped dry-run plan export linked to incident IDs.",
+      "accept": "Test missing data, stale metrics, ongoing switchover, split connectivity and clock skew. Show unknown freshness explicitly. Confirm a dashboard click cannot promote a region.",
+      "guard": "Keep control actions separate from the dashboard. Bound label cardinality and redact tenant identifiers.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Regional recovery",
+      "spec": "docs/09-regions.md",
+      "prompt": "prompts/P2/K072.md"
+    },
+    {
+      "id": "K073",
+      "deps": [
+        "K071",
+        "K072",
+        "K058"
+      ],
+      "mode": "lab",
+      "effort": "xhigh",
+      "title": "Run two-region disaster recovery game days",
+      "paths": [
+        "bench/live_handoff.sh",
+        "bench/postgres_failover.sh",
+        "bench/sentinel.sh",
+        "OPERATIONS.md"
+      ],
+      "action": "In approved isolated environments with independent failure domains and separate authority, test planned migration, sudden primary loss, isolated old primary, replication lag, authority outage and controlled return. Repeat each supported profile three times.",
+      "accept": "Time from loss to verified canary and recovered service. Measure acknowledged IDs missing, duplicate effects, held IDs, refused stale writes and reconciliation duration. Report worst case and aborted exercises.",
+      "guard": "Stop at any simultaneous acceptance. Preserve evidence, isolate both writers and require manual reconciliation. Lab observations are profile-specific.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Regional recovery",
+      "spec": "docs/09-regions.md",
+      "prompt": "prompts/P2/K073.md"
+    },
+    {
+      "id": "K074",
+      "deps": [
+        "K063",
+        "K072"
+      ],
+      "mode": "local",
+      "effort": "high",
+      "title": "Package operator and adopter journeys",
+      "paths": [
+        "README.md",
+        "MIGRATION.md",
+        "examples/phoenix.exs",
+        "sdk/README.md"
+      ],
+      "action": "Create runnable examples for a Rails producer plus Go worker, Ecto transaction plus Elixir workflow, tenant onboarding and controlled region rehearsal. Document the minimum standalone deployment and optional infrastructure separately.",
+      "accept": "Fresh operators reproduce each supported path using synthetic data, test breakage and follow rollback without author context. Verify examples against real public API and schema versions.",
+      "guard": "Mark experimental features and unavailable regional profiles clearly. No copied proprietary examples or external credentials.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Decision",
+      "spec": "docs/10-decision.md",
+      "prompt": "prompts/P2/K074.md"
+    },
+    {
+      "id": "K075",
+      "deps": [
+        "K074",
+        "K052",
+        "K058",
+        "K073",
+        "K032"
+      ],
+      "mode": "review",
+      "effort": "xhigh",
+      "title": "Assess release readiness with independent evidence",
+      "paths": [
+        "ROADMAP.md",
+        "UPGRADING.md",
+        ".github/workflows/release.yml"
+      ],
+      "action": "Consolidate release-family decisions, migration cutoffs, active risks, DR limits, support tiers and downstream client matrix. Re-run the release process for the actual target SHA independently of 8.0 evidence. Collect a human verification of each assertion.",
+      "accept": "Every stable candidate must have its own evidence, including four matching endurance reports, fresh installs and tested rollback. Record go, hold or reduce scope by profile. Resolve unresolved incident risks first.",
+      "guard": "No automatic publish, no inheritance of an earlier stable decision. A blocked Pro comparison never counts against OSS correctness.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Decision",
+      "spec": "docs/10-decision.md",
+      "prompt": "prompts/P2/K075.md"
+    },
+    {
+      "id": "K076",
+      "deps": [
+        "K075",
+        "K022"
+      ],
+      "mode": "licensed",
+      "effort": "xhigh",
+      "title": "Decide which comparisons are defensible",
+      "paths": [
+        "BENCHMARKS.md",
+        "README.md",
+        "bench/comparison/run.sh"
+      ],
+      "action": "Repeat licensed paired trials on the final assessed source and current pinned competitor. Apply the frozen decision rules per scenario. Include distinct functionality, operational effort, cost assumptions and a complete limitations section.",
+      "accept": "Tie every proposed claim to an accessible report reference, version, hardware, sample size, intervals and correctness gate. Include inconclusive outcomes and regressions. Verify disclosure permissions.",
+      "guard": "If evidence is missing or publication is restricted, keep the comparison private or explicitly unverified. Never claim universal superiority.",
+      "priority": "P2",
+      "target": "9.0",
+      "track": "Decision",
+      "spec": "docs/10-decision.md",
+      "prompt": "prompts/P2/K076.md"
+    }
+  ]
+}

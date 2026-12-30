@@ -1,0 +1,11 @@
+case,setup,injected_event,mandatory_observation,recovery,stop_condition
+DR01,healthy replica and synthetic ledger,planned relocation,source disabled before new epoch and zero missing committed IDs,reconcile and ramp,new writes accepted in both regions
+DR02,lagged replica beyond budget,primary loss,refusal to promote until data risk is resolved,restore verified log position,unapproved loss
+DR03,two regions and independent authority,old primary isolated from authority,stale writer fails at commit boundary,prove isolation before promotion,stale write accepted
+DR04,active remote grant,late old-epoch finish after move,new job and receipt preserved,inspect effect ledger,stale state overwrite
+DR05,quorum unavailable,operator requests promotion,no new grants,restore quorum then reconcile,grant issued without proof
+DR06,snapshot of older epoch,restore in quarantine,timers and publishers remain stopped,verify higher grant before traffic,unreviewed execution
+DR07,partially compensated workflow,recovery after previous effects,uncertain effects held for human review,reconcile business keys,blind replay
+DR08,former primary returns,controlled failback,replica caught up before newer grant,progressive traffic ramp,epoch reused
+DR09,one healthy control plane,kill coordinator mid-handoff,resumable ledger and bounded freeze,resume from last verified step,two active owners
+DR10,archive with missing object,restore validation,missing digest or dependency halts restore,recover intact manifest and retry,traffic enabled early

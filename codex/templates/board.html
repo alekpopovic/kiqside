@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="sr-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<title>Kiqside · Plan razvoja</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f4f5fa;color:#20233a}button,select,input{color:inherit;font:inherit;border:1px solid #d9dce8;background:white;border-radius:8px;padding:10px 14px;cursor:pointer}button:hover{border-color:#6950da}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #8469fd;outline-offset:2px}
+header{background:#17172f;color:white;padding:25px 5% 33px}nav,.headline,.tools,.row,.meta,.top{display:flex;align-items:center;gap:10px}nav,.headline,.row,.top{justify-content:space-between}nav{padding-bottom:24px}nav b{font-size:23px;letter-spacing:-.8px}nav a{color:#ced2ed;text-decoration:none;font-size:14px}svg{vertical-align:middle;margin-right:9px}.headline{align-items:end}h1{font-size:clamp(26px,3.4vw,47px);line-height:1.1;letter-spacing:-1.4px;margin:0 0 12px}header p{margin:0;color:#b7bbd6}header strong{font-size:25px;white-space:nowrap}main{max-width:1640px;margin:auto;padding:22px 5%}#phases{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.phase{padding:16px 18px;text-align:left;border-radius:13px}.phase span{font-size:13px;color:#666c85}.phase b{font-size:16px}.phase[aria-pressed=true]{outline:2px solid #7455ee;background:#f7f5ff}.track{height:5px;background:#e9eaf3;margin-top:13px;border-radius:9px;overflow:hidden}.track i{display:block;height:100%;background:#7352e6}.tools{flex-wrap:wrap;margin:20px 0}.tools input{flex:1;min-width:180px;cursor:text}.cols{display:grid;grid-template-columns:minmax(310px,35%) 1fr;gap:18px}#list,article{background:white;border:1px solid #dde0eb;border-radius:12px;min-width:0;max-height:72vh;overflow:auto}.row{gap:15px}.task{display:block;width:100%;padding:13px 17px;border:none;border-bottom:1px solid #ececf2;text-align:left;border-radius:0}.task[aria-current=true]{box-shadow:inset 4px 0 #704deb;background:#f2f0ff}.task:hover{background:#f7f6ff}.task div:last-child{font-weight:560;margin-top:5px}.status,code,.tag,.label{font:12px ui-monospace,monospace}.status,.tag{padding:4px 8px;background:#eeeef6;color:#424862;border-radius:5px}.ready,.done{color:#066346;background:#d9f7e9}.blocked{color:#962e26;background:#ffe7df}.active{color:#3959a2;background:#dae9ff}.label{color:#6750cc;font-weight:700;letter-spacing:.5px}.top{padding:15px 20px;position:sticky;top:0;background:white;border-bottom:1px solid #eeeef6;z-index:1}.primary{background:#5a3bc6;color:white;border-color:#5a3bc6;font-weight:600}.primary:hover{background:#4729b3}#content{padding:22px 26px}h2{font-size:25px;letter-spacing:-.6px;margin:12px 0}h3{font-size:14px;margin:23px 0 5px;color:#5b4d99}p{margin:5px 0 11px}article a{font:13px/1.9 ui-monospace,monospace;color:#4b3aac;text-decoration:none;overflow-wrap:anywhere}article a:hover{text-decoration:underline}.meta{flex-wrap:wrap}#count,footer{font-size:13px;color:#676d84;margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 ui-monospace,monospace;background:#f6f6fb;padding:14px;border-radius:8px}details{margin-top:18px}summary{cursor:pointer;color:#5444a1}#copy{min-width:140px}.empty{padding:18px}.dep{padding:4px 9px;font:13px ui-monospace,monospace}footer{padding:12px 0}
+@media(max-width:880px){.cols{grid-template-columns:1fr}#list{max-height:34vh}article{max-height:none}#phases{gap:7px}.phase{padding:11px}.phase b{font-size:14px}.phase .row{display:block}.phase span{display:block}.tools>*{flex:auto}.headline{align-items:start;flex-direction:column}.top{padding:10px}.phase b{display:block}#content{padding:16px}nav a{font-size:12px}}
+@media(max-width:480px){.phase b{font-size:12px}nav b{font-size:19px}.phase{padding:9px}.phase span{font-size:11px}nav a{font-size:10px}.tools select{width:42%}.tools input{width:100%}.top{flex-wrap:wrap}header{padding-bottom:21px}h2{font-size:22px}}
+</style></head><body>
+<header><nav><b><svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#7857ef"/><path d="M9 7v18M23 7l-9 9 9 9" fill="none" stroke="white" stroke-width="3.5"/></svg>Kiqside</b><a href="https://github.com/alekpopovic/kiqside/tree/8d6f0b80edd268546dc3f839d28f72c38d033ec7">GitHub · 8d6f0b8 ↗</a></nav>
+<div class="headline"><div><h1>Plan razvoja</h1><p>Od RC5 do oporavka u drugom regionu</p></div><strong id="progress"></strong></div></header>
+<main><div id="phases"></div>
+<div class="tools"><input type="search" id="q" placeholder="Pretraži ID, naslov, kod ili zadatak" aria-label="Pretraga"><select id="status" aria-label="Status"><option value="">Svi statusi</option></select><select id="mode" aria-label="Način izvršavanja"><option value="">Svi načini rada</option></select><button id="reset">Prikaži sve</button><button class="primary" id="next">Sledeći lokalni →</button></div>
+<div id="count" aria-live="polite"></div>
+<div class="cols"><div id="list"></div><article><div class="top"><div class="meta" id="info"></div><button id="copy" class="primary">Kopiraj prompt</button></div><div id="content"></div></article></div>
+<footer>Prikaz sačuvanog stanja · Komanda <code>python3 kiq.py board</code> osvežava tablu u paketu. Svaki prompt uključuje i tehničko uputstvo.</footer></main>
+<script>
+const rows=__ROWS__;
+const $=s=>document.getElementById(s), el=(tag,value,cls='')=>{let e=document.createElement(tag);e.textContent=value;e.className=cls;return e};
+const modes={local:'Lokalno',review:'Pregled',lab:'Test okruženje',licensed:'Pro licenca',release:'Objava'}, states={ready:'Spremno',active:'U radu',blocked:'Blokirano',waiting:'Čeka preduslove',done:'Završeno'};
+let phase='',selected=location.hash.slice(1),current=null;
+for(const [id,dict] of [['status',states],['mode',modes]]) for(let [k,v] of Object.entries(dict))$(id).add(new Option(v,k));
+const badge=r=>el('span',states[r.state],'status '+r.state);
+function paint(){
+ $('progress').textContent=rows.filter(r=>r.state==='done').length+' / '+rows.length+' završeno';
+ $('phases').replaceChildren();
+ for(let [i,k] of ['P0','P1','P2'].entries()){
+ const group=rows.filter(r=>r.priority===k),n=group.filter(r=>r.state==='done').length;
+ let b=el('button','','phase'),x=el('div','','row'),track=el('div','','track'),v=el('i','');
+ x.append(el('b',k+' · '+['Stabilnost','Skaliranje','Regioni'][i]),el('span',n+' / '+group.length));v.style.width=(n*100/group.length)+'%';track.append(v);
+ b.append(x,el('span',['8.0 · Ecto i testiranje','8.1–8.4 · Workeri i SaaS','9.0 · Plan oporavka'][i]),track);b.setAttribute('aria-pressed',k===phase);b.onclick=()=>{phase=k===phase?'':k;paint()};$('phases').append(b)}
+ const filter=rows.filter(r=>(!phase||r.priority===phase)&&(!$('mode').value||r.mode===$('mode').value)&&(!$('status').value||r.state===$('status').value)&&[r.title,r.action,r.guard,r.accept,r.id,r.track,...r.paths].join(' ').toLowerCase().includes($('q').value.trim().toLowerCase()));
+ $('count').textContent='Prikazano '+filter.length+' od '+rows.length+' zadataka';
+ $('list').replaceChildren();if(!filter.some(r=>r.id===selected))selected=filter[0]?.id;
+ for(const r of filter){let b=el('button','','task'),x=el('div','','row');x.append(el('span',r.id+' · '+r.priority+' / '+r.target,'label'),badge(r));b.append(x,el('div',r.title));b.dataset.id=r.id;b.onclick=()=>{selected=r.id;detail(r)};$('list').append(b)}
+ detail(filter.find(r=>r.id===selected))
+}
+function detail(r){
+ current=r;let c=$('content');c.replaceChildren();$('info').replaceChildren();$('copy').disabled=!r;$('copy').textContent='Kopiraj prompt';
+ for(const b of document.querySelectorAll('.task'))b.setAttribute('aria-current',b.dataset.id===selected);
+ if(!r){c.append(el('p','Nema rezultata. Promeni filter ili pretragu.'));return}
+ $('info').append(el('span',r.id,'label'),badge(r),el('span',modes[r.mode],'tag'),el('span',r.effort,'tag'));
+ c.append(el('div',r.track+' / '+r.target,'label'),el('h2',r.title));
+ if(r.reason)c.append(el('p',r.reason,'status blocked'));
+ if(r.deps.length){let y=el('div','','meta');y.append(el('span','Preduslovi'));for(let d of r.deps){let b=el('button',d,'dep');b.onclick=()=>jump(d);y.append(b)}c.append(y)}
+ for(let [k,v] of [['Zadatak',r.action],['Kriterijumi prihvatanja',r.accept],['Ograničenja i povratak',r.guard]])c.append(el('h3',k),el('p',v));
+ c.append(el('h3','Polazni fajlovi na GitHubu'));for(let p of r.paths){let a=el('a',p+' ↗');a.href='https://github.com/alekpopovic/kiqside/blob/8d6f0b80edd268546dc3f839d28f72c38d033ec7/'+p;a.target='_blank';a.rel='noopener';c.append(a,el('br',''))}
+ let det=el('details','');det.append(el('summary','Ceo prompt za Codex'),el('pre',r.text));c.append(det);document.querySelector('article').scrollTop=0;
+}
+function jump(id){phase='';for(let k of ['status','mode','q'])$(k).value='';selected=id;paint();document.querySelector('.task[aria-current=true]')?.scrollIntoView({block:'nearest'})}
+$('next').onclick=()=>{let row=rows.find(r=>r.mode==='local'&&r.state==='active')||rows.find(r=>r.mode==='local'&&r.state==='ready');if(row)jump(row.id);else $('count').textContent='Nema spremnih lokalnih zadataka.'};
+$('reset').onclick=()=>jump(rows[0].id);for(let k of ['q','status','mode'])$(k).oninput=paint;
+$('copy').onclick=async()=>{if(!current)return;try{await navigator.clipboard.writeText(current.text);$('copy').textContent='Kopirano ✓'}catch{let det=document.querySelector('details');det.open=true;let range=document.createRange();range.selectNodeContents(det.querySelector('pre'));let sel=getSelection();sel.removeAllRanges();sel.addRange(range);$('copy').textContent='Ctrl+C / ⌘C'}};
+paint()
+</script></body></html>
